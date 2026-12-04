@@ -1,6 +1,6 @@
 import contextlib
 import sys
-from argparse import ArgumentParser, Namespace, _SubParsersAction
+from argparse import REMAINDER, ArgumentParser, Namespace, _SubParsersAction
 from dataclasses import dataclass
 from typing import NoReturn
 
@@ -21,6 +21,7 @@ from libgofra.targets.target import Target
 class RunArguments:
     parent: BuildArguments
     propagate_execute_child_exit_code: bool
+    executable_args: list[str]
 
 
 def parse_arguments(namespace: Namespace) -> RunArguments:
@@ -29,6 +30,7 @@ def parse_arguments(namespace: Namespace) -> RunArguments:
         propagate_execute_child_exit_code=bool(
             namespace.propagate_execute_child_exit_code,
         ),
+        executable_args=list(namespace.executable_args),
     )
 
 
@@ -53,6 +55,12 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
         help="If specified, will propagate exit status of child to parent compiler process",
     )
 
+    parser.add_argument(
+        "executable_args",
+        nargs=REMAINDER,
+        metavar="-- EXECUTABLE_ARGS",
+        help="Extra arguments passed to executable (after `--`)",
+    )
     groups.add_target_group(parser)
     groups.add_output_group(parser)
     groups.add_logging_group(parser)
@@ -129,7 +137,7 @@ def _execute_after_compilation(args: RunArguments) -> NoReturn:
         try:
             process = execute_native_binary_executable(
                 args.parent.output_filepath,
-                args=[],
+                args=args.executable_args,
             )
             d_diag.command(process.args)
             exit_code = process.returncode
