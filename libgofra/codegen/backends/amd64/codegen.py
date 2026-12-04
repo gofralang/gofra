@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import IO, TYPE_CHECKING, assert_never
 
 from libgofra.codegen.abi import (
-    ABI,
     AMD64ABI,
     DarwinAMD64ABI,
     LinuxAMD64ABI,

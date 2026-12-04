@@ -60,14 +60,14 @@ pub func int win_write[int handle, CStr ptr, int len]
         ptr len
         &bytes_written
         call win_write_console
-        0 != if -1 return end
+        0 == if -1 return end
     else
         // Is an file
 
         handle ptr len
         &bytes_written
         call win_write_file
-        0 != if -1 return end
+        0 == if -1 return end
     end
 
     bytes_written return
