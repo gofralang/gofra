@@ -63,17 +63,17 @@ end
 
 ## Platform Support
 
-| ARCH    | OS     | Support                    | Tested hardware      |
-| ------- | ------ | -------------------------- | -------------------- |
-| Aarch64 | Darwin | :white_check_mark:*        | M1, MacOS Tahoe 26.1 |
-| WASM    | **-**  | :heavy_exclamation_mark:** | Node.js v22, Safari  |
-| x86_64  | Linux  | :heavy_exclamation_mark:** |                      |
+| ARCH    | OS     | Support                    | Tested hardware                  |
+| ------- | ------ | -------------------------- | -------------------------------- |
+| Aarch64 | Darwin | :white_check_mark:*        | M1, MacOS Tahoe 26.1             |
+| x86_64  | Darwin | :white_check_mark:         | M1, MacOS Tahoe 26.1 via Rosetta |
+| WASM    | **-**  | :heavy_exclamation_mark:** | Node.js v22, Safari              |
+| x86_64  | Linux  | :heavy_exclamation_mark:** |                                  |
 
 | ARCH    | OS      | Support       | Tested hardware |
 | ------- | ------- | ------------- | --------------- |
 | Aarch64 | Windows | :x:           |
 | Aarch64 | Linux   | :x:           |
-| x86_64  | Darwin  | :x:           |
 | x86_64  | Windows | :bangbang:*** |
 
 \* Main workflow of development, has _all_ features \
