@@ -27,7 +27,7 @@ class StructReorderHintRule:
     def check(self, module: Module, context: LintContext) -> Iterable[LintDiagnostic]:  # noqa: ARG002
         for struct in self._iter_candidate_structures(module):
             new_order, has_possible_reorder = reorder_type_fields(
-                unordered=struct.natural_order,
+                order=struct.natural_order,
                 fields=struct.natural_fields,
             )
             if not has_possible_reorder:

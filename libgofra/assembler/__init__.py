@@ -13,7 +13,7 @@ In matchup: Lexer (Tokens) -> Parser (HIR) -> Codegen (Assembly Text) -> Assembl
 This is not required for targets / codegen that emits final *object* file (e.g any codegen that emits binary machine instructions in form of an object file)
 
 (Not exist in toolchain, only reference):
-In LLVM partial (llvm only as LIR) workflow  we still receive LLVM IR (LIR) that needs translation to binary object file
+In LLVM partial (llvm only as LIR) workflow we still receive LLVM IR (LIR) that needs translation to binary object file
 In LLVM full workflow we use `clang` to fully compile source file (codegen assembly -> executable) but this hides abstraction (which is mostly not used by language toolchain, but anyway)
 """
 

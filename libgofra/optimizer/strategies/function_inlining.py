@@ -136,7 +136,7 @@ def _mark_inlineable_functions_as_inline(
         function.attrs.inline = FunctionInlineAttribute.ALWAYS
 
 
-def should_inline_function(  # noqa: PLR0911
+def should_inline_function(
     function: Function,
     cg: CallGraph,
     max_operators: int,

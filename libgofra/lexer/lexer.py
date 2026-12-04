@@ -98,7 +98,7 @@ def _tokenize_line(state: LexerState) -> Generator[Token]:
         has_leading_whitespace = False
 
 
-def _tokenize_next_token(state: LexerState) -> Token:  # noqa: PLR0911
+def _tokenize_next_token(state: LexerState) -> Token:
     """Tokenize a single token at the current cursor position."""
     line = state.line
     col = state.col

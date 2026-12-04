@@ -102,7 +102,7 @@ def _emit_hir_into_stdout(module: Module) -> None:
                 context_block_shift += 1
 
 
-def _emit_ir_operator(  # noqa: PLR0911
+def _emit_ir_operator(
     operator: Operator,
     context_block_shift: int,
     owner: Function,

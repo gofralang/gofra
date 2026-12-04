@@ -81,7 +81,7 @@ def toolchain_assemble_executable(
     return artifact_path
 
 
-def evaluate_test_case(  # noqa: PLR0911
+def evaluate_test_case(
     path: Path,
     args: CLIArguments,
     build_target: Target,

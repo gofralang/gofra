@@ -13,17 +13,18 @@ class GenericParametrizedType:
     """Any non concrete abstract type that must be parametrized into concrete one."""
 
 
+class GenericParameterKind(Enum):
+    TYPE_PARAM = auto()  # Any type
+    VALUE_PARAM = auto()  # Any int value
+
+
 @dataclass
 class GenericParameter(GenericParametrizedType):
-    class Kind(Enum):  # noqa: D106
-        TYPE_PARAM = auto()  # Any type
-        VALUE_PARAM = auto()  # Any int value
-
     name: str
-    kind: Kind
+    kind: GenericParameterKind
 
     def __repr__(self) -> str:
-        if self.kind == GenericParameter.Kind.TYPE_PARAM:
+        if self.kind == GenericParameterKind.TYPE_PARAM:
             return f"'Type Param {self.name}'"
         return f"'Type Value Param {self.name}'"
 
@@ -109,7 +110,7 @@ def apply_generic_type_into_concrete(
                 )
             return PointerType(points_to=concrete_points_to)
         case GenericParameter():
-            assert generic.kind == GenericParameter.Kind.TYPE_PARAM, (
+            assert generic.kind == GenericParameterKind.TYPE_PARAM, (
                 "Got unfolded generic non type-param!"
             )
             if generic.name not in type_parameters:

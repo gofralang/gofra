@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from libgofra.types.registry import get_default_propagated_type_registry
+from libgofra.types.registry import build_default_type_registry
 
 if TYPE_CHECKING:
     from collections.abc import Generator, MutableMapping
@@ -26,7 +26,7 @@ class Module:
     # Location of an file which this module initial parsed from (excluding preprocessor stages)
     path: Path
 
-    types: TypeRegistry = field(default_factory=get_default_propagated_type_registry)
+    types: TypeRegistry = field(default_factory=build_default_type_registry)
 
     # TODO(@kirillzhosul): This must be refactored into graph not within module itself.
     dependencies: MutableMapping[str, Module] = field(

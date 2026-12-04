@@ -9,7 +9,7 @@ class StringType(SliceType):
     def __init__(self) -> None:
         super().__init__(
             element_type=CharType(),
-            pma=PointerMemoryLocation.STATIC_READONLY,
+            memory_location=PointerMemoryLocation.STATIC_READONLY,
         )
         self.name = "string"
 

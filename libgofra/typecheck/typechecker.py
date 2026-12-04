@@ -566,10 +566,7 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
             if not isinstance(value_holder_type, PointerType):
                 msg = f"Tried to write {store_type} into {value_holder_type} at {operator.location}, but it is not a pointer"
                 raise GofraError(msg)
-            if (
-                value_holder_type.memory_location
-                == PointerMemoryLocation.STATIC_READONLY
-            ):
+            if value_holder_type.is_read_only_memory:
                 raise ReadOnlyMemoryAssignmentError(at=operator.location)
             value_type = value_holder_type.points_to
             base_type_is_same = type(value_type) == type(store_type)  # noqa: E721

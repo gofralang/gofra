@@ -19,7 +19,7 @@ from libgofra.types.primitive.integers import IntegerType
 
 def validate_literal_initializer_against_type(
     literal: Literal_T,
-    type: Type,  # noqa: A002
+    type: Type,
     module: Module,
 ) -> None:
     match (literal, type):

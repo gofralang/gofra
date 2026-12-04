@@ -20,10 +20,7 @@ issues = "https://github.com/gofralang/gofra/issues"
 
 [tool.poetry]
 package-mode = true
-packages = [
-  { include = "gofra" }, 
-  { include = "libgofra" },
-]
+packages = [{ include = "gofra" }, { include = "libgofra" }]
 include = ["gofra/_distlib/**/*.gof"]
 exclude = ["gofra/testkit"]
 
@@ -34,30 +31,33 @@ pytest = "^9.0.1"
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    "S101",
-    "A005",
-    "D105",
-    "D100",
-    "CPY001",
-    "INP001",
-    "D103",
-    "PLR0912",
-    "PLR0915",
-    "C901",
-    "D107",
-    "D101",
-    "D102",
-    "W291",
-    "E501",
-    "UP031",
-    "T201",
-    "S603",
-    "D203",
-    "D213",
-    "FIX002",  # do not warn on TODOs
-    "TD003",   # do not warn on TODOs
-    "PLR2004", # We often use something like 8/16 bytes and mostly this is relevant for us
-    "TD002",   # No authors in TODOs
+  "S101",
+  "A005",
+  "D105",
+  "D100",
+  "CPY001",
+  "INP001",
+  "D103",
+  "PLR0912",
+  "PLR0915",
+  "C901",
+  "D107",
+  "D101",
+  "D102",
+  "W291",
+  "E501",
+  "UP031",
+  "T201",
+  "S603",
+  "D203",
+  "D213",
+  "PLR0911",
+  "TRY004",
+  "A002",    # Usually, we want 'type' and other stuff
+  "FIX002",  # do not warn on TODOs
+  "TD003",   # do not warn on TODOs
+  "PLR2004", # We often use something like 8/16 bytes and mostly this is relevant for us
+  "TD002",   # No authors in TODOs
 ]
 
 [build-system]

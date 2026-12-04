@@ -95,7 +95,7 @@ class ParserContext:
     def peek_token(self, n: int = 0) -> Token:
         return self.tokens.peek(n)
 
-    def expect_token(self, type: TokenType | tuple[TokenType, ...]) -> None:  # noqa: A002
+    def expect_token(self, type: TokenType | tuple[TokenType, ...]) -> None:
         token = self.peek_token()
         if not isinstance(type, tuple):
             type = (type,)  # noqa: A001
@@ -129,7 +129,7 @@ class ParserContext:
 
     def push_new_operator(
         self,
-        type: OperatorType,  # noqa: A002
+        type: OperatorType,
         token: Token,
         operand: float
         | str

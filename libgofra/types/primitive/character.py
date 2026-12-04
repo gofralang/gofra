@@ -2,7 +2,7 @@ from libgofra.types._base import PrimitiveType
 
 
 class CharType(PrimitiveType):
-    """Character type as an almost as-is alias to an integer."""
+    """Primitive character type as 1 byte."""
 
     size_in_bytes = 1
     alignment = size_in_bytes

@@ -1,10 +1,10 @@
 from collections.abc import Mapping, MutableMapping, Sequence
 
-from libgofra.types._base import CompositeType, Type
+from libgofra.types._base import CompositeType, NamedType, Type
 from libgofra.types.reordering import reorder_type_fields
 
 
-class StructureType(CompositeType):
+class StructureType(CompositeType, NamedType):
     """Type that holds fields with their types as structure (product type)."""
 
     _natural_fields: Mapping[str, Type]
@@ -17,9 +17,6 @@ class StructureType(CompositeType):
     _is_reordering_allowed: bool
 
     _was_reordered: bool
-
-    name: str
-    size_in_bytes: int
 
     def __init__(
         self,
@@ -49,7 +46,7 @@ class StructureType(CompositeType):
         status = "packed" if self.is_packed else "aligned"
         if self._was_reordered:
             status += ", reordered"
-        return f"Struct {self.name} ({status})"
+        return f"struct {self.name} ({status})"
 
     def _rebuild(self) -> None:
         assert not set(self.natural_fields.keys()).difference(set(self.natural_order))
@@ -57,7 +54,7 @@ class StructureType(CompositeType):
 
         if self._is_reordering_allowed:
             (self._field_order, self._was_reordered) = reorder_type_fields(
-                unordered=self.natural_order,
+                order=self.natural_order,
                 fields=self.natural_fields,
             )
 

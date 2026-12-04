@@ -4,17 +4,19 @@ from libgofra.types._base import CompositeType, Type
 
 
 class PointerMemoryLocation(Enum):
-    STACK = auto()
-    STATIC = auto()
-    STATIC_READONLY = auto()
+    """Location in memory of the data which pointer points to."""
+
+    STACK = auto()  # Procedure local
+    STATIC = auto()  # Static BSS/DATA
+    STATIC_READONLY = auto()  # Static strings (*), with read-only flag
 
 
 class PointerType(CompositeType):
-    """Type that holds another type it points to."""
+    """Type that holds memory address to data of some type."""
 
     points_to: Type
     size_in_bytes: int = 8  # Wide pointers as being on 64-bits machine
-    alignment: int = 8
+    alignment: int = size_in_bytes
 
     memory_location: PointerMemoryLocation | None = None
 
@@ -25,6 +27,11 @@ class PointerType(CompositeType):
     ) -> None:
         self.points_to = points_to
         self.memory_location = memory_location
+
+    @property
+    def is_read_only_memory(self) -> bool:
+        """Is this pointer points to memory with read-only flags."""
+        return self.memory_location == PointerMemoryLocation.STATIC_READONLY
 
     def __repr__(self) -> str:
         return f"*{self.points_to}"

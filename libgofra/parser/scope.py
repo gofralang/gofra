@@ -4,7 +4,7 @@ from libgofra.hir.function import Function
 from libgofra.hir.variable import Variable
 from libgofra.types import Type
 from libgofra.types.generics import GenericParametrizedType
-from libgofra.types.registry import get_default_propagated_type_registry
+from libgofra.types.registry import TypeRegistry, build_default_type_registry
 
 type NameHolder = Function | Variable[Type] | GenericParametrizedType | Type
 
@@ -13,13 +13,13 @@ class Scope:
     parent: "Scope | None"
     functions: MutableMapping[str, Function]
     variables: MutableMapping[str, Variable]
-    types: MutableMapping[str, Type | GenericParametrizedType]
+    types: TypeRegistry
 
     def __init__(self, parent: "Scope | None") -> None:
         self.parent = parent
         self.variables = {}
         self.functions = {}
-        self.types = get_default_propagated_type_registry() if parent is None else {}
+        self.types = build_default_type_registry() if parent is None else TypeRegistry()
 
     def lookup(self, name: str) -> NameHolder | None:
         if (h := self._lookup_local(name)) is not None:
@@ -39,7 +39,7 @@ class Scope:
     def declare_type(
         self,
         name: str,
-        type: Type | GenericParametrizedType,  # noqa: A002
+        type: Type | GenericParametrizedType,
     ) -> Type | GenericParametrizedType:
         assert name not in self.types
         self.types[name] = type

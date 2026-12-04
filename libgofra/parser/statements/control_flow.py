@@ -38,7 +38,7 @@ class RangeQualifierRange:
 type RangeQualifier = RangeQualifierForeach | RangeQualifierRange
 
 
-def consume_conditional_block_keyword_from_token(  # noqa: PLR0911
+def consume_conditional_block_keyword_from_token(
     context: ParserContext,
     token: Token,
 ) -> None:

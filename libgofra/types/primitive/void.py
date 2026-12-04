@@ -12,4 +12,4 @@ class VoidType(PrimitiveType):
     alignment = size_in_bytes
 
     def __repr__(self) -> str:
-        return "VOID"
+        return "void"

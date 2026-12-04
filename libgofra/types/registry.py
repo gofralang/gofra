@@ -10,29 +10,45 @@ from ._base import Type
 
 
 class TypeRegistry(dict[str, Type | GenericParametrizedType]):
+    """Container for all known types (both concrete and generic ones).
+
+    Used for user-level reference to types by their known names if this is primitive type (and composite ones, althrough they usually have name field).
+    """
+
     def copy(self) -> "TypeRegistry":
         return TypeRegistry(super().copy())
 
+    def register_alias(self, name: str, type: Type | GenericParametrizedType) -> None:
+        """Add aliased name with the type into registry."""
+        self[name] = type
 
-def get_default_propagated_type_registry() -> TypeRegistry:
-    return TypeRegistry(
-        {
-            # Int
-            "int": I64Type(),
-            "i64": I64Type(),
-            "i32": I32Type(),
-            "i16": I16Type(),
-            "i8": I8Type(),
-            # Etc
-            "char": CharType(),
-            "void": VoidType(),
-            "bool": BoolType(),
-            # Float
-            "float": F64Type(),
-            "f64": F64Type(),
-            "f32": F32Type(),
-            "float32": F32Type(),
-            # It is only half primitive
-            "string": StringType(),
-        },
-    )
+    def register_type(self, type: Type | GenericParametrizedType) -> None:
+        """Add type into registry with its type name as alias."""
+        self[repr(type)] = type
+
+
+def build_default_type_registry() -> TypeRegistry:
+    """Construct new type registry with compiler known types."""
+    types = TypeRegistry()
+
+    # Integer
+    types.register_alias("int", I64Type())  # Alias
+    types.register_type(I64Type())
+    types.register_type(I32Type())
+    types.register_type(I16Type())
+    types.register_type(I8Type())
+
+    # Float
+    types.register_alias("float", F64Type())  # Alias
+    types.register_type(F64Type())
+    types.register_type(F32Type())
+
+    # General
+    types.register_type(CharType())
+    types.register_type(VoidType())
+    types.register_type(BoolType())
+
+    # Complex
+    types.register_type(StringType())
+
+    return types

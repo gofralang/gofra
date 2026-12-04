@@ -1,27 +1,28 @@
 from collections.abc import Mapping, Sequence
 
-from libgofra.types._base import Type
+from libgofra.types import Type
 
 
 def reorder_type_fields(
-    unordered: Sequence[str] | None,
+    order: Sequence[str],
     fields: Mapping[str, Type],
 ) -> tuple[Sequence[str], bool]:
-    """Apply reordering of type fields according to their type alignment and size.
+    """Apply type fields reordering by their type alignment and size.
 
-    :param unordered: Current order of fields, may be omitted to take all from fields
-    :param fields: Corresponding types of fields (e.g struct)
+    :param order: Current order of fields
+    :param fields: Types of fields
+
+    :returns: Best ordering, was reorder or not
     """
 
-    def key(field: str) -> tuple[int, int]:
+    def order_aligned_key(field: str) -> tuple[int, int]:
         t = fields[field]
         return (t.alignment, t.size_in_bytes)
 
-    if unordered is None:
-        unordered = list(fields.keys())
+    if set(fields.keys()) != set(order):
+        msg = f"Missing fields! Tried to reorder fields: {fields}, while order is: {order}, but they're different!"
+        raise ValueError(msg)
 
-    assert set(fields.keys()) == set(unordered), "Missing fields"
-
-    reordered = sorted(unordered, key=key, reverse=True)
-    has_changed = reordered != unordered
-    return reordered, has_changed
+    reordered = sorted(order, key=order_aligned_key, reverse=True)
+    was_reordered = reordered != order
+    return reordered, was_reordered

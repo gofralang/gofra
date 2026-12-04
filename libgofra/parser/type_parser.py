@@ -18,6 +18,7 @@ from libgofra.types.generics import (
     GenericArrayType,
     GenericFunctionType,
     GenericParameter,
+    GenericParameterKind,
     GenericParametrizedType,
     GenericPointerType,
     apply_generic_type_into_concrete,
@@ -115,7 +116,7 @@ def _parse_slice_type(
         context,
         allow_inferring_variable_types=allow_inferring_variable_types,
     )
-    return SliceType(element_type=element_type)
+    return SliceType(element_type=element_type, memory_location=None)
 
 
 def _parse_array_suffixes(
@@ -181,7 +182,7 @@ def _parse_array_size_qualifier(
         _ = context.next_token()
         return GenericParameter(
             name=name,
-            kind=GenericParameter.Kind.VALUE_PARAM,
+            kind=GenericParameterKind.VALUE_PARAM,
         )
 
     msg = (
@@ -399,7 +400,7 @@ def parse_generic_type_alias_from_tokenizer(
     if typename in generic_type_params:
         base_t = GenericParameter(
             name=typename,
-            kind=GenericParameter.Kind.TYPE_PARAM,
+            kind=GenericParameterKind.TYPE_PARAM,
         )
 
     if not base_t:

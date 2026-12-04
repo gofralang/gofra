@@ -14,29 +14,25 @@ class SliceType(StructureType):
         self,
         element_type: Type,
         *,
-        pma: PointerMemoryLocation | None = None,
+        memory_location: PointerMemoryLocation | None = None,
     ) -> None:
-
         self.element_type = element_type
 
-        data = PointerType(
-            ArrayType(element_type=element_type, elements_count=0),
-            memory_location=pma,
-        )
+        fields = {
+            "data": PointerType(
+                ArrayType(element_type=element_type, elements_count=0),
+                memory_location=memory_location,
+            ),
+            "len": I64Type(),
+        }
 
         super().__init__(
             name="Slice",
-            fields={
-                "data": data,
-                "len": I64Type(),
-            },
-            order=["data", "len"],
+            fields=fields,
+            order=list(fields.keys()),
             is_packed=False,
             reorder=False,
         )
-
-    def as_raw_array(self) -> ArrayType:
-        return ArrayType(element_type=self.element_type, elements_count=0)
 
     def __repr__(self) -> str:
         return f"[]{self.element_type}"

@@ -5,18 +5,49 @@ Type may be used both in high-level like typecheck system or in low-level one as
 """
 
 from ._base import CompositeType, PrimitiveType, Type
-from .composite import ArrayType, FunctionType, PointerType
-from .primitive import BoolType, CharType, I64Type, VoidType
+from .composite import (
+    ArrayType,
+    FunctionType,
+    PointerType,
+    SliceType,
+    StringType,
+    UnionType,
+)
+from .primitive import (
+    BoolType,
+    CharType,
+    EnumType,
+    F32Type,
+    F64Type,
+    FloatType,
+    I8Type,
+    I16Type,
+    I32Type,
+    I64Type,
+    IntegerType,
+    VoidType,
+)
 
 __all__ = [
     "ArrayType",
     "BoolType",
     "CharType",
     "CompositeType",
+    "EnumType",
+    "F32Type",
+    "F64Type",
+    "FloatType",
     "FunctionType",
+    "I8Type",
+    "I16Type",
+    "I32Type",
     "I64Type",
+    "IntegerType",
     "PointerType",
     "PrimitiveType",
+    "SliceType",
+    "StringType",
     "Type",
+    "UnionType",
     "VoidType",
 ]

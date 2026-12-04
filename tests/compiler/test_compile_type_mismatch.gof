@@ -1,4 +1,4 @@
-#define TESTKIT_EXPECT_COMPILE_ERROR "Expected [IntegerType] but got Bool"
+#define TESTKIT_EXPECT_COMPILE_ERROR "Expected [IntegerType] but got bool"
 
 func int main[]
     true 1 + drop

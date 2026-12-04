@@ -1,7 +1,13 @@
 from libgofra.types._base import PrimitiveType
 
 
-class F64Type(PrimitiveType):
+class FloatType(PrimitiveType):
+    """Any float type of Gofra."""
+
+    is_fp = True
+
+
+class F64Type(FloatType):
     """Float of size 64 bits."""
 
     size_in_bytes = 8
@@ -10,19 +16,14 @@ class F64Type(PrimitiveType):
     is_fp = True
 
     def __repr__(self) -> str:
-        return "F64"
+        return "f64"
 
 
-type AnyFloatType = F32Type | F64Type
-
-
-class F32Type(PrimitiveType):
-    """Float of size 32 bits (IEEE-754 single precision)."""
+class F32Type(FloatType):
+    """Float of size 32 bits."""
 
     size_in_bytes = 4
     alignment = size_in_bytes
 
-    is_fp = True
-
     def __repr__(self) -> str:
-        return "F32"
+        return "f32"

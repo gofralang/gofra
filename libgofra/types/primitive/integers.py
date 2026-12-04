@@ -1,7 +1,16 @@
 from libgofra.types._base import PrimitiveType
 
 
-class IntegerType(PrimitiveType): ...
+class IntegerType(PrimitiveType):
+    """Any integer type of Gofra."""
+
+    @property
+    def signed_min(self) -> int:
+        return -(2 ** ((self.size_in_bytes * 8) - 1))
+
+    @property
+    def signed_max(self) -> int:
+        return 2 ** ((self.size_in_bytes * 8) - 1) - 1
 
 
 class I64Type(IntegerType):
@@ -11,7 +20,7 @@ class I64Type(IntegerType):
     alignment = size_in_bytes
 
     def __repr__(self) -> str:
-        return "I64"
+        return "i64"
 
 
 class I32Type(IntegerType):
@@ -21,7 +30,7 @@ class I32Type(IntegerType):
     alignment = size_in_bytes
 
     def __repr__(self) -> str:
-        return "I32"
+        return "i32"
 
 
 class I16Type(IntegerType):
@@ -31,7 +40,7 @@ class I16Type(IntegerType):
     alignment = size_in_bytes
 
     def __repr__(self) -> str:
-        return "I16"
+        return "i16"
 
 
 class I8Type(IntegerType):
@@ -41,4 +50,4 @@ class I8Type(IntegerType):
     alignment = size_in_bytes
 
     def __repr__(self) -> str:
-        return "I8"
+        return "i8"

@@ -133,7 +133,7 @@ def test_fails_on_structure_literal_without_name() -> None:
 def test_fails_on_unknown_structure() -> None:
     literal = StructureLiteral(token=_token(), name="Unknown", fields={})
 
-    with pytest.raises(ValueError, match="unknown structure"):
+    with pytest.raises(ValueError, match="unknown type"):
         infer_type_from_literal(literal, _registry())
 
 

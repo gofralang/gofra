@@ -30,7 +30,7 @@ def is_types_same(
             assert_never(strategy)
 
 
-def _compare_types_strict_same_type(a: Type, b: Type) -> bool:  # noqa: PLR0911
+def _compare_types_strict_same_type(a: Type, b: Type) -> bool:
     if isinstance(a, EnumType) or isinstance(b, EnumType):
         if isinstance(a, EnumType) and isinstance(b, EnumType):
             return a.name == b.name

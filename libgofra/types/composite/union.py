@@ -1,15 +1,12 @@
 from collections.abc import Mapping
 
-from libgofra.types._base import CompositeType, Type
+from libgofra.types._base import CompositeType, NamedType, Type
 
 
-class UnionType(CompositeType):
+class UnionType(CompositeType, NamedType):
     """Type that holds fields as their representation as structure (sum type)."""
 
     members: Mapping[str, Type]
-
-    name: str
-    size_in_bytes: int
 
     def __init__(
         self,

@@ -130,7 +130,7 @@ def parse_string_literal(context: ParserContext) -> StringLiteral:
     return StringLiteral(token=token, value=string_raw)
 
 
-def parse_any_literal(context: ParserContext) -> Literal_T:  # noqa: PLR0911
+def parse_any_literal(context: ParserContext) -> Literal_T:
     token = context.peek_token()
     if token.type == TokenType.INTEGER:
         return parse_integer_literal(context)

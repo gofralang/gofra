@@ -63,7 +63,7 @@ def _infer_variable_type(  # noqa: ANN202
 def _define_variable(
     context: ParserContext,
     spec: _VariableSpec,
-    type: Type,  # noqa: A002
+    type: Type,
     initializer: Literal_T | None,
 ) -> None:
 

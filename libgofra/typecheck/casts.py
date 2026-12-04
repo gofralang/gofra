@@ -5,7 +5,7 @@ from libgofra.types.primitive.floats import F32Type, F64Type
 from libgofra.types.primitive.integers import IntegerType
 
 
-def resolve_type_cast_to_kind(source: Type, target: Type) -> TypecastMeta.Kind | None:  # noqa: PLR0911
+def resolve_type_cast_to_kind(source: Type, target: Type) -> TypecastMeta.Kind | None:
     """Resolve type cast kind required to cast type `source` into type `target`, possibly losing information."""
     a, b = source, target
 
