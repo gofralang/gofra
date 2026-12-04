@@ -1,6 +1,7 @@
+import os
 import sys
 from sys import stderr, stdout
-from typing import Literal, NoReturn
+from typing import Literal, NoReturn, TextIO
 
 type MessageLevel = Literal["INFO", "ERROR", "WARNING", "SUCCESS", "CMD"]
 
@@ -9,7 +10,26 @@ class CLIColor:
     RED = "\033[91m"
     GREEN = "\033[92m"
     RESET = "\033[0m"
+    MAGENTA = "\033[95m"
     YELLOW = "\033[93m"
+    CYAN = "\033[96m"
+    GRAY = "\033[90m"
+
+    BOLD = "\033[1m"
+    DIM = "\033[2m"
+
+
+LEVEL_COLORS: dict[MessageLevel, str] = {
+    "INFO": CLIColor.CYAN,
+    "ERROR": CLIColor.RED,
+    "WARNING": CLIColor.YELLOW,
+    "SUCCESS": CLIColor.GREEN,
+    "CMD": CLIColor.GRAY,
+}
+
+
+def _use_color(fd: TextIO) -> bool:
+    return fd.isatty() and "NO_COLOR" not in os.environ
 
 
 def cli_message(level: MessageLevel, text: str, *, verbose: bool = True) -> None:
@@ -19,13 +39,14 @@ def cli_message(level: MessageLevel, text: str, *, verbose: bool = True) -> None
     if level == "INFO" and not verbose:
         return
 
-    color_mapping: dict[MessageLevel, str] = {
-        "ERROR": CLIColor.RED,
-        "WARNING": CLIColor.YELLOW,
-        "SUCCESS": CLIColor.GREEN,
-    }
+    if _use_color(fd):
+        color = LEVEL_COLORS.get(level, "")
+        prefix = f"{CLIColor.BOLD}{color}[{level}]{CLIColor.RESET}"
+    else:
+        prefix = f"[{level}]"
+
     print(
-        f"{color_mapping.get(level, CLIColor.RESET)}[{level}] {text}{CLIColor.RESET}",
+        f"{prefix} {text}{CLIColor.RESET}",
         file=fd,
     )
 
