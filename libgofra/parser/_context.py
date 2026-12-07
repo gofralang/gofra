@@ -4,6 +4,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from libgofra.exceptions import GofraError
 from libgofra.hir.operator import (
     FunctionCallOperand,
     Operator,
@@ -12,6 +13,9 @@ from libgofra.hir.operator import (
 )
 from libgofra.lexer import Token
 from libgofra.parser.errors.general_expect_token import ExpectedTokenByParserError
+from libgofra.parser.errors.top_level_expected_no_operators import (
+    TopLevelExpectedNoOperatorsError,
+)
 
 if TYPE_CHECKING:
     from collections.abc import (
@@ -60,6 +64,10 @@ class ParserContext:
     scope: Scope
     module: Module
 
+    # Occured errors while parsing module context
+    # Parser is tolerant to errors
+    errors: list[GofraError] = field(default_factory=list[GofraError])
+
     # Will be called when scope encounters import request
     # goal of this callback to load specified named import and inject as dependency
     # both scope and parser itself is not responsible for loading near modules
@@ -85,6 +93,9 @@ class ParserContext:
     def path(self) -> Path:
         assert self.module
         return self.module.path
+
+    def report(self, error: GofraError) -> None:
+        self.errors.append(error)
 
     def next_token(self) -> Token:
         return self.tokens.next()
@@ -154,6 +165,15 @@ class ParserContext:
             self.context_stack.append((self.current_operator - 1, operator, None))
 
     def finalize(self) -> None:
+        """Finish current context and merge into module, with validating top level operators."""
+        assert self.scope.is_global, (
+            "Parser context in result of parsing must an top level, bug in a parser"
+        )
+
+        for top_level_operator in self.operators:
+            self.report(TopLevelExpectedNoOperatorsError(top_level_operator))
+        self.operators = []
+
         self.module.functions.update(self.scope.functions)
         self.module.variables.update(self.scope.variables)
         self.module.types.update(self.scope.types)

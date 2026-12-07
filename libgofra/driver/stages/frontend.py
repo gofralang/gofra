@@ -5,6 +5,7 @@ from gofra.cli.output import cli_message
 from libgofra.driver.artifact import FrontendArtifact
 from libgofra.driver.diagnostics import DiagnosticConsumer
 from libgofra.driver.request import CompilationRequest
+from libgofra.exceptions import GofraError
 from libgofra.frontend.import_path_resolver import (
     try_resolve_and_find_real_include_path,
 )
@@ -28,12 +29,13 @@ def driver_run_frontend_stage(
             definitions=request.definitions,
         ).inject_propagated_defaults(target=request.target)
 
-        module = load_module_graph(
+        module, _ = load_module_graph(
             request.source_filepath,
             request.include_paths,
             macros=macros,
             rt_array_oob_check=request.runtime_array_oob_checks,
             entry_point_name=request.executable_entry_point,
+            tolerant_mode=False,
         )
 
     # Display collected modules
@@ -49,11 +51,12 @@ def load_module_graph(  # noqa: PLR0913
     filepath: Path,
     include_paths: Iterable[Path],
     *,
+    tolerant_mode: bool,
     macros: MacrosRegistry,
     rt_array_oob_check: bool = False,
     entry_point_name: str = "main",
     source_lines: Iterable[str] | None = None,
-) -> Module:
+) -> tuple[Module, list[GofraError]]:
     """Compiles given filepath down to `IR` into `Module` (e.g translation unit).
 
     Requires compiling dependency modules (e.g returned_module.dependencies).
@@ -84,8 +87,10 @@ def load_module_graph(  # noqa: PLR0913
             )
             return
 
-        imported_module = load_module_graph(
+        # TODO(@kirillzhosul): Respect tolerant mode on import request
+        imported_module, _ = load_module_graph(
             import_path,
+            tolerant_mode=False,
             include_paths=include_paths,
             macros=macros.copy(),
             rt_array_oob_check=rt_array_oob_check,
@@ -94,7 +99,7 @@ def load_module_graph(  # noqa: PLR0913
         assert named_import_as_name not in module.dependencies
         module.dependencies[named_import_as_name] = imported_module
 
-    return parse_module_from_tokenizer(
+    module, errors = parse_module_from_tokenizer(
         module,
         tokenizer=_get_tokenizer(
             filepath,
@@ -106,6 +111,10 @@ def load_module_graph(  # noqa: PLR0913
         entry_point_name=entry_point_name,
         on_import_request=on_import_request,
     )
+    if not tolerant_mode and errors:
+        raise errors[0]
+
+    return module, errors
 
 
 def _get_tokenizer(

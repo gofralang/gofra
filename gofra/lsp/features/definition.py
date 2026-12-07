@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from gofra.lsp.documents import Document
     from gofra.lsp.positions import Position
     from libgofra.hir.module import Module
+    from libgofra.lexer.tokens import TokenLocation
 
 
 def definition(
@@ -45,7 +46,7 @@ def _definition_location(
     document: Document,
     name: str,
     position: Position,
-) -> object | None:
+) -> TokenLocation | None:
     """Find the source location of the definition of the given name."""
     function = find_enclosing_function(module, document, position)
     if function is not None:

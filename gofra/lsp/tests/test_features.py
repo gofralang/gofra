@@ -39,7 +39,7 @@ def _serve(messages: list[dict]) -> list[dict]:
     stream.seek(0)
 
     output = io.BytesIO()
-    LspServer(stream, output).run()
+    LspServer(stream, output).run_blocking()
 
     output.seek(0)
     produced: list[dict] = []

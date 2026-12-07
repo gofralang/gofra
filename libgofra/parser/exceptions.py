@@ -69,9 +69,11 @@ class ParserUnknownIdentifierError(GofraError):
         self.word_token = word_token
         self.best_match = best_match
 
+        self.location = self.word_token.location
+
     def __repr__(self) -> str:
         return (
-            f"""Encountered an unknown identifier '{self.word_token.text}' at {self.word_token.location}!"""
+            f"""Encountered an unknown identifier '{self.word_token.text}' at {self.location}!"""
             + (f"\n\nDid you mean '{self.best_match}'?\n" if self.best_match else "\n")
             + "\n[parser-unknown-identifier-error]"
         )

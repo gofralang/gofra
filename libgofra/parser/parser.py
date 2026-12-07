@@ -3,6 +3,7 @@ from __future__ import annotations
 from difflib import get_close_matches
 from typing import TYPE_CHECKING, assert_never
 
+from libgofra.exceptions import GofraError
 from libgofra.hir.function import Function
 from libgofra.hir.operator import FunctionCallOperand
 from libgofra.hir.variable import Variable
@@ -22,9 +23,6 @@ from libgofra.parser.errors.keyword_in_without_loop_block import (
 )
 from libgofra.parser.errors.local_level_keyword_in_global_scope import (
     LocalLevelKeywordInGlobalScopeError,
-)
-from libgofra.parser.errors.top_level_expected_no_operators import (
-    TopLevelExpectedNoOperatorsError,
 )
 from libgofra.parser.errors.top_level_keyword_in_local_scope import (
     TopLevelKeywordInLocalScopeError,
@@ -111,7 +109,7 @@ def parse_module_from_tokenizer(
     rt_array_oob_check: bool = False,
     entry_point_name: str,
     on_import_request: Callable[[str, Path], None],
-) -> Module:
+) -> tuple[Module, list[GofraError]]:
     """Load file for parsing into operators."""
     context = ParserContext(
         module=module,
@@ -121,17 +119,15 @@ def parse_module_from_tokenizer(
         entry_point_name=entry_point_name,
         on_import_request=on_import_request,
     )
-    _parse_from_context_into_operators(context=context)
 
-    assert context.scope.is_global, (
-        "Parser context in result of parsing must an top level, bug in a parser"
-    )
-    if context.operators:
-        raise TopLevelExpectedNoOperatorsError(context.operators[0])
+    try:
+        _parse_from_context_into_operators(context=context)
+    except GofraError as intolerant_error:
+        context.errors.append(intolerant_error)
 
     context.finalize()
 
-    return module
+    return module, context.errors
 
 
 def _parse_from_context_into_operators(context: ParserContext) -> None:

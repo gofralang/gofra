@@ -33,9 +33,10 @@ def cli_perform_call_graph_goal(args: BuildArguments) -> NoReturn:
         definitions=args.definitions,
     ).inject_propagated_defaults(target=args.target)
 
-    module = load_module_graph(
+    module, _ = load_module_graph(
         args.source_filepath,
         args.include_paths,
+        tolerant_mode=False,
         macros=macros_registry,
         rt_array_oob_check=args.runtime_array_oob_checks,
         entry_point_name=args.executable_entry_point,

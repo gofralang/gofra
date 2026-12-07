@@ -11,6 +11,7 @@ from gofra.lsp.features.lookup import (
     find_symbol,
     identifier_at,
 )
+from libgofra.types._base import Type
 
 if TYPE_CHECKING:
     from gofra.lsp.documents import Document
@@ -18,7 +19,6 @@ if TYPE_CHECKING:
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
     from libgofra.hir.operator import Operator
-    from libgofra.types._base import Type
 
 #: Kind of the markup content that is used to show the hover information.
 MARKUP_KIND_MARKDOWN: Final = "markdown"
@@ -90,7 +90,7 @@ def _expression_type(
         return None
 
     meta = operator.tc_meta
-    if meta is None or isinstance(meta, str):
+    if meta is None or not isinstance(meta, Type):
         return None
 
     return meta

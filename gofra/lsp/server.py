@@ -38,7 +38,7 @@ class LspServer:
         self._documents = DocumentStore()
         self._analyses: dict[str, Analysis] = {}
 
-    def run(self) -> int:
+    def run_blocking(self) -> None:
         """Serve the requests until the client closes the connection."""
         while True:
             message = read_message(self._stdin)
@@ -47,8 +47,6 @@ class LspServer:
 
             if not self._handle(message):
                 break
-
-        return 0
 
     def _handle(self, message: dict[str, object]) -> bool:
         """Handle a single incoming message.
@@ -156,7 +154,10 @@ class LspServer:
         if not isinstance(changes, list):
             return
 
-        text = self._documents.get(uri).text if uri in self._documents else None
+        document = self._documents.get(uri)
+        if not document:
+            return
+        text = document.text if uri in self._documents else None
         for change in changes:
             if not isinstance(change, dict):
                 continue
@@ -275,7 +276,7 @@ class LspServer:
     def _completion(self, params: dict[str, object]) -> list[dict[str, object]]:
         """Get the completion items of a document."""
         document, analysis = self._document_with_analysis(params)
-        if document is None or analysis is None or analysis.module is None:
+        if document is None or analysis is None:
             return []
 
         position = _position_of(params)
@@ -332,10 +333,10 @@ def _position_of(params: dict[str, object]) -> Position | None:
     return Position(line=line, character=character)
 
 
-def serve(stdin: IO[bytes] | None = None, stdout: IO[bytes] | None = None) -> int:
+def run_lsp_server_blocking(
+    stdin: IO[bytes] = sys.stdin.buffer,
+    stdout: IO[bytes] = sys.stdout.buffer,
+) -> None:
     """Run the language server until the client closes the connection."""
-    server = LspServer(
-        stdin if stdin is not None else sys.stdin.buffer,
-        stdout if stdout is not None else sys.stdout.buffer,
-    )
-    return server.run()
+    server = LspServer(stdin, stdout)
+    server.run_blocking()

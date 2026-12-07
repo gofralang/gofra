@@ -90,8 +90,9 @@ def evaluate_test_case(
 ) -> Test:
     macros = immutable_macros.copy()
     try:
-        module = load_module_graph(
+        module, _ = load_module_graph(
             path,
+            tolerant_mode=False,
             include_paths=args.include_paths,
             macros=macros,
         )

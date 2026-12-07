@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+import sys
+from typing import TYPE_CHECKING
 
-from gofra.lsp.features.lookup import (
-    collect_symbols,
-    find_enclosing_function,
-)
+from gofra.lsp.features.lookup import collect_symbols, find_enclosing_function
 from gofra.lsp.protocol import (
     COMPLETION_KIND_CLASS,
     COMPLETION_KIND_CONSTANT,
@@ -23,33 +21,34 @@ if TYPE_CHECKING:
     from gofra.lsp.positions import Position
     from libgofra.hir.module import Module
 
-#: Kind of the completion that is used for the language keywords.
-KEYWORDS_KIND: Final = COMPLETION_KIND_KEYWORD
-
 
 def completion(
-    module: Module,
+    module: Module | None,
     document: Document,
     position: Position,
 ) -> list[dict[str, object]]:
     """Get the completion items that are available at the given position."""
     items: list[dict[str, object]] = [
-        _item(keyword, KEYWORDS_KIND, "keyword")
+        _item(keyword, COMPLETION_KIND_KEYWORD, "keyword")
         for keyword in sorted(WORD_TO_KEYWORD)
         if not keyword.startswith("#")
     ]
 
-    items.extend(
-        _item(symbol.name, _completion_kind(symbol.kind), symbol.detail)
-        for symbol in collect_symbols(module, document)
-    )
+    print("[gofra-lsp]", module, file=sys.stderr, flush=True)
 
-    function = find_enclosing_function(module, document, position)
-    if function is not None:
+    if module:
+        # There is problems if there is any errors with file so no module exists
         items.extend(
-            _item(name, COMPLETION_KIND_VARIABLE, f"{variable.type} {name}")
-            for name, variable in function.variables.items()
+            _item(symbol.name, _completion_kind(symbol.kind), symbol.detail)
+            for symbol in collect_symbols(module, document)
         )
+
+        function = find_enclosing_function(module, document, position)
+        if function is not None:
+            items.extend(
+                _item(name, COMPLETION_KIND_VARIABLE, f"{variable.type} {name}")
+                for name, variable in function.variables.items()
+            )
 
     return items
 

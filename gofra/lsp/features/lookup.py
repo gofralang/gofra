@@ -18,7 +18,6 @@ from gofra.lsp.protocol import (
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.types.composite.structure import StructureType
 from libgofra.types.composite.union import UnionType
-from libgofra.types.registry import build_default_type_registry
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -203,13 +202,8 @@ def _variable_symbol(variable: Variable[Type]) -> SymbolInfo:
 
 def _declared_types(module: Module, document: Document) -> list[SymbolInfo]:
     """Build symbols out of the structures, unions and type aliases."""
-    primitive_names = set(build_default_type_registry())
-
     symbols: list[SymbolInfo] = []
     for name, type_ in module.types.items():
-        if name in primitive_names:
-            continue
-
         if isinstance(type_, StructureType):
             kind = KIND_STRUCT
             detail = f"struct {name}"

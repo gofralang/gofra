@@ -5,7 +5,7 @@ from argparse import ArgumentParser, Namespace, _SubParsersAction
 from dataclasses import dataclass
 from typing import NoReturn
 
-from gofra.lsp.server import serve
+from gofra.lsp.server import run_lsp_server_blocking
 
 
 @dataclass(slots=True, frozen=True)
@@ -34,5 +34,6 @@ def execute(args: LspArguments) -> NoReturn:
     """Run the language server until the client closes the connection."""
     _ = args
 
-    exit_code = serve()
-    return sys.exit(exit_code)
+    run_lsp_server_blocking()
+
+    sys.exit(0)

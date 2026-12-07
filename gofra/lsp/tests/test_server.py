@@ -36,7 +36,7 @@ def _frame(messages: list[dict]) -> io.BytesIO:
 def _serve(messages: list[dict]) -> list[dict]:
     """Serve the given messages and collect the produced ones."""
     output = io.BytesIO()
-    LspServer(_frame(messages), output).run()
+    LspServer(_frame(messages), output).run_blocking()
 
     output.seek(0)
     produced: list[dict] = []

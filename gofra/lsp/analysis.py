@@ -69,21 +69,23 @@ class Analysis:
 def analyze_document(document: Document) -> Analysis:
     """Analyze the given document and collect all found problems."""
     lines = document.text.splitlines(keepends=True)
+    diagnostics: list[Diagnostic] = []
 
     try:
-        module = load_module_graph(
+        module, errors = load_module_graph(
             document.path,
             _include_paths(document),
+            tolerant_mode=True,
             macros=_macros(),
             source_lines=lines,
         )
+        if errors:
+            diagnostics.extend(diagnostic_from_error(error, lines) for error in errors)
     except GofraError as error:
         return Analysis(
             module=None,
             diagnostics=(diagnostic_from_error(error, lines),),
         )
-
-    diagnostics: list[Diagnostic] = []
 
     diagnostics.extend(_lint_diagnostics(module, lines))
     diagnostics.extend(_typecheck_diagnostics(module, lines))
@@ -188,6 +190,7 @@ def _include_paths(document: Document) -> list[Path]:
 def _macros() -> MacrosRegistry:
     """Build the macros registry that is used during the analysis."""
     target = infer_host_target()
+    assert target
     return registry_from_raw_definitions(
         location=TokenLocation.cli(),
         definitions={},
