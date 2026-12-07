@@ -4,11 +4,11 @@
 
 **The project is made not for competing with other languages, rather it is another incomplete language almost same like others.**
 
-[![Compiler Testkit](https://github.com/kirillzhosul/gofra/actions/workflows/testkit.yml/badge.svg)](https://github.com/kirillzhosul/gofra/actions/workflows/testkit.yml)
+[![Compiler Testkit](https://github.com/gofralang/gofra/actions/workflows/testkit.yml/badge.svg)](https://github.com/gofralang/gofra/actions/workflows/testkit.yml)
 
 ---
 
-#### [Documentation and information is available here](https://kirillzhosul.github.io/gofra)
+#### [Documentation and information is available here](https://gofralang.github.io/docs)
 
 ---
 
