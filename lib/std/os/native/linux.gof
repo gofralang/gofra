@@ -62,29 +62,29 @@ end // 16 bytes
     // Signature: [fd,buf,count]
     // fd: file descriptor, buf: buffer pointer, count: number of bytes to read
     // Returns number of bytes read, 0 on EOF, or -1 on error.
-    inline func int sc_read[int,CStr,int] LINUX_SYSCALL_READ syscall3 end
+    inline func int sc_read[int fd, CStr buf, int count] fd buf count LINUX_SYSCALL_READ syscall3 end
 
     // Writes to a file descriptor.
     // Signature: [fd,buf,count]
     // fd: file descriptor, buf: buffer pointer, count: number of bytes to write
     // Returns number of bytes written, or -1 on error.
-    inline func int sc_write[int,CStr,int] LINUX_SYSCALL_WRITE syscall3 end
+    inline func int sc_write[int fd, CStr buf, int count] fd buf count LINUX_SYSCALL_WRITE syscall3 end
 
     // Opens a file.
     // Signature: [path, flags, mode]
     // path: pathname pointer, flags: open flags (O_RDONLY, etc.), mode: file permissions (if O_CREAT)
     // Returns file descriptor, or -1 on error.
-    inline func int sc_open[CStr,int,int] LINUX_SYSCALL_OPEN syscall3 end
+    inline func int sc_open[CStr path, int flags, int mode] path flags mode LINUX_SYSCALL_OPEN syscall3 end
 
     // Closes a file descriptor.
-    inline func int sc_close[int] LINUX_SYSCALL_CLOSE syscall1 end
+    inline func int sc_close[int fd] fd LINUX_SYSCALL_CLOSE syscall1 end
 
     // Connects a socket to the given address.
     pub func int sc_connect[int socket, *sockaddr_in address, int address_len]
         socket address address_len LINUX_SYSCALL_CONNECT syscall3
     end
 
-    inline func void sc_gettimeofday[*char[16], *char[16]] LINUX_SYSCALL_GETTIMEOFDAY syscall2 drop end
+    inline func void sc_gettimeofday[*char[16] tv, *char[16] tz] tv tz LINUX_SYSCALL_GETTIMEOFDAY syscall2 drop end
 
     // Creates a new process. Returns 0 to child, PID to parent, or negative errno on error.
     inline func int sc_fork[] LINUX_SYSCALL_FORK syscall0 end
