@@ -40,7 +40,7 @@ DEFAULT_FUNCTIONS_ALIGNMENT = AARCH64_STACK_ALIGNMENT_BIN
 def function_begin_with_prologue(  # noqa: PLR0913
     writer: WriterProtocol,
     abi: AARCH64ABI,
-    string_pool: StringPool | None,
+    string_pool: StringPool,
     *,
     name: str,
     global_name: str | None = None,

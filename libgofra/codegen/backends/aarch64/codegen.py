@@ -110,6 +110,7 @@ class AARCH64CodegenBackend:
             aarch64_program_entry_point(
                 self.writer,
                 self.abi,
+                self.string_pool,
                 system_entry_point_name=self.config.system_entry_point_name,
                 entry_point=self.module.entry_point_ref,
                 target=self.target,
