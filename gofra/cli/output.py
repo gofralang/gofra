@@ -32,13 +32,21 @@ def _use_color(fd: TextIO) -> bool:
     return fd.isatty() and "NO_COLOR" not in os.environ
 
 
-def cli_message(level: MessageLevel, text: str, *, verbose: bool = True) -> None:
+def cli_message(
+    level: MessageLevel,
+    text: str,
+    *,
+    verbose: bool = True,
+    fd: TextIO | None = None,
+) -> None:
     """Emit an message to CLI user with given level, applying FD according to level."""
-    fd = stdout if level != "ERROR" else stderr
+    if fd is None:
+        fd = stdout if level != "ERROR" else stderr
 
     if level == "INFO" and not verbose:
         return
 
+    assert fd
     if _use_color(fd):
         color = LEVEL_COLORS.get(level, "")
         prefix = f"{CLIColor.BOLD}{color}[{level}]{CLIColor.RESET}"

@@ -1,0 +1,22 @@
+// ==============================================
+// Integer arithmetic loop
+// Sum of squares for i in [0, BENCH_N)
+// ==============================================
+
+#include "std"
+
+#ifndef BENCH_N
+#define BENCH_N 10000000
+#endif
+
+func void main[]
+    var sum int = 0;
+    var i int = 0;
+
+    while i BENCH_N < do
+        &sum sum i i * + !<
+        &i i 1 + !<
+    end
+
+    sum print_int "\n" print
+end

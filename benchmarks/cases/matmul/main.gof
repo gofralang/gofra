@@ -1,0 +1,60 @@
+// ==============================================
+// Naive matrix multiplication (BENCH_N x BENCH_N)
+// Checksum: sum of all elements of the result matrix
+// ==============================================
+
+#include "std"
+
+#ifndef BENCH_N
+#define BENCH_N 96
+#endif
+
+var a int[BENCH_N][BENCH_N]
+var b int[BENCH_N][BENCH_N]
+var c int[BENCH_N][BENCH_N]
+
+func void main[]
+    var i int = 0;
+    var j int = 0;
+    var k int = 0;
+    var sum int = 0;
+
+    while i BENCH_N < do
+        &j 0 !<
+        while j BENCH_N < do
+            &a[i][j] i j + 3 % !<
+            &b[i][j] i j * 7 % !<
+            &j j 1 + !<
+        end
+        &i i 1 + !<
+    end
+
+    &i 0 !<
+    while i BENCH_N < do
+        &j 0 !<
+        while j BENCH_N < do
+            &sum 0 !<
+            &k 0 !<
+            while k BENCH_N < do
+                &sum sum a[i][k] b[k][j] * + !<
+                &k k 1 + !<
+            end
+            &c[i][j] sum !<
+            &j j 1 + !<
+        end
+        &i i 1 + !<
+    end
+
+    &sum 0 !<
+    &i 0 !<
+    while i BENCH_N < do
+        &j 0 !<
+        while j BENCH_N < do
+            &sum sum c[i][j] + !<
+            &j j 1 + !<
+        end
+        &i i 1 + !<
+    end
+
+    sum print_int "\n" print
+end

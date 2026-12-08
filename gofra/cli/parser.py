@@ -1,6 +1,7 @@
 from argparse import ArgumentParser
 
 from gofra.cli.commands import clean, lsp, run, targets, version
+from gofra.cli.commands.benchmark import command as benchmark
 from gofra.cli.commands.build import command as build
 from gofra.cli.commands.devel import command as devel
 
@@ -27,6 +28,8 @@ def build_root_cli_parser(prog: str) -> ArgumentParser:
 
     run.build_parser(subparsers)
     build.build_parser(subparsers)
+
+    benchmark.build_parser(subparsers)
 
     clean.build_parser(subparsers)
     lsp.build_parser(subparsers)

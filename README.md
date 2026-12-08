@@ -80,6 +80,19 @@ end
 ** Incomplete, has bugs and not all features \
 *** Windows x86_64 is not implemented, but has general wrappers for system calls and possibly can be compiled with some headache
 
+# Gofra benchmarks
+
+Host: `arm64-apple-darwin` | gofra 0.1.2 (N/A)
+
+| Case   | Opt | Compile  | Runtime  | C -O0   | vs C -O0     |
+| ------ | --- | -------- | -------- | ------- | ------------ |
+| arith  | O0  | 415.52ms | 116.67ms | 12.34ms | 9.45x slower |
+| arith  | O1  | 328.15ms | 125.56ms | 13.34ms | 9.41x slower |
+| sieve  | O0  | 538.56ms | 50.62ms  | 10.70ms | 4.73x slower |
+| sieve  | O1  | 324.07ms | 53.97ms  | 11.04ms | 4.89x slower |
+| matmul | O0  | 430.32ms | 25.48ms  | 6.76ms  | 3.77x slower |
+| matmul | O1  | 328.33ms | 24.62ms  | 8.50ms  | 2.90x slower |
+
 ## Pre requirements
 
 Before installing Gofra, ensure you have the following tools available system-wide:
@@ -92,7 +105,7 @@ Before installing Gofra, ensure you have the following tools available system-wi
 
 **For full installation steps, please visit [Installation](./installation.md) page.**
 
-[Gofra](https://github.com/kirillzhosul/gofra) is distributed as single Python-based toolchain. To install:
+[Gofra](https://github.com/gofralang/gofra) is distributed as single Python-based toolchain. To install:
 
 (Step 1): Install toolchain
 

@@ -1,0 +1,32 @@
+// ==============================================
+// Sieve of Eratosthenes
+// Count primes below BENCH_N
+// ==============================================
+
+#include "std"
+
+#ifndef BENCH_N
+#define BENCH_N 1000000
+#endif
+
+var sieve int[BENCH_N]
+
+func void main[]
+    var i int = 2;
+    var j int = 0;
+    var count int = 0;
+
+    while i BENCH_N < do
+        sieve[i] 0 == if
+            &count count 1 + !<
+            &j i !<
+            while j BENCH_N < do
+                &sieve[j] 1 !<
+                &j j i + !<
+            end
+        end
+        &i i 1 + !<
+    end
+
+    count print_int "\n" print
+end

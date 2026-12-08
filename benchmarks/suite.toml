@@ -1,0 +1,37 @@
+# Built-in Gofra benchmark suite.
+#
+# Each [[case]] is compiled with the Gofra toolchain at every requested
+# optimization level, executed multiple times and optionally compared
+# against a C reference implementation.
+#
+# `defines` are applied for normal runs, `quick_defines` override them for
+# `gofra benchmark --quick` (small workloads, suitable for CI).
+
+schema = 1
+
+[[case]]
+name = "arith"
+category = "basics"
+source = "cases/arith/main.gof"
+reference = "cases/arith/main.c"
+defines = { BENCH_N = "10000000" }
+quick_defines = { BENCH_N = "100000" }
+repeats = 10
+
+[[case]]
+name = "sieve"
+category = "arrays"
+source = "cases/sieve/main.gof"
+reference = "cases/sieve/main.c"
+defines = { BENCH_N = "1000000" }
+quick_defines = { BENCH_N = "10000" }
+repeats = 5
+
+[[case]]
+name = "matmul"
+category = "nested-loops"
+source = "cases/matmul/main.gof"
+reference = "cases/matmul/main.c"
+defines = { BENCH_N = "96" }
+quick_defines = { BENCH_N = "8" }
+repeats = 5
