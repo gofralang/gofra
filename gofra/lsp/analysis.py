@@ -96,9 +96,6 @@ def analyze_document(document: Document) -> Analysis:
             ),
         )
 
-    diagnostics.extend(_lint_diagnostics(module, lines))
-    diagnostics.extend(_typecheck_diagnostics(module, lines))
-
     return Analysis(module=module, diagnostics=tuple(diagnostics))
 
 
@@ -174,9 +171,7 @@ def _typecheck_diagnostics(
     try:
         validate_type_safety(
             module,
-            strict_expect_entry_point=False,
             on_lint_warning=None,
-            entry_point_name=ENTRY_POINT_NAME,
         )
     except GofraError as error:
         return [diagnostic_from_error(error, lines)]
