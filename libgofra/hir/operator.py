@@ -24,7 +24,7 @@ class OperatorType(Enum):
     PUSH_FUNCTION_POINTER = auto()
 
     # Push address of static string onto stack (structure type definition)
-    # TODO(@kirillzhosul): Review C-Strings - https://github.com/kirillzhosul/gofra/issues/27
+    # TODO(@kirillzhosul): Review C-Strings - https://github.com/gofralang/gofra/issues/27
     PUSH_STRING = auto()
 
     # Push address of variable (local or global one, storage class is not specified)

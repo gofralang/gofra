@@ -94,6 +94,7 @@ def consume_function_qualifiers(
         Keyword.ATTR_FUNC_PUBLIC,
         Keyword.ATTR_FUNC_NO_RETURN,
         Keyword.ATTR_FUNC_NAKED,
+        Keyword.ATTR_FUNC_NO_MANGLE,
     ), token.value
 
     qualifiers = FunctionHeaderQualifiers(

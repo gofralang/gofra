@@ -84,6 +84,7 @@ TOP_LEVEL_KEYWORD = (
     Keyword.ATTR_FUNC_NO_RETURN,
     Keyword.ATTR_FUNC_PUBLIC,
     Keyword.ATTR_FUNC_NAKED,
+    Keyword.ATTR_FUNC_NO_MANGLE,
     Keyword.ATTR_STRUCT_REORDER,
     Keyword.ATTR_STRUCT_PACKED,
     Keyword.FUNCTION,

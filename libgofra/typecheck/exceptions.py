@@ -22,6 +22,7 @@ class TypecheckInvalidOperatorArgumentTypeError(GofraError):
         self.operator = operator
         self.contract = contract
         self.type_stack = type_stack
+        self.location = self.operator.location
 
     def __repr__(self) -> str:
         contract = ", ".join(

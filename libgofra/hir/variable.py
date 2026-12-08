@@ -69,8 +69,8 @@ class VariableStorageClass(Enum):
     # static - locate globally in data section, globals only
     STATIC = auto()
 
-    # TODO(@kirillzhosul): Static class for local variables - https://github.com/kirillzhosul/gofra/issues/25
-    # TODO(@kirillzhosul): Register class for local variables - https://github.com/kirillzhosul/gofra/issues/26
+    # TODO(@kirillzhosul): Static class for local variables - https://github.com/gofralang/gofra/issues/25
+    # TODO(@kirillzhosul): Register class for local variables - https://github.com/gofralang/gofra/issues/26
 
 
 class VariableScopeClass(Enum):
