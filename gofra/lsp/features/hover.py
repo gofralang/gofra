@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING, Final
 
 from gofra.lsp.features.lookup import (
@@ -38,7 +39,10 @@ def hover(
 
     symbol = _find_local_symbol(function, name)
     if symbol is None:
-        symbol = find_symbol(collect_symbols(module, document), name)
+        symbol = find_symbol(
+            collect_symbols(module, document, document_only=False),
+            name,
+        )
 
     if symbol is not None:
         return _hover_content(symbol.detail, symbol.kind)

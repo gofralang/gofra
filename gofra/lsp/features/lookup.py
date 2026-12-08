@@ -103,17 +103,22 @@ def identifier_at(document: Document, position: Position) -> str | None:
     return line[start:end]
 
 
-def collect_symbols(module: Module, document: Document) -> list[SymbolInfo]:
+def collect_symbols(
+    module: Module,
+    document: Document,
+    *,
+    document_only: bool = True,
+) -> list[SymbolInfo]:
     """Collect all symbols that are declared in the given document."""
     symbols: list[SymbolInfo] = []
 
     for function in module.functions.values():
-        if not _is_declared_in(function.defined_at, document):
+        if document_only and not _is_declared_in(function.defined_at, document):
             continue
         symbols.append(_function_symbol(function))
 
     for variable in module.variables.values():
-        if not _is_declared_in(variable.defined_at, document):
+        if document_only and not _is_declared_in(variable.defined_at, document):
             continue
         symbols.append(_variable_symbol(variable))
 
@@ -149,6 +154,8 @@ def find_enclosing_function(
     module: Module,
     document: Document,
     position: Position,
+    *,
+    local_declarations_only: bool = False,
 ) -> Function | None:
     """Find the function that holds the given position."""
     best: Function | None = None
@@ -158,7 +165,10 @@ def find_enclosing_function(
         if not function.operators:
             continue
 
-        if not _is_declared_in(function.defined_at, document):
+        if local_declarations_only and not _is_declared_in(
+            function.defined_at,
+            document,
+        ):
             continue
 
         first_line = min(
