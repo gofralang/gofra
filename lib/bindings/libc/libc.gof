@@ -1,0 +1,4 @@
+// C standard library bindings.
+
+#include "./math.gof"
+#include "./stdio.gof"

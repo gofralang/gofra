@@ -1,0 +1,5 @@
+extern pub func f32 sinf[f32 x]
+extern pub func f32 cosf[f32 x]
+
+extern pub func float sin[float x]
+extern pub func float cos[float x]

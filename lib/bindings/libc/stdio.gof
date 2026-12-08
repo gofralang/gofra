@@ -1,0 +1,11 @@
+#include "std/types"
+
+extern pub func *void fopen[CStr path, CStr mode]
+extern pub func int fclose[*void stream]
+
+extern pub func int fseek[*void stream, int offset, int whence]
+extern pub func int ftell[*void stream]
+extern pub func int rewind[*void stream]
+
+extern pub func int fread[*void ptr, int size, int nmemb, *void stream]
+extern pub func int fwrite[*void ptr, int size, int nmemb, *void stream]
