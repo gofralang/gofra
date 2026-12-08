@@ -1,4 +1,4 @@
-type _IVec *int[] // Internal
+#include "./types.gof"
 
 pub func void array_add[_IVec a, _IVec b, _IVec c, int n]
     for i in 0..n do

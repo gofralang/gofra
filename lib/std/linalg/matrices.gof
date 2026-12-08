@@ -1,4 +1,5 @@
-type _IMatrix *int[][] // Internal
+#include "./types.gof"
+#include "./arrays.gof"
 
 pub func void matrix_transpose[_IMatrix A, _IMatrix B, int M, int N]
     // Transpone matrix A (MxN) into matrix B (NxM)

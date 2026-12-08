@@ -1,4 +1,5 @@
-// Depends on 
+#include "std/os/general"
+
 #ifdef OS_DARWIN
     pub func *void memory_allocate[int size]
             0
