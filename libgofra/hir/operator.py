@@ -169,3 +169,10 @@ class Operator:
     def location(self) -> TokenLocation:
         """Location of an token which corresponds to that operator."""
         return self.token.location
+
+    @property
+    def is_call_like(self) -> bool:
+        return self.type in (
+            OperatorType.FUNCTION_CALL,
+            OperatorType.PUSH_FUNCTION_POINTER,
+        )

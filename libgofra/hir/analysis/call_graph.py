@@ -1,9 +1,21 @@
 from collections.abc import Generator, Iterable, MutableMapping, MutableSequence
 from dataclasses import dataclass, field
 
+from libgofra.exceptions import GofraError
 from libgofra.hir.function import Function
 from libgofra.hir.module import Module
 from libgofra.hir.operator import FunctionCallOperand, Operator, OperatorType
+from libgofra.lexer.tokens import TokenLocation
+
+
+class CallGraphError(GofraError):
+    def __init__(self, msg: object, location: TokenLocation) -> None:
+        self.msg = msg
+        self.location = location
+
+    def __repr__(self) -> str:
+        return f"""Failed to build call graph: {self.msg}
+[{self.generic_error_name}]"""
 
 
 @dataclass
@@ -51,18 +63,22 @@ class CallGraphNode:
         return any(edge.is_address_obtain for edge in self.incoming_edges)
 
     @property
-    def callers(self) -> Iterable[Function]:
-        """Get callers of this function node from incoming edges."""
-        return [edge.caller for edge in self.incoming_edges]
+    def callers(self) -> list[Function]:
+        """Unique callers, in order of first occurrence."""
+        return list(dict.fromkeys(e.caller for e in self.incoming_edges))
 
     @property
-    def callees(self) -> Iterable[Function]:
-        """Get functions this function calls to from incoming edges."""
-        return [edge.callee for edge in self.outgoing_edges]
+    def callees(self) -> list[Function]:
+        """Unique callees, in order of first occurrence."""
+        return list(dict.fromkeys(e.callee for e in self.outgoing_edges))
 
     @property
     def is_root_node(self) -> bool:
         return not self.incoming_edges
+
+    @property
+    def is_self_recursive(self) -> bool:
+        return any(e.callee is self.function for e in self.outgoing_edges)
 
 
 class CallGraph:
@@ -70,8 +86,9 @@ class CallGraph:
 
     _nodes: MutableMapping[Function, CallGraphNode]
 
-    def __init__(self, module: Module) -> None:
+    def __init__(self, module: Module, *, strict: bool = True) -> None:
         self.module = module
+        self.strict = strict
 
         self._nodes = self._get_default_node_graph()
         self._analyze_calls()
@@ -84,7 +101,7 @@ class CallGraph:
 
     def get_root_functions(self) -> Iterable[Function]:
         """Get root node functions which has no callers."""
-        return (node.function for node in self._nodes.values() if not node.callers)
+        return (node.function for node in self._nodes.values() if node.is_root_node)
 
     ### Internal implementation
 
@@ -134,7 +151,8 @@ class CallGraph:
         )
 
         if not callee:
-            msg = f"Missing mod dependency for call graph, possibly DCE removed existed function call without call graph propagation {operator}"
-            raise ValueError(msg)
-
+            if self.strict:
+                msg = f"Unresolved callee at {operator.location} (stale after DCE?): {operator.operand}"
+                raise CallGraphError(msg, location=operator.location)
+            return None
         return callee

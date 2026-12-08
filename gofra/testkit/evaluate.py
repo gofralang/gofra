@@ -26,6 +26,7 @@ from libgofra.linker.profile import LinkerProfile
 from libgofra.optimizer.config import build_default_optimizer_config_from_level
 from libgofra.optimizer.pipeline import create_optimizer_pipeline
 from libgofra.preprocessor.macros.registry import MacrosRegistry
+from libgofra.semantic.semantic import perform_semantic_validation
 from libgofra.targets import Target
 from libgofra.typecheck.typechecker import validate_type_safety
 
@@ -97,11 +98,18 @@ def evaluate_test_case(
             macros=macros,
         )
         assert not module.dependencies, "not implemented"
+
+        errors = perform_semantic_validation(
+            module,
+            is_executable=True,
+            entry_point_name="main",
+        )
+        if errors:
+            raise errors[0]  # noqa: TRY301
+
         validate_type_safety(
             module,
-            strict_expect_entry_point=True,
             on_lint_warning=cli_linter_warning,
-            entry_point_name="main",
         )
 
         opt_level = 1 if args.aggressive_optimizations else 0

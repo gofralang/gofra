@@ -3,9 +3,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from gofra.cli.output import cli_message
+from libgofra.hir.analysis.call_graph import CallGraph
 from libgofra.hir.function import FunctionInlineAttribute
 from libgofra.hir.operator import FunctionCallOperand, Operator
-from libgofra.optimizer.helpers.call_graph import CallGraph
 from libgofra.parser.operators import OperatorType
 
 if TYPE_CHECKING:

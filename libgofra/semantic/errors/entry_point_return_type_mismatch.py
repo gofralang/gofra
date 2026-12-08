@@ -2,7 +2,7 @@ from libgofra.exceptions import GofraError
 from libgofra.types._base import Type
 
 
-class EntryPointReturnTypeMismatchTypecheckError(GofraError):
+class EntryPointReturnTypeMismatchError(GofraError):
     def __init__(self, *args: object, return_type: Type, entry_point_name: str) -> None:
         super().__init__(*args)
         self.return_type = return_type

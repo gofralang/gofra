@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING, Literal, NoReturn
 
 from gofra.cli.output import cli_fatal_abort
 from libgofra.driver.stages.frontend import load_module_graph
+from libgofra.hir.analysis.call_graph import CallGraph, CallGraphNode, CallSite
 from libgofra.lexer.tokens import TokenLocation
-from libgofra.optimizer.helpers.call_graph import CallGraph, CallGraphNode, CallSite
 from libgofra.preprocessor.macros.registry import registry_from_raw_definitions
 
 from ._optimization_pipeline import cli_process_optimization_pipeline

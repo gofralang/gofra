@@ -1,8 +1,8 @@
 from dataclasses import dataclass, field
 
+from libgofra.hir.analysis.call_graph import CallGraph
 from libgofra.hir.module import Module
 from libgofra.linter.references import References
-from libgofra.optimizer.helpers.call_graph import CallGraph
 
 
 @dataclass

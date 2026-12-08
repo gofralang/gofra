@@ -1,8 +1,8 @@
 from collections import deque
 from copy import copy
 
+from libgofra.hir.analysis.call_graph import CallGraph
 from libgofra.hir.module import Module
-from libgofra.optimizer.helpers.call_graph import CallGraph
 
 DCE_TRACE_KILLS = False
 

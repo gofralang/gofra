@@ -4,7 +4,7 @@ from libgofra.exceptions import GofraError
 from libgofra.types._base import Type
 
 
-class EntryPointParametersMismatchTypecheckError(GofraError):
+class EntryPointParametersMismatchError(GofraError):
     def __init__(
         self,
         *args: object,

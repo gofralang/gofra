@@ -17,11 +17,9 @@ from libgofra.parser.errors.variable_with_void_type import (
     VariableCannotHasVoidTypeParserError,
 )
 from libgofra.typecheck.casts import resolve_type_cast_to_kind
-from libgofra.typecheck.entry_point import validate_entry_point_signature
 from libgofra.typecheck.errors.cannot_cast_to_given_type import (
     CannotCastToGivenTypeError,
 )
-from libgofra.typecheck.errors.no_main_entry_function import NoMainEntryFunctionError
 from libgofra.typecheck.errors.read_only_memory_assignment import (
     ReadOnlyMemoryAssignmentError,
 )
@@ -35,7 +33,6 @@ from libgofra.typecheck.static_linter import (
     emit_unreachable_code_after_no_return_call_warning,
     lint_stack_memory_retval,
 )
-from libgofra.typecheck.visibility import validate_function_existence_and_visibility
 from libgofra.types import Type
 from libgofra.types.comparison import is_types_same, is_typestack_same
 from libgofra.types.composite.array import ArrayType
@@ -90,20 +87,11 @@ def on_lint_warning_suppressed(_: str) -> None:
 def validate_type_safety(
     module: Module,
     *,
-    strict_expect_entry_point: bool = True,
     on_lint_warning: Callable[[str], None] | None,
-    entry_point_name: str,
 ) -> None:
     """Validate type safety of an program by type checking all given functions."""
     if on_lint_warning is None:
         on_lint_warning = on_lint_warning_suppressed
-
-    if strict_expect_entry_point:
-        entry_point = module.functions.get(entry_point_name)
-
-        if not entry_point:
-            raise NoMainEntryFunctionError(expected_entry_name=entry_point_name)
-        validate_entry_point_signature(entry_point)
 
     for function in module.functions.values():
         if function.attrs.external:
@@ -117,7 +105,6 @@ def validate_type_safety(
         )
 
     _typecheck_variables_stage(module)
-    validate_function_existence_and_visibility(root=module, module=module)
 
 
 def validate_variable(variable: Variable[Type]) -> None:
@@ -402,9 +389,8 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                 operand.get_name(),
             )
 
-            assert function is not None, (
-                "Function existence must be resolved before typechecker stage!"
-            )
+            if function is None:
+                return None  # TODO(@kirillzhosul): Refactor with tolerant mode
             if function.parameters:
                 scope.raise_for_function_arguments(
                     callee=function,

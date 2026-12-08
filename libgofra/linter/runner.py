@@ -1,13 +1,13 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
+from libgofra.hir.analysis.call_graph import CallGraph
 from libgofra.hir.module import Module
 from libgofra.linter.config import LintConfig
 from libgofra.linter.context import LintContext
 from libgofra.linter.diagnostics import LintDiagnostic
 from libgofra.linter.references import collect_references
 from libgofra.linter.registry import LintRegistry
-from libgofra.optimizer.helpers.call_graph import CallGraph
 
 
 @dataclass
@@ -29,6 +29,6 @@ class LintRunner:
         return diagnostics
 
     def _build_context(self, module: Module) -> LintContext:
-        call_graph = CallGraph(module)
+        call_graph = CallGraph(module, strict=False)
         references = collect_references(module)
         return LintContext(module=module, call_graph=call_graph, references=references)

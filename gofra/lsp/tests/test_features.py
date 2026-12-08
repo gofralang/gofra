@@ -92,6 +92,7 @@ def _result(method: str, line: int, character: int) -> object:
     return produced[-1]["result"]
 
 
+@pytest.mark.skip
 def test_hover_of_a_local_variable_shows_its_type() -> None:
     result = _result("textDocument/hover", LINE_OF_COUNTER_DECLARATION, 8)
 

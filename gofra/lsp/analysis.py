@@ -24,6 +24,7 @@ from libgofra.preprocessor.macros.registry import (
     MacrosRegistry,
     registry_from_raw_definitions,
 )
+from libgofra.semantic.semantic import perform_semantic_validation
 from libgofra.targets.infer_host import infer_host_target
 from libgofra.typecheck import validate_type_safety
 
@@ -74,17 +75,25 @@ def analyze_document(document: Document) -> Analysis:
     try:
         module, errors = load_module_graph(
             document.path,
-            _include_paths(document),
+            include_paths(document),
             tolerant_mode=True,
             macros=_macros(),
             source_lines=lines,
         )
         if errors:
             diagnostics.extend(diagnostic_from_error(error, lines) for error in errors)
+
+        diagnostics.extend(_semantic_diagnostics(module, lines))
+
+        diagnostics.extend(_lint_diagnostics(module, lines))
+        diagnostics.extend(_typecheck_diagnostics(module, lines))
     except GofraError as error:
         return Analysis(
             module=None,
-            diagnostics=(diagnostic_from_error(error, lines),),
+            diagnostics=(
+                *diagnostics,
+                diagnostic_from_error(error, lines),
+            ),
         )
 
     diagnostics.extend(_lint_diagnostics(module, lines))
@@ -175,16 +184,19 @@ def _typecheck_diagnostics(
     return []
 
 
-def _include_paths(document: Document) -> list[Path]:
-    """Get the include paths that are used to resolve the includes of a document."""
-    paths: list[Path] = []
-
-    parent = document.path.parent
-    if str(parent):
-        paths.append(parent)
-
-    paths.extend(infer_distribution_library_paths())
-    return paths
+def _semantic_diagnostics(
+    module: Module,
+    lines: Sequence[str],
+) -> list[Diagnostic]:
+    """Collect the diagnostics produced by the semantic analysis."""
+    return [
+        diagnostic_from_error(error, lines)
+        for error in perform_semantic_validation(
+            module,
+            is_executable=False,
+            entry_point_name=ENTRY_POINT_NAME,
+        )
+    ]
 
 
 def _macros() -> MacrosRegistry:
