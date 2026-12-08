@@ -82,7 +82,7 @@ end
 
 # Gofra benchmarks
 
-Host: `arm64-apple-darwin` | gofra 0.1.2 (N/A)
+Host: `arm64-apple-darwin` | gofra 0.2.0 (N/A)
 
 | Case   | Opt | Compile  | Runtime  | C -O0   | vs C -O0     |
 | ------ | --- | -------- | -------- | ------- | ------------ |
