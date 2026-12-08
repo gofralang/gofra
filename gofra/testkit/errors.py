@@ -15,7 +15,11 @@ But got {self.token.type.name} which is not an integer. Please provide an intege
 {self.generic_error_name}"""
 
 
-class TestkitInternalAssemblerError(GofraError): ...
+class TestkitInternalAssemblerError(GofraError):
+    def __repr__(self) -> str:
+        return (
+            "Failed to perform assembler driver stage! See stdout for more information!"
+        )
 
 
 class TestkitInternalLinkerError(GofraError): ...

@@ -1,6 +1,6 @@
 [project]
 name = "gofra"
-version = "0.1.2"
+version = "0.2.0"
 description = "A Stack-based compiled programming language"
 requires-python = ">=3.12,<4.0"
 license = "MIT"
@@ -21,7 +21,14 @@ issues = "https://github.com/gofralang/gofra/issues"
 [tool.poetry]
 package-mode = true
 packages = [{ include = "gofra" }, { include = "libgofra" }]
-include = ["gofra/_distlib/**/*.gof", "gofra/_benchmarks/**/*"]
+include = [
+  "gofra/_distlib/**/*.gof",
+  "gofra/_benchmarks/**/*",
+  { path = "libgofra/_build_info.py", format = [
+    "sdist",
+    "wheel",
+  ] },
+]
 exclude = ["gofra/testkit"]
 
 [tool.poetry.group.dev.dependencies]

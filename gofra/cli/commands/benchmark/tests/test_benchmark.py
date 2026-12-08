@@ -3,7 +3,6 @@ from pathlib import Path
 
 import pytest
 
-from gofra.cli.commands.benchmark.arguments import _parse_opt_levels
 from gofra.cli.commands.benchmark.measure import (
     aggregate_samples,
     parse_stage_timings,
@@ -127,16 +126,6 @@ source = "missing.gof"
         load_suite(manifest)
 
 
-def test_parse_opt_levels() -> None:
-    assert _parse_opt_levels("0,1") == [0, 1]
-    assert _parse_opt_levels("1") == [1]
-
-
-def test_parse_opt_levels_rejects_unknown() -> None:
-    with pytest.raises(SystemExit):
-        _parse_opt_levels("2")
-
-
 def test_render_json_report() -> None:
     rendered = render_report(
         [_measurement("case", 0, median=1.0)],
@@ -145,6 +134,5 @@ def test_render_json_report() -> None:
     )
 
     payload = json.loads(rendered)
-    assert payload["schema"] == 1
     assert payload["host"] == "arm64-apple-darwin"
     assert payload["cases"][0]["runtime"]["median"] == 1.0

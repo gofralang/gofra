@@ -3,7 +3,7 @@ from argparse import ArgumentParser, Namespace, _SubParsersAction
 from dataclasses import dataclass
 from typing import NoReturn
 
-from libgofra import __build_date__, __commit__, __version__
+from libgofra import __branch__, __build_date__, __commit__, __version__
 from libgofra.targets.infer_host import infer_host_target
 
 
@@ -46,7 +46,9 @@ def execute(args: VersionArguments) -> NoReturn:
     print(f"gofra {version} {host_target_simple}")
 
     if args.verbose:
+        print()
         print(f"commit: {__commit__}")
+        print(f"branch: {__branch__}")
         print(f"built: {__build_date__}")
 
     return sys.exit(0)

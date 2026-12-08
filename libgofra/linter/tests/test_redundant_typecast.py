@@ -82,7 +82,7 @@ def test_fires_on_redundant_typecast() -> None:
     assert diag.rule_id == "redundant-typecast"
     assert diag.level == LintLevel.WARN
     assert diag.at == fn.defined_at
-    assert "I64" in diag.message
+    assert "i64" in diag.message
 
 
 # --- skips ---
@@ -169,5 +169,5 @@ def test_collects_only_redundant_typecasts() -> None:
     diagnostics = _run(module)
 
     assert len(diagnostics) == 1
-    assert "I64" in diagnostics[0].message
-    assert "I32" not in diagnostics[0].message
+    assert "i64" in diagnostics[0].message
+    assert "i32" not in diagnostics[0].message

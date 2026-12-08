@@ -14,7 +14,7 @@ def parse_pointer_of_proc_intrinsic(context: ParserContext, token: Token) -> Non
     function = context.scope.lookup(function_name)
     if not isinstance(function, Function):
         msg = "pointer of proc for not a function!"
-        raise ValueError(msg)  # noqa: TRY004
+        raise ValueError(msg)
 
     context.push_new_operator(
         OperatorType.PUSH_FUNCTION_POINTER,

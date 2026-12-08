@@ -11,6 +11,7 @@ from libgofra.hir.literals import (
     StructureLiteral,
 )
 from libgofra.lexer.tokens import Token, TokenLocation, TokenType
+from libgofra.parser.errors.unknown_primitive_type import UnknownPrimitiveTypeError
 from libgofra.types.composite.array import ArrayType
 from libgofra.types.composite.pointer import PointerMemoryLocation, PointerType
 from libgofra.types.composite.string import StringType
@@ -126,21 +127,21 @@ def test_infers_nested_array_literal() -> None:
 def test_fails_on_structure_literal_without_name() -> None:
     literal = StructureLiteral(token=_token(), name=None, fields={})
 
-    with pytest.raises(ValueError, match="no name"):
+    with pytest.raises(ValueError, match="Inference from anonymous structure!"):
         infer_type_from_literal(literal, _registry())
 
 
 def test_fails_on_unknown_structure() -> None:
     literal = StructureLiteral(token=_token(), name="Unknown", fields={})
 
-    with pytest.raises(ValueError, match="unknown type"):
+    with pytest.raises(UnknownPrimitiveTypeError):
         infer_type_from_literal(literal, _registry())
 
 
 def test_fails_on_non_structure_type() -> None:
     literal = StructureLiteral(token=_token(), name="int", fields={})
 
-    with pytest.raises(ValueError, match="not an structure"):
+    with pytest.raises(ValueError, match="Not an structure type!"):
         infer_type_from_literal(literal, _registry())
 
 
