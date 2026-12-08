@@ -6,6 +6,7 @@ class TypeDefinitionAlreadyExistsError(GofraError):
     def __init__(self, typename: str, redefined_at: TokenLocation) -> None:
         self.typename = typename
         self.redefined_at = redefined_at
+        self.location = self.redefined_at
 
     def __repr__(self) -> str:
         return f"""Type '{self.typename}' already defined!

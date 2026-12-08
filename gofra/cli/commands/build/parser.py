@@ -287,7 +287,7 @@ def _infer_output_filename(
     suffix: str
     match output_format:
         case BuildOutputFormat.LIBRARY:
-            is_dynamic = False
+            is_dynamic = True
             suffix = [
                 target.file_library_static_suffix,
                 target.file_library_dynamic_suffix,
