@@ -2,6 +2,7 @@ import subprocess
 import sys
 from argparse import ArgumentParser, Namespace, _SubParsersAction
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from platform import system
 from typing import NoReturn
@@ -71,17 +72,26 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
 
 
 def execute(args: BuildDevelReleaseArguments) -> NoReturn:
-    def exec(*cmd: str | Path) -> None:  # noqa: A001
+    def exec(*cmd: str | Path) -> str:  # noqa: A001
         cli_message("CMD", " ".join(map(str, cmd)))
 
-        subprocess.run(
-            list(map(str, cmd)),
-            check=True,
-        )
+        return subprocess.check_output(list(map(str, cmd)), text=True)
 
     assert system() in ("Darwin", "Linux")
 
+    cli_message("INFO", "Copying library distribution...")
     exec("cp", "-r", args.root / args.lib_path, args.distribution_lib_path)
+
+    cli_message("INFO", "Fullfilling build info...")
+
+    commit = exec("git", "rev-parse", "--short", "HEAD").strip()
+    branch = exec("git", "branch", "--show-current").strip()
+    date = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    build_info_path = args.root / Path("libgofra/_build_info.py")
+    build_info_path.write_text(
+        f'__commit__ = "{commit}"\n__build_date__ = "{date}"\n__branch__ = "{branch}"\n',
+    )
 
     cli_message("INFO", "Building Poetry distribution...")
     exec("poetry", "build")

@@ -21,7 +21,14 @@ issues = "https://github.com/gofralang/gofra/issues"
 [tool.poetry]
 package-mode = true
 packages = [{ include = "gofra" }, { include = "libgofra" }]
-include = ["gofra/_distlib/**/*.gof", "gofra/_benchmarks/**/*"]
+include = [
+  "gofra/_distlib/**/*.gof",
+  "gofra/_benchmarks/**/*",
+  { path = "libgofra/_build_info.py", format = [
+    "sdist",
+    "wheel",
+  ] },
+]
 exclude = ["gofra/testkit"]
 
 [tool.poetry.group.dev.dependencies]

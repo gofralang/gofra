@@ -11,3 +11,4 @@
 # Building artifacts
 dist
 gofra/_distlib
+libgofra/_build_info.py
