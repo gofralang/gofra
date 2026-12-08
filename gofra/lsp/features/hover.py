@@ -11,6 +11,7 @@ from gofra.lsp.features.lookup import (
     find_symbol,
     identifier_at,
 )
+from gofra.lsp.includes import include_path_at, resolve_include
 from libgofra.types._base import Type
 
 if TYPE_CHECKING:
@@ -30,6 +31,10 @@ def hover(
     position: Position,
 ) -> dict[str, object] | None:
     """Get the hover information for the place under the given position."""
+    include_path = include_path_at(document, position)
+    if include_path is not None:
+        return _hover_content_for_include(document, include_path)
+
     name = identifier_at(document, position)
     if name is None:
         return None
@@ -80,6 +85,26 @@ def _find_local_symbol(
         )
 
     return None
+
+
+def _hover_content_for_include(
+    document: Document,
+    include_path: str,
+) -> dict[str, object]:
+    """Build the hover content out of the resolved include path."""
+    resolved = resolve_include(document, include_path)
+    value = f'```gofra\n#include "{include_path}"\n```'
+    if resolved is None:
+        value += "\n\nCannot resolve this include path."
+    else:
+        value += f"\n\nResolves to: `{resolved}`"
+
+    return {
+        "contents": {
+            "kind": MARKUP_KIND_MARKDOWN,
+            "value": value,
+        },
+    }
 
 
 def _expression_type(

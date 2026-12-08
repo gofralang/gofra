@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
+from gofra.lsp.includes import include_paths
 from gofra.lsp.positions import Position, Range, location_to_range
 from gofra.lsp.protocol import SEVERITY_ERROR, SEVERITY_WARNING
 from libgofra.driver.stages.frontend import load_module_graph
@@ -19,7 +20,6 @@ from libgofra.linter.config import LintConfig
 from libgofra.linter.diagnostics import LintDiagnostic, LintLevel
 from libgofra.linter.registry import get_default_registry
 from libgofra.linter.runner import LintRunner
-from libgofra.preprocessor.include.distribution import infer_distribution_library_paths
 from libgofra.preprocessor.macros.registry import (
     MacrosRegistry,
     registry_from_raw_definitions,
@@ -30,7 +30,6 @@ from libgofra.typecheck import validate_type_safety
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from pathlib import Path
 
     from gofra.lsp.documents import Document
     from libgofra.hir.module import Module

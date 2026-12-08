@@ -10,6 +10,7 @@ from gofra.lsp.features.lookup import (
     find_symbol,
     identifier_at,
 )
+from gofra.lsp.includes import include_path_at, resolve_include
 from gofra.lsp.positions import location_to_range
 
 if TYPE_CHECKING:
@@ -25,6 +26,10 @@ def definition(
     position: Position,
 ) -> list[dict[str, object]] | None:
     """Get the location of the definition of the symbol under the given position."""
+    include_path = include_path_at(document, position)
+    if include_path is not None:
+        return _definition_for_include(document, include_path)
+
     name = identifier_at(document, position)
     if name is None:
         return None
@@ -37,6 +42,26 @@ def definition(
         {
             "uri": document.uri,
             "range": location_to_range(location, document.lines).to_lsp(),
+        },
+    ]
+
+
+def _definition_for_include(
+    document: Document,
+    include_path: str,
+) -> list[dict[str, object]] | None:
+    """Get the location of the file that the include directive points at."""
+    resolved = resolve_include(document, include_path)
+    if resolved is None:
+        return None
+
+    return [
+        {
+            "uri": resolved.resolve().as_uri(),
+            "range": {
+                "start": {"line": 0, "character": 0},
+                "end": {"line": 0, "character": 0},
+            },
         },
     ]
 
