@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from typing import Self
 
 from libgofra.lexer.lexer import tokenize_from_raw
-from libgofra.lexer.tokens import TokenLocation
+from libgofra.lexer.tokens import TokenLocation, TokenType
 from libgofra.preprocessor.macros.defaults import (
     construct_propagated_toolchain_definitions,
 )
@@ -58,7 +58,14 @@ def registry_from_raw_definitions(
         # Tokenize each definition with propagated source
         # (as this functions does not imply that definition source is from an file and probably this wont be that scenario)
         tokenizer = tokenize_from_raw(source=location.source, lines=[definition])
-        tokens = deque(tokenizer)
+        # Definition is a single line of raw source: drop the line terminator and
+        # the end-of-file marker, otherwise expanding the macro injects EOF into
+        # the token stream of the file where it is used.
+        tokens = deque(
+            token
+            for token in tokenizer
+            if token.type not in (TokenType.EOL, TokenType.EOF)
+        )
 
         macro = Macro(location=location, name=name, tokens=tokens)
         registry[name] = macro
