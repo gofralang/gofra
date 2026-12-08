@@ -1,4 +1,5 @@
 #include "_types"
 
-extern pub func void DrawLine[int startPosX, int startPosY, int endPosX, int endPosY ,Color color]              
-extern pub func void DrawRectangle[int posX, int posY, int width, int height, Color color]         
+extern pub func void DrawPixel[int posX, int posY, Color color]
+extern pub func void DrawLine[int startPosX, int startPosY, int endPosX, int endPosY ,Color color]
+extern pub func void DrawRectangle[int posX, int posY, int width, int height, Color color]

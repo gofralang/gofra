@@ -7,7 +7,7 @@
 
 
 // TODO: Probably this may be inlined into compiler and language itself: 
-// https://github.com/kirillzhosul/gofra/issues/27
+// https://github.com/gofralang/gofra/issues/27
 pub func CStr string_to_cstr[*string sv]
     sv.data return
 end

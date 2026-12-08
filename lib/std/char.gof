@@ -13,3 +13,4 @@ pub func int digit_to_int[char c]
     '0'
     - return
 end
+

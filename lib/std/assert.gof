@@ -1,7 +1,7 @@
 // ==============================================
 // Runtime assertions
 // Check is value are equals without proper error handling
-// TODO: add static assertions (https://github.com/kirillzhosul/gofra/issues/19)
+// TODO: add static assertions (https://github.com/gofralang/gofra/issues/19)
 // TODO: add proper types to that function, as it may compare not only integers (generics)
 // ==============================================
 
