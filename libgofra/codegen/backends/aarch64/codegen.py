@@ -30,6 +30,7 @@ from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.dwarf.dwarf import DWARF
 from libgofra.codegen.sections import SectionType
 from libgofra.hir.function import Visibility
+from libgofra.targets.apple_sdk import resolve_macos_sdk_version
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -61,7 +62,7 @@ class AARCH64CodegenBackend:
         on_warning: Callable[[str], None],
         config: CodegenConfig,
     ) -> None:
-        _ = on_warning
+        self.on_warning = on_warning
         self.target = target
         self.module = module
 
@@ -91,6 +92,7 @@ class AARCH64CodegenBackend:
         # Executable section with instructions only (pure_instructions)
 
         self.writer.section(SectionType.INSTRUCTIONS)
+        self._emit_build_version()
 
         for function in self.module.executable_functions:
             if function == self.module.entry_point_ref:
@@ -125,8 +127,25 @@ class AARCH64CodegenBackend:
             self.dwarf.write_full_dwarf_sections(self.module)
 
         self.writer.directive("subsections_via_symbols")
+
         if isinstance(self.writer, AARCH64BufferedWriterImplementation):  # pyright: ignore[reportUnnecessaryIsInstance]
             self.writer.full_buffer_flush()
+
+    def _emit_build_version(self) -> None:
+        if self.target.operating_system != "Darwin":
+            return
+
+        sdk = resolve_macos_sdk_version()
+        if not sdk:
+            self.on_warning(
+                "Cannot resolve MacOS SDK version: build_version directive skipped!",
+            )
+            return
+
+        self.writer.instruction(
+            f".build_version macos, {sdk.min_major}, {sdk.min_minor} "
+            f"sdk_version {sdk.sdk_major}, {sdk.sdk_minor}",
+        )
 
 
 def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917

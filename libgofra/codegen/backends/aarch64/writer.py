@@ -42,6 +42,7 @@ type DIRECTIVES = (
         "set",
         "cfi_def_cfa_register",
         "subsections_via_symbols",
+        "build_version",
     ]
 )
 

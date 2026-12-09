@@ -3,6 +3,7 @@ from pathlib import Path
 from shlex import split
 from typing import Literal, assert_never
 
+from libgofra.diagnostics import InternalCompilerError
 from libgofra.linker.apple.architectures import (
     APPLE_LINKER_ARCHITECTURES,
     apple_linker_architecture_from_target,
@@ -19,6 +20,7 @@ from libgofra.linker.apple.output_format import (
 from libgofra.linker.apple.platforms import APPLE_LINKER_PLATFORMS
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.linker.profile import LinkerProfile
+from libgofra.targets.apple_sdk import resolve_macos_sdk_version
 from libgofra.targets.target import Target
 
 # TODO(@kirillzhosul): Research `lipo` tool and maybe other ones for Mach-O workflow (nm, otool, lipo, arch, dyld, strip, rebase, dyld_info, as, ar)
@@ -66,6 +68,17 @@ def compose_apple_linker_command(  # noqa: PLR0913, PLR0917
     strip_debug_symbols = profile == LinkerProfile.PRODUCTION
     debug_do_not_optimize = profile == LinkerProfile.DEBUG
 
+    platform_version = _resolve_apple_platform_version(
+        target,
+    )
+    if platform_version is None:
+        msg = (
+            "Cannot resolve Apple platform version for `-platform_version`; "
+            "modern Apple `ld` requires it for executables/libraries. "
+            "Set MACOSX_DEPLOYMENT_TARGET and ensure Xcode CLT is installed."
+        )
+        raise InternalCompilerError(msg)
+
     architecture = apple_linker_architecture_from_target(target)
     return compose_raw_apple_linker_command(
         objects=objects,
@@ -86,7 +99,7 @@ def compose_apple_linker_command(  # noqa: PLR0913, PLR0917
         # Debug
         debug_do_not_optimize=debug_do_not_optimize,
         strip_debug_symbols=strip_debug_symbols,
-        # TODO(@kirillzhosul): Implement platform_version
+        platform_version=platform_version,
         _linker_executable=linker_executable or APPLE_LD_DEFAULT_PATH,
     )
 
@@ -290,3 +303,25 @@ def _get_output_format_kind_flags(
             case _:
                 assert_never(kind)
     return flags
+
+
+def _resolve_apple_platform_version(
+    target: Target,
+) -> tuple[APPLE_LINKER_PLATFORMS, float, float] | None:
+    """Resolve (platform, min_version, sdk_version) for `-platform_version`.
+
+    Returns `None` if it cannot be resolved (e.g. non-Darwin target, or
+    missing SDK), in which case the caller should either fail explicitly
+    or fall back to `-macos_version_min`.
+    """
+    if target.operating_system != "Darwin":
+        return None
+
+    platform: APPLE_LINKER_PLATFORMS = "macos"  # only macOS for now
+
+    apple_sdk_version = resolve_macos_sdk_version()
+
+    if not apple_sdk_version:
+        return None
+
+    return (platform, apple_sdk_version.min_version, apple_sdk_version.sdk_version)
