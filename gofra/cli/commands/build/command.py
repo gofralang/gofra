@@ -1,8 +1,7 @@
-import sys
 from argparse import ArgumentParser, Namespace, _SubParsersAction
 from typing import NoReturn
 
-from gofra.cli.errors.error_handler import cli_gofra_error_handler
+from gofra.cli.error_handler import cli_gofra_error_handler
 
 from . import groups
 from .arguments import BuildArguments
@@ -51,4 +50,3 @@ def execute(args: BuildArguments) -> NoReturn:
     with wrapper:
         # Wrap goal into error handler as in unwraps errors into user-friendly ones (except internal ones as bugs)
         perform_desired_toolchain_goal(args)
-    return sys.exit(0)

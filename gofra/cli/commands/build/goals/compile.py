@@ -4,12 +4,14 @@ import sys
 from typing import TYPE_CHECKING, NoReturn
 
 from gofra.cli.commands.build.arguments import BuildOutputFormat
+from gofra.cli.diagnostics.renderer import render_diagnostic_to_cli
 from gofra.cli.driver_diag import CliDiagnosticConsumer
-from gofra.cli.output import cli_message
+from gofra.cli.output import cli_fatal_abort, cli_message
 from libgofra.driver.artifact import (
     Artifact,
     AssemblyArtifact,
     ExecutableArtifact,
+    FrontendArtifact,
     LibraryArtifact,
     ObjectArtifact,
 )
@@ -41,6 +43,13 @@ def cli_perform_compile_goal(args: BuildArguments) -> NoReturn:
     )
     artifact = driver.run()
 
+    if isinstance(artifact, FrontendArtifact) and artifact.diagnostics:
+        for d in artifact.diagnostics:
+            render_diagnostic_to_cli(d)
+        if artifact.diagnostics.has_errors:
+            return cli_fatal_abort(
+                f"aborting due to {len(artifact.diagnostics.errors)} error(s)",
+            )
     if isinstance(artifact, ExecutableArtifact):
         apply_file_executable_permissions(args.output_filepath)
 

@@ -36,7 +36,13 @@ class Driver:
         layout.prepare()
 
         frontend = driver_run_frontend_stage(request, diag)
+        if frontend.diagnostics.has_errors:
+            return frontend
+
         frontend = driver_run_semantic_stage(request, frontend, diag)
+        if frontend.diagnostics.has_errors:
+            return frontend
+
         frontend = driver_run_typecheck_stage(request, frontend, diag)
         frontend = driver_run_linter_stage(request, frontend, diag)
         frontend = driver_run_optimize_stage(request, frontend, diag)

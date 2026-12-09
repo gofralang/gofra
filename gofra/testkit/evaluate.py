@@ -5,7 +5,7 @@ from pathlib import Path
 from subprocess import PIPE, CalledProcessError, TimeoutExpired
 
 from gofra.cli.is_segmentation_fault import is_segmentation_fault
-from gofra.cli.output import cli_linter_warning, cli_message
+from gofra.cli.output import cli_message
 from gofra.execution import execute_native_binary_executable
 from gofra.testkit.errors import (
     TestkitExpectedExitCodeMustBeIntError,
@@ -130,9 +130,10 @@ def evaluate_test_case(
         if diagnostics.has_errors:
             raise FatalError(diagnostics.errors[0])  # noqa: TRY301
 
+        # TODO(@kirillzhosul): proper on lint warning
         validate_type_safety(
             module,
-            on_lint_warning=cli_linter_warning,
+            on_lint_warning=None,
         )
 
         opt_level = 1 if args.aggressive_optimizations else 0

@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from libgofra.diagnostics import Diagnostics
 from libgofra.hir.module import Module
 
 
@@ -11,6 +12,7 @@ class Artifact: ...
 @dataclass(frozen=True)
 class FrontendArtifact(Artifact):
     root: Module
+    diagnostics: Diagnostics
 
 
 @dataclass(frozen=True)

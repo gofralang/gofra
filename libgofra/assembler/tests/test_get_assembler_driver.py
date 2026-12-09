@@ -14,21 +14,21 @@ def test_get_assembler_driver() -> None:
         installed_only=False,
     )
     assert driver
-    assert driver.name == "clang"
+    assert driver.name == "llvm-mc"
 
     driver = try_get_assembler_driver(
         Target.from_triplet("amd64-unknown-windows"),
         installed_only=False,
     )
     assert driver
-    assert driver.name == "clang"
+    assert driver.name == "llvm-mc"
 
     driver = try_get_assembler_driver(
         Target.from_triplet("arm64-apple-darwin"),
         installed_only=False,
     )
     assert driver
-    assert driver.name == "clang"
+    assert driver.name == "llvm-mc"
 
     driver = try_get_assembler_driver(
         Target.from_triplet("wasm32-unknown-none"),
@@ -53,7 +53,7 @@ def test_mocked_subprocess_run(monkeypatch: "pytest.MonkeyPatch") -> None:
         return CompletedProcess(args=args, returncode=0, stdout=b"", stderr=b"")
 
     monkeypatch.setattr(
-        "libgofra.assembler.drivers.clang.run",
+        "libgofra.assembler.drivers.llvm_mc.run",
         mock_run,
         raising=False,
     )
@@ -62,7 +62,7 @@ def test_mocked_subprocess_run(monkeypatch: "pytest.MonkeyPatch") -> None:
         installed_only=False,
     )
     assert driver
-    assert driver.name == "clang"
+    assert driver.name == "llvm-mc"
 
     _ = driver.assemble(
         target=Target.from_triplet("amd64-unknown-linux"),
@@ -75,5 +75,5 @@ def test_mocked_subprocess_run(monkeypatch: "pytest.MonkeyPatch") -> None:
     assert len(calls) == 1
     proc_cmd = " ".join(calls[0][0][0])
     assert proc_cmd.endswith(
-        "clang -target amd64-unknown-linux -x assembler -c test.s -o test.o",
+        "llvm-mc -triple=x86_64-unknown-linux-gnu -filetype=obj test.s -o test.o",
     )

@@ -1,13 +1,13 @@
-from gofra.cli.output import CLIColor
+from gofra.cli.output import AnsiColor
 from gofra.testkit.test import Test, TestStatus
 
 COLORS: dict[TestStatus, str] = {
-    TestStatus.SUCCESS: CLIColor.GREEN,
-    TestStatus.TOOLCHAIN_ERROR: CLIColor.RED,
-    TestStatus.EXECUTION_STATUS_ERROR: CLIColor.RED,
-    TestStatus.EXECUTION_TIMEOUT_ERROR: CLIColor.RED,
-    TestStatus.IO_MISMATCH_ERROR: CLIColor.RED,
-    TestStatus.SKIPPED: CLIColor.RESET,
+    TestStatus.SUCCESS: AnsiColor.GREEN,
+    TestStatus.TOOLCHAIN_ERROR: AnsiColor.RED,
+    TestStatus.EXECUTION_STATUS_ERROR: AnsiColor.RED,
+    TestStatus.EXECUTION_TIMEOUT_ERROR: AnsiColor.RED,
+    TestStatus.IO_MISMATCH_ERROR: AnsiColor.RED,
+    TestStatus.SKIPPED: AnsiColor.RESET,
 }
 
 ICONS: dict[TestStatus, str] = {

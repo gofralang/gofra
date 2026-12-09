@@ -1,7 +1,7 @@
 from collections.abc import Generator, Iterable
 from pathlib import Path
 
-from libgofra.diagnostics import Diagnostics, FatalError
+from libgofra.diagnostics import Diagnostics
 from libgofra.driver.artifact import FrontendArtifact
 from libgofra.driver.diagnostics import DiagnosticConsumer
 from libgofra.driver.request import CompilationRequest
@@ -42,16 +42,13 @@ def driver_run_frontend_stage(
             entry_point_name=request.executable_entry_point,
         )
 
-        if diagnostics.has_errors:
-            raise FatalError(diagnostics.errors[0])
-
     # Display collected modules
     paths = module.flatten_dependencies_paths(include_self=True)
     names = ", ".join(str(p.relative_to(request.source_filepath.parent)) for p in paths)
     suffix = "" if len(paths) == 1 else "s"
     diag.info(f"Collected {len(paths)} module{suffix}: {names}")
 
-    return FrontendArtifact(root=module)
+    return FrontendArtifact(root=module, diagnostics=diagnostics)
 
 
 def load_module_graph(  # noqa: PLR0913
