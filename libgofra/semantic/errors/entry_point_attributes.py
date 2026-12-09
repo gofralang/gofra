@@ -1,13 +1,28 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
+from libgofra.lexer.tokens import TokenLocation
 
 
-class EntryPointFunctionAttributesError(GofraError):
-    def __init__(self, *args: object, entry_point_name: str) -> None:
-        super().__init__(*args)
-        self.entry_point_name = entry_point_name
+@dataclass(frozen=True, slots=True)
+class EntryPointFunctionAttributesError(DiagnosticSpec):
+    code = "entry-point-function-attributes"
 
-    def __repr__(self) -> str:
-        return f"""Entry point function '{self.entry_point_name}' violates attributes signature!
+    entry_point_name: str
+    at: TokenLocation
 
-Entry point function cannot be external or inlined!
-"""
+    def message(self) -> str:
+        return (
+            f"entry point function '{self.entry_point_name}' violates "
+            f"its attributes signature"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "entry point defined here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("the entry point function cannot be external or inlined",)
+
+    def help(self) -> str | None:
+        return "remove the 'extern' or 'inline' attribute from the entry point"

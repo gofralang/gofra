@@ -33,7 +33,7 @@ from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.dwarf.dwarf import DWARF
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.function import Function
 from libgofra.hir.module import Module
 from libgofra.hir.operator import (
@@ -81,8 +81,11 @@ def _find_variable_in_scopes(
         return function.variables[name]
     if name in module.variables:
         return module.variables[name]
-    msg = f"unresolved variable: {name}"
-    raise GofraError(msg)
+    msg = (
+        f"unresolved variable '{name}' in function '{function.name}' "
+        f"(module '{module.path}'): resolution must be done before codegen"
+    )
+    raise InternalCompilerError(msg)
 
 
 def aarch64_instruction_set(  # noqa: PLR0913, PLR0917
@@ -265,8 +268,11 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
                         case (4, False):
                             writer.instruction("mov W0, W0")
                         case _:
-                            msg = f"Truncate to {size}-byte not supported"
-                            raise GofraError(msg)
+                            msg = (
+                                f"aarch64 codegen: extend to {size}-byte "
+                                f"({'signed' if signed else 'unsigned'}) is not supported"
+                            )
+                            raise InternalCompilerError(msg)
                     push_register_onto_stack(writer, "X0")
                 case TypecastMeta.Kind.TRUNCATE:
                     pop_cells_from_stack_into_registers(writer, "X0")
@@ -286,8 +292,11 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
                         case (4, False):
                             writer.instruction("mov W0, W0")
                         case _:
-                            msg = f"Truncate to {size}-byte not supported"
-                            raise GofraError(msg)
+                            msg = (
+                                f"aarch64 codegen: truncate to {size}-byte "
+                                f"({'signed' if signed else 'unsigned'}) is not supported"
+                            )
+                            raise InternalCompilerError(msg)
                     push_register_onto_stack(writer, "X0")
                 case TypecastMeta.Kind.NORMALIZE_BOOL:
                     pop_cells_from_stack_into_registers(writer, "X0")

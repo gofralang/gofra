@@ -1,9 +1,11 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.hir.literals import Literal_T
 from libgofra.hir.variable import Variable, VariableScopeClass, VariableStorageClass
 from libgofra.lexer.keywords import Keyword
-from libgofra.lexer.tokens import Token, TokenType
+from libgofra.lexer.tokens import Token, TokenLocation, TokenType
 from libgofra.parser._context import ParserContext
 from libgofra.parser.errors.constant_variable_requires_initializer import (
     ConstantVariableRequiresInitializerError,
@@ -14,7 +16,6 @@ from libgofra.parser.errors.general_name_conflict_error import (
 from libgofra.parser.errors.wildcard_cannot_be_used_as_symbol_name import (
     WildcardCannotBeUsedAsSymbolNameError,
 )
-from libgofra.parser.exceptions import ParserVariableNameAlreadyDefinedAsVariableError
 from libgofra.parser.literals import parse_any_literal
 from libgofra.parser.type_parser import (
     parse_concrete_type_from_tokenizer,
@@ -25,7 +26,27 @@ from libgofra.types.inference import infer_type_from_literal
 # TODO: attributes for variable definitions
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
+class VariableNameAlreadyDefinedError(DiagnosticSpec):
+    code = "variable-name-already-defined"
+
+    name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"variable '{self.name}' is already defined"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "redefinition here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("variable names must be unique within their scope",)
+
+    def help(self) -> str | None:
+        return "rename the variable, or remove the previous definition"
+
+
+@dataclass(frozen=True, slots=True)
 class _VariableSpec:
     is_const: bool
     name: str
@@ -66,7 +87,6 @@ def _define_variable(
     type: Type,
     initializer: Literal_T | None,
 ) -> None:
-
     storage_class = (
         VariableStorageClass.STATIC
         if context.scope.is_global
@@ -101,9 +121,11 @@ def _parse_variable_initializer(
         return parse_any_literal(context)
 
     if spec.is_const:
-        raise ConstantVariableRequiresInitializerError(
-            spec.name,
-            context.peek_token().location,
+        raise FatalError(
+            ConstantVariableRequiresInitializerError(
+                spec.name,
+                context.peek_token().location,
+            ),
         )
 
     return None
@@ -115,18 +137,24 @@ def _validate_variable_name_redefinition(
     token: Token,
 ) -> None:
     if name in context.scope.variables:
-        raise ParserVariableNameAlreadyDefinedAsVariableError(
-            token=token,
-            name=name,
+        raise FatalError(
+            VariableNameAlreadyDefinedError(
+                name=name,
+                at=token.location,
+            ),
         )
 
     if name == "_":
-        raise WildcardCannotBeUsedAsSymbolNameError(at=token.location)
+        raise FatalError(
+            WildcardCannotBeUsedAsSymbolNameError(at=token.location),
+        )
 
     if name_holder := context.scope.lookup(name):
-        raise GeneralNameHolderConflictError(
-            name_holder=name_holder,
-            conflicting_holder=f"Variable '{name}' at {token.location}",
+        raise FatalError(
+            GeneralNameHolderConflictError(
+                name_holder=name_holder,
+                conflicting_holder=f"Variable '{name}' at {token.location}",
+            ),
         )
 
 

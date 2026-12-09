@@ -1,9 +1,10 @@
 from collections.abc import Mapping
 from typing import NamedTuple
 
-from libgofra.codegen.backends.errors import FrameTableLocatableError
+from libgofra.codegen.backends.errors import FrameTableNotLocatable
 from libgofra.codegen.common.alignment import align_to_highest_size
 from libgofra.codegen.config import CodegenConfig
+from libgofra.diagnostics.fatal import FatalError
 from libgofra.hir.function import Function
 from libgofra.hir.variable import Variable
 from libgofra.types._base import Type
@@ -67,7 +68,7 @@ def build_local_variables_frame_offsets(
 
     if local_space_size > STORE_PAIR_MAX_RANGE:
         # TODO(@kirillzhosul): rework this error
-        raise FrameTableLocatableError(local_space_size, STORE_PAIR_MAX_RANGE)
+        raise FatalError(FrameTableNotLocatable(local_space_size, STORE_PAIR_MAX_RANGE))
 
     return LocalVariablesFrameOffsets(
         offsets=offsets,

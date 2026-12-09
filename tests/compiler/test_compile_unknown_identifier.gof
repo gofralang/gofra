@@ -1,4 +1,4 @@
-#define TESTKIT_EXPECT_COMPILE_ERROR "Encountered an unknown identifier"
+#define TESTKIT_EXPECT_COMPILE_ERROR "parser-unknown-identifier-error"
 
 func int main[]
     unknown_identifier drop

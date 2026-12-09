@@ -1,14 +1,36 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import Token, TokenType
 
 
-class ExpectedTokenByParserError(GofraError):
-    def __init__(self, *args: object, expected: TokenType, got: Token) -> None:
-        super().__init__(*args)
-        self.expected = expected
-        self.got = got
+@dataclass(frozen=True, slots=True)
+class ExpectedTokenByParserError(DiagnosticSpec):
+    code = "expected-token"
 
-    def __repr__(self) -> str:
-        return f"""Expected {self.expected.name} but got {self.got.type.name} at {self.got.location}!
+    expected: TokenType
+    got: Token
 
-{self.generic_error_name}"""
+    def message(self) -> str:
+        return f"expected {self._name(self.expected)}, got {self._name(self.got.type)}"
+
+    def labels(self) -> Sequence[Label]:
+        return (
+            Label(
+                self.got.location,
+                f"expected {self._name(self.expected)} here",
+                primary=True,
+            ),
+        )
+
+    def notes(self) -> Sequence[str]:
+        # Текст токена полезен, если он отличается от имени типа (например, ключевое слово)
+        text = getattr(self.got, "text", None)
+        if text:
+            return (f"found '{text}'",)
+        return ()
+
+    @staticmethod
+    def _name(token_type: TokenType) -> str:
+        return token_type.name.lower().replace("_", " ")

@@ -2,11 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from libgofra.lexer.errors import (
-    IOFileDoesNotExistsError,
-    IOFileNotAnFileError,
-    IOFileNotAnTextFileError,
-)
+from libgofra.diagnostics import FatalError
 from libgofra.lexer.io import open_source_file, open_source_file_line_stream
 
 
@@ -30,21 +26,24 @@ def test_open_source_file_line_stream_yields_all_lines(tmp_path: Path) -> None:
 def test_open_source_file_raises_when_file_missing(tmp_path: Path) -> None:
     missing_path = tmp_path / "missing.gof"
 
-    with pytest.raises(IOFileDoesNotExistsError):
+    with pytest.raises(FatalError) as exc_info:
         open_source_file(missing_path)
+    assert exc_info.value.diagnostic.code == "io-file-does-not-exist"
 
 
 def test_open_source_file_raises_when_path_is_directory(tmp_path: Path) -> None:
     dir_path = tmp_path / "dir"
     dir_path.mkdir()
 
-    with pytest.raises(IOFileNotAnFileError):
+    with pytest.raises(FatalError) as exc_info:
         open_source_file(dir_path)
+    assert exc_info.value.diagnostic.code == "io-file-not-a-file"
 
 
 def test_open_source_file_line_stream_raises_on_invalid_utf8(tmp_path: Path) -> None:
     source_path = tmp_path / "invalid.gof"
     source_path.write_bytes(b"\xff\xfe\xfa")
 
-    with pytest.raises(IOFileNotAnTextFileError):
+    with pytest.raises(FatalError) as exc_info:
         list(open_source_file_line_stream(source_path))
+    assert exc_info.value.diagnostic.code == "io-file-not-a-text-file"

@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Literal, NoReturn
 
 from gofra.cli.output import cli_fatal_abort
+from libgofra.diagnostics import FatalError
 from libgofra.driver.stages.frontend import load_module_graph
 from libgofra.hir.analysis.call_graph import CallGraph, CallGraphNode, CallSite
 from libgofra.lexer.tokens import TokenLocation
@@ -33,15 +34,16 @@ def cli_perform_call_graph_goal(args: BuildArguments) -> NoReturn:
         definitions=args.definitions,
     ).inject_propagated_defaults(target=args.target)
 
-    module, _ = load_module_graph(
+    module, diagnostics = load_module_graph(
         args.source_filepath,
         args.include_paths,
-        tolerant_mode=False,
         macros=macros_registry,
         rt_array_oob_check=args.runtime_array_oob_checks,
         entry_point_name=args.executable_entry_point,
     )
 
+    if diagnostics.has_errors:
+        raise FatalError(diagnostics.errors[0])
     cli_process_optimization_pipeline(module, args)
 
     cg = CallGraph(module)

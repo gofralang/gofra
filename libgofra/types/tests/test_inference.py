@@ -1,7 +1,6 @@
-# libgofra/types/tests/test_inference.py
-
 import pytest
 
+from libgofra.diagnostics import FatalError
 from libgofra.hir.literals import (
     ArrayLiteral,
     BooleanLiteral,
@@ -11,7 +10,6 @@ from libgofra.hir.literals import (
     StructureLiteral,
 )
 from libgofra.lexer.tokens import Token, TokenLocation, TokenType
-from libgofra.parser.errors.unknown_primitive_type import UnknownPrimitiveTypeError
 from libgofra.types.composite.array import ArrayType
 from libgofra.types.composite.pointer import PointerMemoryLocation, PointerType
 from libgofra.types.composite.string import StringType
@@ -127,26 +125,32 @@ def test_infers_nested_array_literal() -> None:
 def test_fails_on_structure_literal_without_name() -> None:
     literal = StructureLiteral(token=_token(), name=None, fields={})
 
-    with pytest.raises(ValueError, match="Inference from anonymous structure!"):
+    with pytest.raises(FatalError) as exc_info:
         infer_type_from_literal(literal, _registry())
+    assert (
+        exc_info.value.diagnostic.code == "cannot-infer-type-from-anonymous-structure"
+    )
 
 
 def test_fails_on_unknown_structure() -> None:
     literal = StructureLiteral(token=_token(), name="Unknown", fields={})
 
-    with pytest.raises(UnknownPrimitiveTypeError):
+    with pytest.raises(FatalError) as exc_info:
         infer_type_from_literal(literal, _registry())
+    assert exc_info.value.diagnostic.code == "unknown-primitive-type"
 
 
 def test_fails_on_non_structure_type() -> None:
     literal = StructureLiteral(token=_token(), name="int", fields={})
 
-    with pytest.raises(ValueError, match="Not an structure type!"):
+    with pytest.raises(FatalError) as exc_info:
         infer_type_from_literal(literal, _registry())
+    assert exc_info.value.diagnostic.code == "structure-literal-name-is-not-structure"
 
 
 def test_fails_on_empty_array_literal() -> None:
     literal = ArrayLiteral(token=_token(), elements=[], default=None)
 
-    with pytest.raises(ValueError, match="no elements"):
+    with pytest.raises(FatalError) as exc_info:
         infer_type_from_literal(literal, _registry())
+    assert exc_info.value.diagnostic.code == "cannot-infer-type-from-empty-array"

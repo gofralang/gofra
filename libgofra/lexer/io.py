@@ -2,6 +2,7 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import IO
 
+from libgofra.diagnostics import FatalError
 from libgofra.lexer.errors import (
     IOFileDoesNotExistsError,
     IOFileNotAnFileError,
@@ -21,7 +22,7 @@ def open_source_file_line_stream(path: Path) -> Generator[str]:
             while line := io.readline(-1):
                 yield line
     except UnicodeDecodeError as e:
-        raise IOFileNotAnTextFileError(path=path) from e
+        raise FatalError(IOFileNotAnTextFileError(path=path)) from e
 
 
 def open_source_file(path: Path) -> IO[str]:
@@ -31,10 +32,10 @@ def open_source_file(path: Path) -> IO[str]:
     :raises IOFileNotAnFileError: File is not an file
     """
     if not path.exists(follow_symlinks=True):
-        raise IOFileDoesNotExistsError(path=path)
+        raise FatalError(IOFileDoesNotExistsError(path=path))
 
     if not path.is_file():
-        raise IOFileNotAnFileError(path=path)
+        raise FatalError(IOFileNotAnFileError(path=path))
 
     return path.open(
         mode="rt",

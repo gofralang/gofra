@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from libgofra.diagnostics import FatalError
 from libgofra.lexer.errors import (
     EmptyCharacterLiteralError,
     ExcessiveCharacterLengthError,
@@ -34,16 +35,16 @@ def tokenize_character_literal(state: LexerState) -> Token:
 
     ends_at = find_quoted_literal_end(state.line, state.col, quote=CHARACTER_QUOTE)
     if ends_at == -1:
-        raise UnclosedCharacterQuoteError(open_quote_at=location)
+        raise FatalError(UnclosedCharacterQuoteError(open_quote_at=location))
 
     # Preserve literal as 'X' and unescaped version
     char_literal = state.line[start:ends_at]
     char = unescape_text_literal(char_literal[1:-1], at=location)
 
     if len(char) == 0:
-        raise EmptyCharacterLiteralError(open_quote_at=location)
+        raise FatalError(EmptyCharacterLiteralError(open_quote_at=location))
     if len(char) >= 2:
-        raise ExcessiveCharacterLengthError(location, len(char))
+        raise FatalError(ExcessiveCharacterLengthError(location, len(char)))
 
     # Advance to next symbol
     state.col = ends_at

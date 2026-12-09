@@ -11,8 +11,8 @@ from gofra.cli.is_segmentation_fault import is_segmentation_fault
 from gofra.cli.output import cli_fatal_abort, cli_message
 from gofra.testkit.cli.matrix import display_test_matrix
 from gofra.testkit.test import TestStatus
+from libgofra.diagnostics import FatalError
 from libgofra.driver.cache.directory import prepare_build_cache_directory
-from libgofra.exceptions import GofraError
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.preprocessor.macros.defaults import (
     construct_propagated_toolchain_definitions,
@@ -157,13 +157,13 @@ def display_test_errors(matrix: list[Test]) -> None:
             continue
         cli_message("INFO", f"While testing `{test.path}`:")
 
-        if isinstance(test.error, GofraError):
+        if isinstance(test.error, FatalError):
             if test.expected_error:
                 cli_message(
                     "INFO",
                     f"-- Note: expected `{test.expected_error}` but was missing in error",
                 )
-            cli_message("ERROR", repr(test.error))
+            cli_message("ERROR", repr(test.error.diagnostic))
             continue
         if isinstance(test.error, TimeoutExpired):
             cli_message("ERROR", "Execution timed out (compile OK!)")

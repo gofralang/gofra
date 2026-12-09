@@ -1,6 +1,8 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import assert_never
 
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.hir.literals import IntegerLiteral
 from libgofra.hir.operator import OperatorType
 from libgofra.hir.variable import (
@@ -50,6 +52,136 @@ class _VariableAccessorExpr:
         return not self.is_reference and not self.chain
 
 
+@dataclass(frozen=True, slots=True)
+class ReferenceToConstantVariableError(DiagnosticSpec):
+    code = "reference-to-constant-variable"
+
+    name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"cannot take a reference of constant variable '{self.name}'"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "reference taken here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("constant variables have no mutable memory location",)
+
+    def help(self) -> str | None:
+        return "use the constant's value directly, or make the variable non-const"
+
+
+@dataclass(frozen=True, slots=True)
+class ExpressionResultExceedsStackCellError(DiagnosticSpec):
+    code = "expression-result-exceeds-stack-cell"
+
+    type_name: str
+    size_in_bytes: int
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"cannot load expression result onto stack: type '{self.type_name}' "
+            f"is {self.size_in_bytes} bytes (stack-cell overflow)"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "expression result used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("a single expression result must fit into a stack cell (8 bytes)",)
+
+    def help(self) -> str | None:
+        return "load the value through a pointer/reference instead"
+
+
+@dataclass(frozen=True, slots=True)
+class InvalidIndexInsideBracketsError(DiagnosticSpec):
+    code = "invalid-index-inside-brackets"
+
+    token_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"expected an integer or an identifier as the index, "
+            f"got '{self.token_type_name}'"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "invalid index here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("indices must be integer literals or identifiers",)
+
+    def help(self) -> str | None:
+        return "use an integer literal or an identifier as the index"
+
+
+@dataclass(frozen=True, slots=True)
+class ExpectedClosingBracketAfterIndexError(DiagnosticSpec):
+    code = "expected-closing-bracket-after-index"
+
+    token_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"expected ']' after index, got '{self.token_type_name}'"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "']' expected here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("index accessors are written as `[index]`",)
+
+    def help(self) -> str | None:
+        return "add the missing ']' after the index"
+
+
+@dataclass(frozen=True, slots=True)
+class UnknownIndexVariableError(DiagnosticSpec):
+    code = "unknown-index-variable"
+
+    name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"unknown variable '{self.name}' used as index"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, f"unknown variable '{self.name}'", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("the index variable must be defined before it is used",)
+
+    def help(self) -> str | None:
+        return "declare the variable, or check the spelling"
+
+
+@dataclass(frozen=True, slots=True)
+class FieldAccessorIsNotIdentifierError(DiagnosticSpec):
+    code = "field-accessor-is-not-identifier"
+
+    token_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"expected a field accessor identifier after '.', "
+            f"got '{self.token_type_name}'"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "not an identifier", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("field accessors are written as `.field`",)
+
+    def help(self) -> str | None:
+        return "use an identifier as the field name"
+
+
 def _resolve_indexable_type(t: Type, token: Token) -> tuple[Type, int, int | None]:
     """Transform indexable type T to underlying type after indexation via offsetting such type by stride.
 
@@ -93,7 +225,7 @@ def _resolve_indexable_type(t: Type, token: Token) -> tuple[Type, int, int | Non
             None,
         )
 
-    raise NotIndexableError(t, at=token.location)
+    raise FatalError(NotIndexableError(t, at=token.location))
 
 
 def _check_compile_time_oob(
@@ -107,10 +239,12 @@ def _check_compile_time_oob(
         and isinstance(index, int)
         and (index >= elements_count or index < 0)
     ):
-        raise IndexOutOfBoundError(
-            index=index,
-            bound=elements_count,
-            at=at,
+        raise FatalError(
+            IndexOutOfBoundError(
+                index=index,
+                bound=elements_count,
+                at=at,
+            ),
         )
 
 
@@ -123,7 +257,13 @@ def _lower_index_accessor_expr(
     resolved_type, stride, elements_count = _resolve_indexable_type(bound_type, token)
 
     if stride == 0:
-        raise IndexWithZeroStrideError(bound_type, resolved_type, at=token.location)
+        raise FatalError(
+            IndexWithZeroStrideError(
+                t=bound_type,
+                underlying_type=resolved_type,
+                at=token.location,
+            ),
+        )
 
     if isinstance(bound_type, PointerType):
         # Dereference *T, such we will work against target type, not holder
@@ -162,7 +302,9 @@ def _lower_index_accessor_expr(
 
     assert isinstance(accessor.index, Variable)
     if not isinstance(accessor.index.type, (IntegerType, CharType)):
-        raise NonIntegerIndexError(accessor.index.type, at=token.location)
+        raise FatalError(
+            NonIntegerIndexError(t=accessor.index.type, at=token.location),
+        )
 
     if accessor.index.is_constant and isinstance(accessor.index.initial_value, int):
         # Fold constant into direct accessor
@@ -206,9 +348,11 @@ def _lower_try_derefence_to_aggregate_type(
     """Dereference to aggregate type from pointer to it, or skip if already got any aggregate type, suitable for field accessors."""
     if isinstance(t, PointerType):
         if not isinstance(t.points_to, (StructureType, UnionType)):
-            raise FieldAccessOnNonAggregateTypeError(
-                bound_type=t,
-                at=token.location,
+            raise FatalError(
+                FieldAccessOnNonAggregateTypeError(
+                    bound_type=t,
+                    at=token.location,
+                ),
             )
 
         # If we have struct field accessor for analogue of `->` (E.g *struct)
@@ -224,9 +368,11 @@ def _lower_try_derefence_to_aggregate_type(
     if isinstance(t, (StructureType, UnionType)):
         return t
 
-    raise FieldAccessOnNonAggregateTypeError(
-        bound_type=t,
-        at=token.location,
+    raise FatalError(
+        FieldAccessOnNonAggregateTypeError(
+            bound_type=t,
+            at=token.location,
+        ),
     )
 
 
@@ -241,10 +387,12 @@ def _lower_field_accessor_expr(
     assert isinstance(bound_type, (StructureType, UnionType))
     if isinstance(bound_type, StructureType):
         if not bound_type.has_field(accessor.field):
-            raise UnknownFieldAccessorError(
-                accessor.field,
-                token.location,
-                bound_type,
+            raise FatalError(
+                UnknownFieldAccessorError(
+                    field=accessor.field,
+                    at=token.location,
+                    aggregate=bound_type,
+                ),
             )
 
         context.push_new_operator(
@@ -255,10 +403,12 @@ def _lower_field_accessor_expr(
         return bound_type.get_field_type(accessor.field)
     if isinstance(bound_type, UnionType):
         if not bound_type.has_member(accessor.field):
-            raise UnknownFieldAccessorError(
-                accessor.field,
-                token.location,
-                bound_type,
+            raise FatalError(
+                UnknownFieldAccessorError(
+                    field=accessor.field,
+                    at=token.location,
+                    aggregate=bound_type,
+                ),
             )
 
         # As it is union any field is same as field itself, so we just typecast for typechecker to know that we are dereference/lowered it
@@ -341,13 +491,22 @@ def try_parse_variable_accessor_expr(
     if expr.is_reference and variable.is_constant:
         # Probably we must allow reference but mark them as immutable memory locations
         # this was easiest solution at that time
-        msg = f"Tried to get reference of constant variable {variable.name} at {token.location}"
-        raise ValueError(msg)
+        raise FatalError(
+            ReferenceToConstantVariableError(
+                name=variable.name,
+                at=token.location,
+            ),
+        )
 
     bound_type = _lower_expr_into_offset_reference(context, token, expr)
     if bound_type.size_in_bytes > 8:
-        msg = f"Cannot load expression result onto stack as it has type {bound_type} which size is {bound_type.size_in_bytes} in bytes (stack-cell-overflow) at {token.location}"
-        raise ValueError(msg)
+        raise FatalError(
+            ExpressionResultExceedsStackCellError(
+                type_name=str(bound_type),
+                size_in_bytes=bound_type.size_in_bytes,
+                at=token.location,
+            ),
+        )
 
     return True
 
@@ -357,7 +516,6 @@ def _try_unwind_constant(
     token: Token,
     expr: _VariableAccessorExpr,
 ) -> bool:
-
     if not expr.variable.is_constant:
         return False
 
@@ -412,13 +570,21 @@ def _try_parse_variable_accesor_expr_spec(
 
             elements_token = context.next_token()
             if elements_token.type not in (TokenType.INTEGER, TokenType.IDENTIFIER):
-                msg = f"Expected index inside of [], but got {elements_token.type.name}"
-                raise ValueError(msg)
+                raise FatalError(
+                    InvalidIndexInsideBracketsError(
+                        token_type_name=elements_token.type.name,
+                        at=elements_token.location,
+                    ),
+                )
 
             rbracket = context.next_token()
             if rbracket.type != TokenType.RBRACKET:
-                msg = f"Expected RBRACKET after index accessor but got {rbracket.type.name} at {token.location}"
-                raise ValueError(msg)
+                raise FatalError(
+                    ExpectedClosingBracketAfterIndexError(
+                        token_type_name=rbracket.type.name,
+                        at=token.location,
+                    ),
+                )
 
             if elements_token.type == TokenType.INTEGER:
                 # Simple integer array access
@@ -431,8 +597,12 @@ def _try_parse_variable_accesor_expr_spec(
             assert isinstance(elements_token.value, str)
             index_var = context.scope.lookup(elements_token.value)
             if index_var is None or not isinstance(index_var, Variable):
-                msg = f"Expected known variable at {token.location} as index but got unknown variable '{elements_token.value}'"
-                raise ValueError(msg)
+                raise FatalError(
+                    UnknownIndexVariableError(
+                        name=elements_token.value,
+                        at=token.location,
+                    ),
+                )
 
             expr.chain.append(IndexAccessor(index_var))
             continue
@@ -441,8 +611,12 @@ def _try_parse_variable_accesor_expr_spec(
             context.advance_token()  # Consume DOT
             field_token = context.next_token()
             if field_token.type != TokenType.IDENTIFIER:
-                msg = f"Expected struct field accessor to be an identifier, but got {field_token.type.name}"
-                raise ValueError(msg)
+                raise FatalError(
+                    FieldAccessorIsNotIdentifierError(
+                        token_type_name=field_token.type.name,
+                        at=field_token.location,
+                    ),
+                )
             expr.chain.append(FieldAccessor(field_token.text))
             continue
         break

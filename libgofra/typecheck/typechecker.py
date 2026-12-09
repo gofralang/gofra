@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, assert_never
 
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.hir.operator import (
     FunctionCallOperand,
     OperatorType,
@@ -80,6 +80,235 @@ class EmulatedTypeBlock:
     ]
 
 
+@dataclass(frozen=True, slots=True)
+class VariableHasZeroSizeTypeError(DiagnosticSpec):
+    code = "variable-has-zero-size-type"
+
+    name: str
+    type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"variable '{self.name}' has type '{self.type_name}', which has zero byte size"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "variable defined here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "zero-sized variable types are prohibited (possible alternative to void)",
+        )
+
+    def help(self) -> str | None:
+        return "use a variable type with non-zero size"
+
+
+@dataclass(frozen=True, slots=True)
+class NoReturnFunctionHasReturnValueError(DiagnosticSpec):
+    code = "no-return-function-has-return-value"
+
+    name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"function '{self.name}' has the 'no-return' attribute "
+            f"but has a return value"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "function defined here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("functions marked 'no-return' must not return a value",)
+
+    def help(self) -> str | None:
+        return "remove the 'no-return' attribute, or remove the return value"
+
+
+@dataclass(frozen=True, slots=True)
+class ElseOperatorReachedTypecheckerError(DiagnosticSpec):
+    code = "else-operator-reached-typechecker"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "'else' operator reached the typechecker unexpectedly"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "'else' operator here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "the typechecker must emulate 'else' blocks before reaching this operator",
+        )
+
+    def help(self) -> str | None:
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class MemoryWriteIntoTemporaryError(DiagnosticSpec):
+    code = "memory-write-into-non-pointer"
+
+    value_type_name: str
+    holder_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"cannot write '{self.value_type_name}' into "
+            f"'{self.holder_type_name}': the target is not a pointer"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "memory write here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("memory write expects a pointer on the left side of the stack",)
+
+    def help(self) -> str | None:
+        return "push a pointer before writing through it"
+
+
+@dataclass(frozen=True, slots=True)
+class WriteStoreTypeMismatchError(DiagnosticSpec):
+    code = "write-store-type-mismatch"
+
+    holder_type_name: str
+    value_type_name: str
+    store_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"storage and value type mismatch: storing '{self.store_type_name}' "
+            f"into a '{self.value_type_name}' location"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "store here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            f"holder type: {self.holder_type_name}",
+            f"expected value type: {self.value_type_name}",
+            f"actual value type: {self.store_type_name}",
+        )
+
+    def help(self) -> str | None:
+        return "cast the value to the location's type before storing"
+
+
+@dataclass(frozen=True, slots=True)
+class CannotStoreTypeOfSizeError(DiagnosticSpec):
+    code = "cannot-store-type-of-size"
+
+    type_name: str
+    size_in_bytes: int
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"cannot store type '{self.type_name}' of size {self.size_in_bytes} bytes"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "store here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("only 1, 2, 4, and 8 byte values can be stored",)
+
+    def help(self) -> str | None:
+        return "store a value of a supported size"
+
+
+@dataclass(frozen=True, slots=True)
+class DereferenceNonPointerTypeError(DiagnosticSpec):
+    code = "dereference-non-pointer-type"
+
+    type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"cannot dereference non-pointer type '{self.type_name}'"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "dereference here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("memory load expects a pointer on the stack",)
+
+    def help(self) -> str | None:
+        return "push a pointer before dereferencing it"
+
+
+@dataclass(frozen=True, slots=True)
+class CannotLoadTypeOfSizeError(DiagnosticSpec):
+    code = "cannot-load-type-of-size"
+
+    type_name: str
+    size_in_bytes: int
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"cannot load type '{self.type_name}' of size {self.size_in_bytes} bytes"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "load here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("only 1, 2, 4, and 8 byte values can be loaded",)
+
+    def help(self) -> str | None:
+        return "load a value of a supported size"
+
+
+@dataclass(frozen=True, slots=True)
+class UnknownStructureFieldError(DiagnosticSpec):
+    code = "unknown-structure-field"
+
+    field: str
+    structure_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"unknown field '{self.field}' for structure '{self.structure_name}'"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, f"field '{self.field}' used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (f"structure: {self.structure_name}",)
+
+    def help(self) -> str | None:
+        return "check the field name, or declare it in the structure"
+
+
+@dataclass(frozen=True, slots=True)
+class AmbiguousStackSizeAtFunctionEndError(DiagnosticSpec):
+    code = "ambiguous-stack-size-at-function-end"
+
+    function_name: str
+    stack_size: int
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"ambiguous stack size at the end of function '{self.function_name}' "
+            f"(size {self.stack_size})"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "function defined here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("at most one value may be left on the stack at the function end",)
+
+    def help(self) -> str | None:
+        return "drop extra values from the stack before returning"
+
+
 def on_lint_warning_suppressed(_: str) -> None:
     return None
 
@@ -110,20 +339,26 @@ def validate_type_safety(
 def validate_variable(variable: Variable[Type]) -> None:
     var_t = variable.type
     if isinstance(var_t, VoidType):
-        raise VariableCannotHasVoidTypeParserError(
-            varname=variable.name,
-            defined_at=variable.defined_at,
+        raise FatalError(
+            VariableCannotHasVoidTypeParserError(
+                varname=variable.name,
+                defined_at=variable.defined_at,
+            ),
         )
 
     if var_t and var_t.size_in_bytes == 0:
-        msg = f"Variable {variable.name} defined at {variable.defined_at} has type {var_t}, which has zero byte size! Possible alternative to void, which is prohibited"
-        raise TypeError(msg)
+        raise FatalError(
+            VariableHasZeroSizeTypeError(
+                name=variable.name,
+                type_name=str(var_t),
+                at=variable.defined_at,
+            ),
+        )
 
 
 def _typecheck_variables_stage(
     module: Module,
 ) -> None:
-
     for variable in module.variables.values():
         validate_variable_initializer(variable, module)
         validate_variable(variable)
@@ -155,14 +390,20 @@ def validate_function_type_safety(
         emit_no_return_attribute_propagation_warning(on_lint_warning, function)
 
     if function.attrs.no_return and function.has_return_value():
-        msg = f"Cannot return value from function '{function.name}' defined at {function.defined_at}, it has no_return attribute"
-        raise ValueError(msg)
+        raise FatalError(
+            NoReturnFunctionHasReturnValueError(
+                name=function.name,
+                at=function.defined_at,
+            ),
+        )
 
     if not function.has_return_value() and func_block.types:
         # function must not return any
-        raise TypecheckFunctionTypeContractOutViolatedError(
-            function=function,
-            type_stack=list(func_block.types),
+        raise FatalError(
+            TypecheckFunctionTypeContractOutViolatedError(
+                function=function,
+                type_stack=list(func_block.types),
+            ),
         )
 
     if function.attrs.naked:
@@ -233,11 +474,13 @@ def emulate_type_stack_for_operators(  # noqa: PLR0913, PLR0917
                     scope.types,
                 ):
                     # If block reached its end it must not modify stack
-                    raise TypecheckBlockStackMismatchError(
-                        operator_begin=operator,
-                        operator_end=operators[jumps_to_idx],
-                        stack_before_block=scope.types,
-                        stack_after_block=block.types,
+                    raise FatalError(
+                        TypecheckBlockStackMismatchError(
+                            operator_begin=operator,
+                            operator_end=operators[jumps_to_idx],
+                            stack_before_block=scope.types,
+                            stack_after_block=block.types,
+                        ),
                     )
 
                 if operators[jumps_to_idx].type == OperatorType.CONDITIONAL_ELSE:
@@ -263,11 +506,13 @@ def emulate_type_stack_for_operators(  # noqa: PLR0913, PLR0917
                         else_block.types,
                         scope.types,
                     ):
-                        raise TypecheckBlockStackMismatchError(
-                            operator_begin=else_op,
-                            operator_end=operators[end_idx],
-                            stack_before_block=scope.types,
-                            stack_after_block=else_block.types,
+                        raise FatalError(
+                            TypecheckBlockStackMismatchError(
+                                operator_begin=else_op,
+                                operator_end=operators[end_idx],
+                                stack_before_block=scope.types,
+                                stack_after_block=else_block.types,
+                            ),
                         )
 
                     idx = end_idx
@@ -316,9 +561,11 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
             # possibly, this can be not a part of typechecker
             # but currently only typechecker validates any sort of DCE
             assert isinstance(operator.operand, str)
-            raise UserDefinedCompileTimeError(
-                message=operator.operand,
-                at=operator.token.location,
+            raise FatalError(
+                UserDefinedCompileTimeError(
+                    message_text=operator.operand,
+                    at=operator.token.location,
+                ),
             )
         case (
             OperatorType.CONDITIONAL_WHILE
@@ -327,8 +574,9 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
         ):
             ...  # Nothing here as there nothing to typecheck
         case OperatorType.CONDITIONAL_ELSE:
-            msg = "Expected typechecker to emulate else blocks before it reaches it"
-            raise GofraError(msg)
+            raise FatalError(
+                ElseOperatorReachedTypecheckerError(at=operator.location),
+            )
         case OperatorType.DEBUGGER_BREAKPOINT:
             ...
         case OperatorType.CONDITIONAL_DO | OperatorType.CONDITIONAL_IF:
@@ -439,10 +687,12 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
             b_coerces = isinstance(b, IntegerType)
 
             if not a_coerces or not b_coerces:
-                raise TypecheckInvalidBinaryMathArithmeticsError(
-                    actual_lhs_type=a,
-                    actual_rhs_type=b,
-                    operator=operator,
+                raise FatalError(
+                    TypecheckInvalidBinaryMathArithmeticsError(
+                        actual_lhs_type=a,
+                        actual_rhs_type=b,
+                        operator=operator,
+                    ),
                 )
 
             operator.tc_meta = I64Type()
@@ -467,10 +717,12 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                 operator.tc_meta = I64Type()
                 scope.push_types(I64Type())
             else:
-                raise TypecheckInvalidBinaryMathArithmeticsError(
-                    actual_lhs_type=a,
-                    actual_rhs_type=b,
-                    operator=operator,
+                raise FatalError(
+                    TypecheckInvalidBinaryMathArithmeticsError(
+                        actual_lhs_type=a,
+                        actual_rhs_type=b,
+                        operator=operator,
+                    ),
                 )
         case OperatorType.ARITHMETIC_MINUS | OperatorType.ARITHMETIC_PLUS:
             scope.raise_for_enough_arguments(
@@ -506,10 +758,12 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                 new_type = _resolve_pointer_arithmetics(a, b)
                 if new_type:
                     return scope.push_types(new_type)
-                raise TypecheckInvalidPointerArithmeticsError(
-                    actual_lhs_type=a,
-                    actual_rhs_type=b,
-                    operator=operator,
+                raise FatalError(
+                    TypecheckInvalidPointerArithmeticsError(
+                        actual_lhs_type=a,
+                        actual_rhs_type=b,
+                        operator=operator,
+                    ),
                 )
 
             if isinstance(a, F64Type) and isinstance(b, F64Type):
@@ -550,10 +804,17 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
             value_holder_type = mut_scope[-2]
             store_type = mut_scope[-1]
             if not isinstance(value_holder_type, PointerType):
-                msg = f"Tried to write {store_type} into {value_holder_type} at {operator.location}, but it is not a pointer"
-                raise GofraError(msg)
+                raise FatalError(
+                    MemoryWriteIntoTemporaryError(
+                        value_type_name=str(store_type),
+                        holder_type_name=str(value_holder_type),
+                        at=operator.location,
+                    ),
+                )
             if value_holder_type.is_read_only_memory:
-                raise ReadOnlyMemoryAssignmentError(at=operator.location)
+                raise FatalError(
+                    ReadOnlyMemoryAssignmentError(at=operator.location),
+                )
             value_type = value_holder_type.points_to
             base_type_is_same = type(value_type) == type(store_type)  # noqa: E721
             if base_type_is_same and not is_types_same(
@@ -561,12 +822,23 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                 store_type,
                 strategy="strict-same-type",
             ):
-                msg = f"\nStorage and value type mismatch at {operator.location}. Holder has type {value_holder_type}, which is {value_type} but tried to store {store_type}.\n\nMismatch: {store_type} != {value_type}\n[write-store-type-mismatch]"
-                raise GofraError(msg)
+                raise FatalError(
+                    WriteStoreTypeMismatchError(
+                        holder_type_name=str(value_holder_type),
+                        value_type_name=str(value_type),
+                        store_type_name=str(store_type),
+                        at=operator.location,
+                    ),
+                )
 
             if store_type.size_in_bytes not in (1, 2, 4, 8):
-                msg = f"Cannot store type of size {store_type.size_in_bytes} [{store_type}] at {operator.location}"
-                raise TypeError(msg)
+                raise FatalError(
+                    CannotStoreTypeOfSizeError(
+                        type_name=str(store_type),
+                        size_in_bytes=store_type.size_in_bytes,
+                        at=operator.location,
+                    ),
+                )
             operator.tc_meta = store_type
         case OperatorType.LOAD_PARAM_ARGUMENT:
             scope.raise_for_enough_arguments(operator, required_args=1)
@@ -575,15 +847,24 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
             scope.raise_for_enough_arguments(operator, 1)
             ptr_t = scope.pop_type_from_stack()
             if not isinstance(ptr_t, PointerType):
-                msg = f"Memory load (?>) is used to dereference an pointer but got {ptr_t} at {operator.location} (dereferencing-an-non-pointer-type)"
-                raise TypeError(msg)
+                raise FatalError(
+                    DereferenceNonPointerTypeError(
+                        type_name=str(ptr_t),
+                        at=operator.location,
+                    ),
+                )
 
             revealed_type = ptr_t.points_to
             if isinstance(revealed_type, ArrayType):
                 revealed_type = revealed_type.element_type
             if revealed_type.size_in_bytes not in (1, 2, 4, 8):
-                msg = f"Cannot load type of size {revealed_type.size_in_bytes} {revealed_type} at {operator.location}"
-                raise TypeError(msg)
+                raise FatalError(
+                    CannotLoadTypeOfSizeError(
+                        type_name=str(revealed_type),
+                        size_in_bytes=revealed_type.size_in_bytes,
+                        at=operator.location,
+                    ),
+                )
 
             operator.tc_meta = revealed_type
             scope.push_types(revealed_type)
@@ -704,10 +985,12 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
 
             kind = resolve_type_cast_to_kind(source=previous_type, target=to_type_cast)
             if kind is None:
-                raise CannotCastToGivenTypeError(
-                    source=previous_type,
-                    target=to_type_cast,
-                    at=operator.location,
+                raise FatalError(
+                    CannotCastToGivenTypeError(
+                        source=previous_type,
+                        target=to_type_cast,
+                        at=operator.location,
+                    ),
                 )
 
             operator.tc_meta = TypecastMeta(
@@ -737,10 +1020,13 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
             )
 
             if struct_field not in struct_type.natural_fields:
-                msg = (
-                    f"Unknown field '{struct_field}' for known-structure {struct_type}"
+                raise FatalError(
+                    UnknownStructureFieldError(
+                        field=struct_field,
+                        structure_name=struct_type.name,
+                        at=operator.location,
+                    ),
                 )
-                raise ValueError(msg)
 
             scope.push_types(
                 PointerType(
@@ -785,12 +1071,19 @@ def _validate_retval_stack(
 ) -> None:
     _ = return_hit_at  # TODO(@kirillzhosul): Emit an proper warning
     if len(emulated_type_stack) > 1:
-        msg = f"Ambiguous stack size at function end in {function.name} at {function.defined_at}"
-        raise ValueError(msg)
+        raise FatalError(
+            AmbiguousStackSizeAtFunctionEndError(
+                function_name=function.name,
+                stack_size=len(emulated_type_stack),
+                at=function.defined_at,
+            ),
+        )
     if not function.has_return_value():
         return
     if len(emulated_type_stack) == 0:
-        raise ReturnValueMissingTypecheckError(owner=function)
+        raise FatalError(
+            ReturnValueMissingTypecheckError(owner=function),
+        )
 
     retval_t = emulated_type_stack[0]
     if not is_types_same(
@@ -799,7 +1092,9 @@ def _validate_retval_stack(
         strategy="strict-same-type",
     ):
         # type mismatch.
-        raise TypecheckFunctionTypeContractOutViolatedError(
-            function=function,
-            type_stack=list(emulated_type_stack),
+        raise FatalError(
+            TypecheckFunctionTypeContractOutViolatedError(
+                function=function,
+                type_stack=list(emulated_type_stack),
+            ),
         )

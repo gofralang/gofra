@@ -1,31 +1,37 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.types._base import Type
 
 
-class CannotCastToGivenTypeError(GofraError):
+@dataclass(frozen=True, slots=True)
+class CannotCastToGivenTypeError(DiagnosticSpec):
     """Raised when a typecast between two types is not allowed."""
 
-    def __init__(
-        self,
-        *,
-        source: Type,
-        target: Type,
-        at: TokenLocation,
-    ) -> None:
-        self.source = source
-        self.target = target
-        self.at = at
+    code = "cannot-cast-to-given-type"
 
-    def __repr__(self) -> str:
-        return f"""Cannot cast '{self.source}' to '{self.target}' at {self.at}.
+    source: Type
+    target: Type
+    at: TokenLocation
 
-From: {self.source} ({self.source.size_in_bytes} bytes)
-To:   {self.target} ({self.target.size_in_bytes} bytes)
+    def message(self) -> str:
+        return f"cannot cast '{self.source}' to '{self.target}'"
 
-Tried to resolve which cast kind to use, but failed to find any safe possible strategy:
-(REINTERPRET, TRUNCATE, EXTEND, NORMALIZE_BOOL)
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "typecast here", primary=True),)
 
-Prohibited to use REINTERPRET cast!
+    def notes(self) -> Sequence[str]:
+        return (
+            f"from: {self.source} ({self.source.size_in_bytes} bytes)",
+            f"to:   {self.target} ({self.target.size_in_bytes} bytes)",
+            (
+                "failed to find any safe possible cast strategy "
+                "(REINTERPRET, TRUNCATE, EXTEND, NORMALIZE_BOOL)"
+            ),
+            "prohibited to use the REINTERPRET cast",
+        )
 
-{self.generic_error_name}"""
+    def help(self) -> str | None:
+        return "cast through an intermediate type, or use a supported cast strategy"

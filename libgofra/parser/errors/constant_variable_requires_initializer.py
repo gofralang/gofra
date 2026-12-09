@@ -1,18 +1,25 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 
 
-class ConstantVariableRequiresInitializerError(GofraError):
-    def __init__(self, varname: str, at: TokenLocation) -> None:
-        self.varname = varname
-        self.at = at
+@dataclass(frozen=True, slots=True)
+class ConstantVariableRequiresInitializerError(DiagnosticSpec):
+    code = "constant-variable-requires-initializer"
 
-    def __repr__(self) -> str:
-        return f"""Constant variable (definition) requires initial value (initializer)!
+    varname: str
+    at: TokenLocation
 
-Variable '{self.varname}' defined at {self.at} has no initial value / initializer
-Consider using direct variable (non-constant).
+    def message(self) -> str:
+        return f"constant variable '{self.varname}' requires an initializer"
 
-Constants without initial value have almost zero semantic sense.
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "defined here without an initial value", primary=True),)
 
-{self.generic_error_name}"""
+    def notes(self) -> Sequence[str]:
+        return ("a constant without an initial value has almost no semantic sense",)
+
+    def help(self) -> str | None:
+        return "add an initializer, or use a non-constant variable"

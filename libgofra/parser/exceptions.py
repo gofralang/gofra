@@ -1,185 +1,311 @@
-from __future__ import annotations
+from collections.abc import Sequence
+from dataclasses import dataclass
 
-from typing import TYPE_CHECKING
-
-from libgofra.exceptions import GofraError
-
-if TYPE_CHECKING:
-    from libgofra.lexer.tokens import Token
+from libgofra.diagnostics import DiagnosticSpec, Label
+from libgofra.lexer.tokens import TokenLocation
 
 
-class ParserDirtyNonPreprocessedTokenError(GofraError):
-    def __init__(self, *args: object, token: Token) -> None:
-        super().__init__(*args)
-        self.token = token
+@dataclass(frozen=True, slots=True)
+class ParserDirtyNonPreprocessedTokenError(DiagnosticSpec):
+    code = "parser-dirty-non-preprocessed-token"
 
-    def __repr__(
-        self,
-    ) -> str:
-        return f"""Got dirty non preprocessed token from tokenizer at parser stage.
+    at: TokenLocation
+    token_text: str
 
-`{self.token.text}` at {self.token.location}
+    def message(self) -> str:
+        return "got dirty non-preprocessed token from the tokenizer"
 
-Probably this is not an language user fault.
-Did you forgot to call preprocessor stage to resolve these dirty tokens?"""
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, f"dirty token '{self.token_text}'", primary=True),)
 
-
-class ParserExhaustiveContextStackError(GofraError):
-    def __repr__(self) -> str:
-        return """Exhaustive context stack!
-All context blocks should be folded at the end
-
-Do you have not closed block?"""
-
-
-class ParserUnfinishedWhileDoBlockError(GofraError):
-    def __init__(self, *args: object, token: Token) -> None:
-        super().__init__(*args)
-        self.token = token
-
-    def __repr__(self) -> str:
-        return f"""Unclosed 'while ... do' block at {self.token.location}!
-Expected there will be 'end' block after 'do' and 'do' after 'while'.
-
-Did you forgot to open/close 'do' block?"""
-
-
-class ParserUnfinishedIfBlockError(GofraError):
-    def __init__(self, *args: object, if_token: Token) -> None:
-        super().__init__(*args)
-        self.if_token = if_token
-
-    def __repr__(self) -> str:
-        return f"""Unclosed 'if' block at {self.if_token.location}!
-Expected there will be 'end' block after 'if'.
-
-Did you forgot to close 'if' block?"""
-
-
-class ParserUnknownIdentifierError(GofraError):
-    def __init__(
-        self,
-        *args: object,
-        word_token: Token,
-        best_match: str | None = None,
-    ) -> None:
-        super().__init__(*args)
-        self.word_token = word_token
-        self.best_match = best_match
-
-        self.location = self.word_token.location
-
-    def __repr__(self) -> str:
+    def notes(self) -> Sequence[str]:
         return (
-            f"""Encountered an unknown identifier '{self.word_token.text}' at {self.location}!"""
-            + (f"\n\nDid you mean '{self.best_match}'?\n" if self.best_match else "\n")
-            + "\n[parser-unknown-identifier-error]"
+            "this is probably not a language user fault",
+            "did you forget to run the preprocessor stage to resolve these tokens?",
         )
 
-
-class ParserNoWhileOrForBeforeDoError(GofraError):
-    def __init__(self, *args: object, do_token: Token) -> None:
-        super().__init__(*args)
-        self.do_token = do_token
-
-    def __repr__(self) -> str:
-        return f"""No 'while'/'for' before 'do' at {self.do_token.location}!
-Expected there will be 'while'/'for' block before 'do'.
-
-Did you forgot to add starting block?"""
+    def help(self) -> str | None:
+        return "run the preprocessor before the parser"
 
 
-class ParserEndAfterWhileError(GofraError):
-    def __init__(self, *args: object, end_token: Token) -> None:
-        super().__init__(*args)
-        self.end_token = end_token
+@dataclass(frozen=True, slots=True)
+class ParserExhaustiveContextStackError(DiagnosticSpec):
+    code = "parser-exhaustive-context-stack"
 
-    def __repr__(self) -> str:
-        return f"""'end' after 'while' block  at {self.end_token.location}!
-Expected there will be 'do' block after 'while'.
+    def message(self) -> str:
+        return "exhaustive context stack"
 
-Did you forgot to add 'do' block?"""
+    def labels(self) -> Sequence[Label]:
+        return ()
 
+    def notes(self) -> Sequence[str]:
+        return (
+            "all context blocks should be folded at the end",
+            "do you have an unclosed block?",
+        )
 
-class ParserEndWithoutContextError(GofraError):
-    def __init__(self, *args: object, end_token: Token) -> None:
-        super().__init__(*args)
-        self.end_token = end_token
-
-    def __repr__(self) -> str:
-        return f"""'end' used without context at {self.end_token.location}!
-Expected there will be context block before 'end'.
-
-Did you forgot to add context block?"""
+    def help(self) -> str | None:
+        return "close all opened blocks"
 
 
-class ParserNoWhileConditionOperatorsError(GofraError):
-    def __init__(self, *args: object, while_token: Token) -> None:
-        super().__init__(*args)
-        self.while_token = while_token
+@dataclass(frozen=True, slots=True)
+class ParserUnfinishedWhileDoBlockError(DiagnosticSpec):
+    code = "parser-unfinished-while-do-block"
 
-    def __repr__(self) -> str:
-        return f"""'while ... do' used without condition inside at {self.while_token.location}!
-Expected there will be at least something in condition before 'do'.
-This will lead to infinite loop, which may cause undefined behavior.
-Please use 'while true do .. end' if this is your intense.
+    at: TokenLocation
 
-Did you forgot to add condition?"""
+    def message(self) -> str:
+        return "unclosed 'while ... do' block"
 
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "block opened here", primary=True),)
 
-class ParserEmptyIfBodyError(GofraError):
-    def __init__(self, *args: object, if_token: Token) -> None:
-        super().__init__(*args)
-        self.if_token = if_token
+    def notes(self) -> Sequence[str]:
+        return (
+            "expected an 'end' block after 'do' and a 'do' after 'while'",
+            "did you forget to open or close the 'do' block?",
+        )
 
-    def __repr__(self) -> str:
-        return f"""If condition at {self.if_token.location} has no body!
-If condition should always have body as otherwise this has no effect!"""
+    def help(self) -> str | None:
+        return "add the missing 'do' and/or 'end' keyword"
 
 
-class ParserVariableNameAlreadyDefinedAsVariableError(GofraError):
-    def __init__(self, *args: object, token: Token, name: str) -> None:
-        super().__init__(*args)
-        self.token = token
-        self.name = name
+@dataclass(frozen=True, slots=True)
+class ParserUnfinishedIfBlockError(DiagnosticSpec):
+    code = "parser-unfinished-if-block"
 
-    def __repr__(self) -> str:
-        return f"""Tried to redefine variable with name {self.name} at {self.token.location}
+    at: TokenLocation
 
-Variable is already defined."""
+    def message(self) -> str:
+        return "unclosed 'if' block"
 
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "block opened here", primary=True),)
 
-class ParserTopLevelError(GofraError):
-    def __init__(self, *args: object) -> None:
-        super().__init__(*args)
+    def notes(self) -> Sequence[str]:
+        return (
+            "expected an 'end' block after 'if'",
+            "did you forget to close the 'if' block?",
+        )
 
-    def __repr__(self) -> str:
-        return """Expected
-
-Entry point function cannot be external or inlined!
-"""
-
-
-class ParserAddressOfTargetError(GofraError):
-    def __init__(self, *args: object, token: Token, got: str) -> None:
-        super().__init__(*args)
-        self.token = token
-        self.got = got
-
-    def __repr__(self) -> str:
-        return f"""Expected an identifier after '&' (address-of) at {self.token.location}!
-
-But got {self.got} instead
-
-Address-of is written as `&variable` (with no space between the symbol and the variable)"""
+    def help(self) -> str | None:
+        return "add the missing 'end' keyword"
 
 
-class ParserUnknownAddressOfTargetError(GofraError):
-    def __init__(self, *args: object, token: Token) -> None:
-        super().__init__(*args)
-        self.token = token
+@dataclass(frozen=True, slots=True)
+class ParserUnknownIdentifierError(DiagnosticSpec):
+    code = "parser-unknown-identifier-error"
 
-    def __repr__(self) -> str:
-        return f"""Encountered an unknown variable '{self.token.text}' at {self.token.location}!
+    at: TokenLocation
+    identifier: str
+    best_match: str | None = None
 
-It is used as an address-of (`&{self.token.text}`) target, but no such variable is known"""
+    def message(self) -> str:
+        return f"encountered an unknown identifier '{self.identifier}'"
+
+    def labels(self) -> Sequence[Label]:
+        return (
+            Label(self.at, f"unknown identifier '{self.identifier}'", primary=True),
+        )
+
+    def notes(self) -> Sequence[str]:
+        return ("identifiers must be defined before they are used",)
+
+    def help(self) -> str | None:
+        if self.best_match:
+            return f"did you mean '{self.best_match}'?"
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class ParserNoWhileOrForBeforeDoError(DiagnosticSpec):
+    code = "parser-no-while-or-for-before-do"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "no 'while'/'for' before 'do'"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "'do' used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "expected a 'while'/'for' block before 'do'",
+            "did you forget to add the starting block?",
+        )
+
+    def help(self) -> str | None:
+        return "start the loop with 'while' or 'for'"
+
+
+@dataclass(frozen=True, slots=True)
+class ParserEndAfterWhileError(DiagnosticSpec):
+    code = "parser-end-after-while"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "'end' after 'while' block"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "'end' used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "expected a 'do' block after 'while'",
+            "did you forget to add the 'do' block?",
+        )
+
+    def help(self) -> str | None:
+        return "add the missing 'do' block"
+
+
+@dataclass(frozen=True, slots=True)
+class ParserEndWithoutContextError(DiagnosticSpec):
+    code = "parser-end-without-context"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "'end' used without context"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "'end' used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "expected a context block before 'end'",
+            "did you forget to add a context block?",
+        )
+
+    def help(self) -> str | None:
+        return "add a preceding block, or remove the 'end'"
+
+
+@dataclass(frozen=True, slots=True)
+class ParserNoWhileConditionOperatorsError(DiagnosticSpec):
+    code = "parser-no-while-condition-operators"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "'while ... do' used without a condition"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "'while' used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "expected at least something in the condition before 'do'",
+            "this will lead to an infinite loop, which may cause undefined behavior",
+            "please use 'while true do .. end' if this is your intent",
+        )
+
+    def help(self) -> str | None:
+        return "add a condition before 'do'"
+
+
+@dataclass(frozen=True, slots=True)
+class ParserEmptyIfBodyError(DiagnosticSpec):
+    code = "parser-empty-if-body"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "'if' condition has no body"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "'if' used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "an 'if' condition should always have a body, otherwise it has no effect",
+        )
+
+    def help(self) -> str | None:
+        return "add a body to the 'if' block"
+
+
+@dataclass(frozen=True, slots=True)
+class ParserVariableNameAlreadyDefinedAsVariableError(DiagnosticSpec):
+    code = "parser-variable-name-already-defined-as-variable"
+
+    at: TokenLocation
+    name: str
+
+    def message(self) -> str:
+        return f"variable '{self.name}' is already defined"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "redefinition here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("variable names must be unique within their scope",)
+
+    def help(self) -> str | None:
+        return "rename the variable, or remove the previous definition"
+
+
+@dataclass(frozen=True, slots=True)
+class ParserTopLevelError(DiagnosticSpec):
+    code = "parser-top-level"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "entry point function cannot be external or inlined"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "entry point defined here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("the entry point must be a normal (non-extern, non-inline) function",)
+
+    def help(self) -> str | None:
+        return "remove the 'extern' or 'inline' modifier from the entry point"
+
+
+@dataclass(frozen=True, slots=True)
+class ParserAddressOfTargetError(DiagnosticSpec):
+    code = "parser-address-of-target"
+
+    at: TokenLocation
+    got: str
+
+    def message(self) -> str:
+        return f"expected an identifier after '&' (address-of), got '{self.got}'"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "address-of used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            (
+                "address-of is written as `&variable` "
+                "(with no space between the symbol and the variable)"
+            ),
+        )
+
+    def help(self) -> str | None:
+        return "use `&<identifier>` as the address-of target"
+
+
+@dataclass(frozen=True, slots=True)
+class ParserUnknownAddressOfTargetError(DiagnosticSpec):
+    code = "parser-unknown-address-of-target"
+
+    at: TokenLocation
+    identifier: str
+
+    def message(self) -> str:
+        return f"unknown variable '{self.identifier}' used as address-of target"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, f"unknown variable '{self.identifier}'", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (f"it is used as `&{self.identifier}`, but no such variable is known",)
+
+    def help(self) -> str | None:
+        return "declare the variable before taking its address, or check the spelling"

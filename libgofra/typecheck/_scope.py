@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from libgofra.diagnostics import FatalError
 from libgofra.typecheck.errors import (
     MissingFunctionArgumentsTypecheckError,
     ParameterTypeMismatchTypecheckError,
@@ -44,10 +45,12 @@ class TypecheckScope:
         """Expect that stack has N arguments."""
         stack_size = len(self.types)
         if stack_size < required_args:
-            raise TypecheckNotEnoughOperatorArgumentsError(
-                operator=operator,
-                types_on_stack=self.types,
-                required_args=required_args,
+            raise FatalError(
+                TypecheckNotEnoughOperatorArgumentsError(
+                    operator=operator,
+                    types_on_stack=self.types,
+                    required_args=required_args,
+                ),
             )
 
     def pop_type_from_stack(self) -> Type:
@@ -71,11 +74,13 @@ class TypecheckScope:
         """
         stack_size = len(self.types)
         if stack_size < len(callee.parameters):
-            raise MissingFunctionArgumentsTypecheckError(
-                typestack=self.types,
-                callee=callee,
-                caller=caller,
-                at=at.location,
+            raise FatalError(
+                MissingFunctionArgumentsTypecheckError(
+                    typestack=self.types,
+                    callee=callee,
+                    caller=caller,
+                    at=at.location,
+                ),
             )
 
         for expected_type in callee.parameter_types[::-1]:
@@ -98,12 +103,14 @@ class TypecheckScope:
                 continue
 
             # TODO(@kirillzhosul): Called from `real_function` at `inlined_location` (bug)
-            raise ParameterTypeMismatchTypecheckError(
-                expected_type=expected_type,
-                actual_type=argument_type,
-                caller=caller,
-                callee=callee,
-                at=at.location,
+            raise FatalError(
+                ParameterTypeMismatchTypecheckError(
+                    expected_type=expected_type,
+                    actual_type=argument_type,
+                    caller=caller,
+                    callee=callee,
+                    at=at.location,
+                ),
             )
 
     def raise_for_operator_arguments(
@@ -130,10 +137,12 @@ class TypecheckScope:
             if isinstance(argument_type, expected_type):
                 continue
 
-            raise TypecheckInvalidOperatorArgumentTypeError(
-                operator=operator,
-                actual_type=argument_type,
-                expected_type=expected_type,
-                type_stack=_reference_type_stack,
-                contract=expected_types,
+            raise FatalError(
+                TypecheckInvalidOperatorArgumentTypeError(
+                    operator=operator,
+                    actual_type=argument_type,
+                    expected_type=expected_type,
+                    type_stack=_reference_type_stack,
+                    contract=expected_types,
+                ),
             )

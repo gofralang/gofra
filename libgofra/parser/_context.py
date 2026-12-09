@@ -4,7 +4,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import Diagnostic, Diagnostics, DiagnosticSpec, FatalError
 from libgofra.hir.operator import (
     FunctionCallOperand,
     Operator,
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
-    from libgofra.lexer.tokens import TokenType
+    from libgofra.lexer.tokens import TokenLocation, TokenType
     from libgofra.parser.scope import Scope
     from libgofra.parser.statements.control_flow import RangeQualifier
     from libgofra.types._base import Type
@@ -66,12 +66,14 @@ class ParserContext:
 
     # Occured errors while parsing module context
     # Parser is tolerant to errors
-    errors: list[GofraError] = field(default_factory=list[GofraError])
+    diagnostics: Diagnostics = field(default_factory=Diagnostics)
 
     # Will be called when scope encounters import request
     # goal of this callback to load specified named import and inject as dependency
     # both scope and parser itself is not responsible for loading near modules
-    on_import_request: Callable[[str, Path], None] = field(repr=False, kw_only=True)
+    on_import_request: Callable[[ParserContext, str, Path, TokenLocation], None] = (
+        field(repr=False, kw_only=True)
+    )
 
     # Resulting operators from parsing
     operators: MutableSequence[Operator] = field(default_factory=list[Operator])
@@ -94,8 +96,8 @@ class ParserContext:
         assert self.module
         return self.module.path
 
-    def report(self, error: GofraError) -> None:
-        self.errors.append(error)
+    def report(self, spec: DiagnosticSpec | Diagnostic) -> None:
+        self.diagnostics.report(spec)
 
     def next_token(self) -> Token:
         return self.tokens.next()
@@ -113,7 +115,7 @@ class ParserContext:
 
         # TODO: proper error
         if token.type not in type:
-            raise ExpectedTokenByParserError(expected=type[0], got=token)
+            raise FatalError(ExpectedTokenByParserError(expected=type[0], got=token))
 
     def push_token_back_upfront_peeked(self, token: Token) -> None:
         """Push token in front of peeked ones, so next/peek will take it last in order of peeked."""

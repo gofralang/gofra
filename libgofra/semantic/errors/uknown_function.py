@@ -1,19 +1,19 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 
 
-class UnknownFunctionError(GofraError):
-    def __init__(
-        self,
-        *args: object,
-        at: TokenLocation,
-        name: str,
-    ) -> None:
-        super().__init__(*args)
-        self.at = at
-        self.name = name
+@dataclass(frozen=True, slots=True)
+class UnknownFunctionError(DiagnosticSpec):
+    code = "unknown-function"
 
-    def __repr__(self) -> str:
-        return f"""Unknown function name '{self.name}' at {self.at}!
+    at: TokenLocation
+    name: str
 
-[{self.generic_error_name}]"""
+    def message(self) -> str:
+        return f"unknown function '{self.name}'"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "not found", primary=True),)

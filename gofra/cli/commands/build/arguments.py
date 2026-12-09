@@ -1,16 +1,34 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Literal, assert_never
 
 from libgofra.codegen.config import CodegenConfig
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.request import CompilationRequest, DriverOutputFormat
-from libgofra.exceptions import GofraError
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.linker.profile import LinkerProfile
 from libgofra.linter.config import LintConfig
 from libgofra.optimizer.config import OptimizerConfig
 from libgofra.targets.target import Target
+
+
+@dataclass(frozen=True, slots=True)
+class CannotOutputAssemblyFromLinkerError(DiagnosticSpec):
+    code = "cannot-output-assembly-from-linker"
+
+    def message(self) -> str:
+        return "cannot output assembly from the linker"
+
+    def labels(self) -> Sequence[Label]:
+        return ()
+
+    def notes(self) -> Sequence[str]:
+        return ("assembly output must be produced before the linker stage",)
+
+    def help(self) -> str | None:
+        return "use an assembly output format that does not require linkage"
 
 
 class BuildOutputFormat(StrEnum):
@@ -36,8 +54,7 @@ class BuildOutputFormat(StrEnum):
             case BuildOutputFormat.OBJECT:
                 return LinkerOutputFormat.OBJECT
             case BuildOutputFormat.ASSEMBLY:
-                msg = "cannot output assembly from linker!"
-                raise GofraError(msg)
+                raise FatalError(CannotOutputAssemblyFromLinkerError())
             case _:
                 assert_never(self)
 

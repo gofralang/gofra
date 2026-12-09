@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from difflib import get_close_matches
 from typing import TYPE_CHECKING, assert_never
 
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import (
+    Diagnostics,
+    DiagnosticSpec,
+    FatalError,
+    Label,
+)
 from libgofra.hir.function import Function
 from libgofra.hir.operator import FunctionCallOperand
 from libgofra.hir.variable import Variable
@@ -21,11 +27,8 @@ from libgofra.parser.definitions.structure import (
 from libgofra.parser.errors.keyword_in_without_loop_block import (
     KeywordInWithoutLoopBlockError,
 )
-from libgofra.parser.errors.local_level_keyword_in_global_scope import (
-    LocalLevelKeywordInGlobalScopeError,
-)
-from libgofra.parser.errors.top_level_keyword_in_local_scope import (
-    TopLevelKeywordInLocalScopeError,
+from libgofra.parser.errors.keyword_in_wrong_scope import (
+    KeywordInWrongScopeError,
 )
 from libgofra.parser.exprs.primitives import (
     push_float_operator,
@@ -72,10 +75,11 @@ from .statements.control_flow import (
 from .variable_accessor import try_parse_variable_accessor_expr
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Callable, Generator, Sequence
     from pathlib import Path
 
     from libgofra.hir.module import Module
+    from libgofra.lexer.tokens import TokenLocation
 
 
 TOP_LEVEL_KEYWORD = (
@@ -103,14 +107,96 @@ BOTH_LEVEL_KEYWORD = (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class UnexpectedCompositeTokenError(DiagnosticSpec):
+    code = "unexpected-composite-token"
+
+    token_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"got '{self.token_type_name}' as a single parser expression (non-composite)"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "unexpected token here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            (
+                "this token (like other symbol-defined tokens) must occur only "
+                "in composite expressions (e.g. function signature, type constructions)"
+            ),
+        )
+
+    def help(self) -> str | None:
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class AsKeywordOutsideImportError(DiagnosticSpec):
+    code = "as-keyword-outside-import"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "'as' keyword may only be used in import statements for now"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "'as' used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("'as' aliasing is currently supported only in import statements",)
+
+    def help(self) -> str | None:
+        return "remove the 'as' clause, or use it inside an import statement"
+
+
+@dataclass(frozen=True, slots=True)
+class StructureAttributeOutsideStructureError(DiagnosticSpec):
+    code = "structure-attribute-outside-structure"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "structure attribute used outside a structure definition"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "attribute used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("`@packed` and `@reorder` attributes are only valid on structures",)
+
+    def help(self) -> str | None:
+        return "move the attribute to a structure definition, or remove it"
+
+
+@dataclass(frozen=True, slots=True)
+class ExpectedFunctionNameAfterCallError(DiagnosticSpec):
+    code = "expected-function-name-after-call"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "expected function name as identifier after 'call'"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "function name expected here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("'call' must be followed by an identifier naming the function",)
+
+    def help(self) -> str | None:
+        return "add the function name after 'call'"
+
+
 def parse_module_from_tokenizer(
     module: Module,
     tokenizer: Generator[Token],
     *,
     rt_array_oob_check: bool = False,
     entry_point_name: str,
-    on_import_request: Callable[[str, Path], None],
-) -> tuple[Module, list[GofraError]]:
+    on_import_request: Callable[[ParserContext, str, Path, TokenLocation], None],
+) -> tuple[Module, Diagnostics]:
     """Load file for parsing into operators."""
     context = ParserContext(
         module=module,
@@ -123,12 +209,13 @@ def parse_module_from_tokenizer(
 
     try:
         _parse_from_context_into_operators(context=context)
-    except GofraError as intolerant_error:
-        context.errors.append(intolerant_error)
+    except FatalError as fatal:
+        # Parser cannot continue after this one; keep what was collected.
+        context.report(fatal.diagnostic)
 
     context.finalize()
 
-    return module, context.errors
+    return module, context.diagnostics
 
 
 def _parse_from_context_into_operators(context: ParserContext) -> None:
@@ -146,11 +233,19 @@ def _parse_from_context_into_operators(context: ParserContext) -> None:
         _, unclosed_operator, *_ = context.pop_context_stack()
         match unclosed_operator.type:
             case OperatorType.CONDITIONAL_DO | OperatorType.CONDITIONAL_WHILE:
-                raise ParserUnfinishedWhileDoBlockError(token=unclosed_operator.token)
+                raise FatalError(
+                    ParserUnfinishedWhileDoBlockError(
+                        at=unclosed_operator.token.location,
+                    ),
+                )
             case OperatorType.CONDITIONAL_IF:
-                raise ParserUnfinishedIfBlockError(if_token=unclosed_operator.token)
+                raise FatalError(
+                    ParserUnfinishedIfBlockError(
+                        at=unclosed_operator.token.location,
+                    ),
+                )
             case _:
-                raise ParserExhaustiveContextStackError
+                raise FatalError(ParserExhaustiveContextStackError())
 
 
 def _consume_token_for_parsing(token: Token, context: ParserContext) -> None:
@@ -188,8 +283,12 @@ def _consume_token_for_parsing(token: Token, context: ParserContext) -> None:
             | TokenType.LCURLY
             | TokenType.ASSIGNMENT
         ):
-            msg = f"Got {token.type.name} ({token.location}) in form of an single parser-expression (non-composite). This token (as other symbol-defined ones) must occur only in composite expressions (e.g function signature, type constructions)."
-            raise ValueError(msg)
+            raise FatalError(
+                UnexpectedCompositeTokenError(
+                    token_type_name=token.type.name,
+                    at=token.location,
+                ),
+            )
         case _:
             assert_never(token.type)
 
@@ -208,13 +307,20 @@ def _consume_ampersand_token(token: Token, context: ParserContext) -> None:
     # Glued ampersand - an address-of accessor of a variable (or of its field)
     target_token = context.next_token()
     if target_token.type != TokenType.IDENTIFIER:
-        raise ParserAddressOfTargetError(
-            token=token,
-            got=target_token.type.name,
+        raise FatalError(
+            ParserAddressOfTargetError(
+                at=token.location,
+                got=target_token.type.name,
+            ),
         )
 
     if not try_parse_variable_accessor_expr(context, target_token, is_reference=True):
-        raise ParserUnknownAddressOfTargetError(token=target_token)
+        raise FatalError(
+            ParserUnknownAddressOfTargetError(
+                at=target_token.location,
+                identifier=target_token.text,
+            ),
+        )
 
 
 def _consume_word_token(token: Token, context: ParserContext) -> None:
@@ -230,9 +336,12 @@ def _consume_word_token(token: Token, context: ParserContext) -> None:
     if try_parse_variable_accessor_expr(context, token):
         return
 
-    raise ParserUnknownIdentifierError(
-        word_token=token,
-        best_match=_best_match_for_word(context, token.text),
+    raise FatalError(
+        ParserUnknownIdentifierError(
+            at=token.location,
+            identifier=token.text,
+            best_match=_best_match_for_word(context, token.text),
+        ),
     )
 
 
@@ -248,14 +357,23 @@ def _best_match_for_word(context: ParserContext, word: str) -> str | None:
 
 def _consume_keyword_token(context: ParserContext, token: Token) -> None:
     if isinstance(token.value, PreprocessorKeyword):
-        raise ParserDirtyNonPreprocessedTokenError(token=token)
+        raise FatalError(
+            ParserDirtyNonPreprocessedTokenError(
+                at=token.location,
+                token_text=token.text,
+            ),
+        )
     assert isinstance(token.value, Keyword)
 
     if context.scope.is_global:
         if token.value not in (*TOP_LEVEL_KEYWORD, *BOTH_LEVEL_KEYWORD):
-            raise LocalLevelKeywordInGlobalScopeError(token)
+            raise FatalError(
+                KeywordInWrongScopeError(token=token, expected="local"),
+            )
     elif token.value in TOP_LEVEL_KEYWORD:
-        raise TopLevelKeywordInLocalScopeError(token)
+        raise FatalError(
+            KeywordInWrongScopeError(token=token, expected="global"),
+        )
 
     match token.value:
         case Keyword.VARIABLE_DEFINE | Keyword.CONST_DEFINE:
@@ -331,7 +449,7 @@ def _consume_keyword_token(context: ParserContext, token: Token) -> None:
                 is_contextual=False,
             )
         case Keyword.IN:
-            raise KeywordInWithoutLoopBlockError(token)
+            raise FatalError(KeywordInWithoutLoopBlockError(token=token))
         case Keyword.INLINE_RAW_ASM:
             return parse_inline_assembly_intrinsic(context, token)
 
@@ -340,10 +458,11 @@ def _consume_keyword_token(context: ParserContext, token: Token) -> None:
         case Keyword.TYPE_DEFINE:
             return parse_type_declaration(context)
         case Keyword.AS:
-            msg = f"As keyword may used only in import statements for now at {token.location}"
-            raise ValueError(msg)
+            raise FatalError(AsKeywordOutsideImportError(at=token.location))
         case Keyword.ATTR_STRUCT_PACKED | Keyword.ATTR_STRUCT_REORDER:
-            raise ValueError
+            raise FatalError(
+                StructureAttributeOutsideStructureError(at=token.location),
+            )
         case _:
             assert_never(token.value)
 
@@ -351,8 +470,9 @@ def _consume_keyword_token(context: ParserContext, token: Token) -> None:
 def _unpack_function_call_from_token(context: ParserContext, token: Token) -> None:
     name_token = context.next_token()
     if name_token.type != TokenType.IDENTIFIER:
-        msg = "expected function name as identifier after `call`"
-        raise ValueError(msg)
+        raise FatalError(
+            ExpectedFunctionNameAfterCallError(at=name_token.location),
+        )
 
     owner_module: str | None = None
     if context.peek_token().type == TokenType.DOT:

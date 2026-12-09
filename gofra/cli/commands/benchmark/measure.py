@@ -5,13 +5,15 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from dataclasses import dataclass
 from os import environ
 from pathlib import Path
 from shutil import which
 from statistics import mean, median, pstdev
 from time import perf_counter_ns
+from typing import TYPE_CHECKING
 
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 
 from .types import (
     BenchmarkCase,
@@ -22,21 +24,128 @@ from .types import (
     TimingStats,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
 NANOS_TO_SECONDS = 1_000_000_000
 STAGE_TIMING_PATTERN = re.compile(r"\[INFO\] (?P<stage>.+?) took (?P<seconds>[0-9.]+)s")
 C_REFERENCE_OPT_LEVELS = ("O0",)
 C_COMPILER_CANDIDATES = ("clang", "cc", "gcc")
 
 
-class BenchmarkMeasurementError(GofraError):
-    """Raised when a benchmark case cannot be compiled or executed."""
+@dataclass(frozen=True, slots=True)
+class GofraCompilationFailedError(DiagnosticSpec):
+    code = "benchmark-gofra-compilation-failed"
 
-    def __init__(self, text: str) -> None:
-        self.text = text
-        super().__init__(text)
+    case_name: str
+    opt_level: int
+    returncode: int
+    stdout_tail: str
+    stderr_tail: str
 
-    def __repr__(self) -> str:
-        return self.text
+    def message(self) -> str:
+        return (
+            f"gofra compilation of '{self.case_name}' (O{self.opt_level}) "
+            f"failed with exit code {self.returncode}"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return ()
+
+    def notes(self) -> Sequence[str]:
+        return (
+            f"stdout: {self.stdout_tail}",
+            f"stderr: {self.stderr_tail}",
+        )
+
+    def help(self) -> str | None:
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class GofraCompilationProducedNoBinaryError(DiagnosticSpec):
+    code = "benchmark-gofra-compilation-produced-no-binary"
+
+    case_name: str
+    opt_level: int
+    binary_path: str
+
+    def message(self) -> str:
+        return (
+            f"gofra compilation of '{self.case_name}' (O{self.opt_level}) "
+            f"produced no binary"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return ()
+
+    def notes(self) -> Sequence[str]:
+        return (f"expected binary at {self.binary_path}",)
+
+    def help(self) -> str | None:
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class NoTimingSamplesError(DiagnosticSpec):
+    code = "benchmark-no-timing-samples"
+
+    def message(self) -> str:
+        return "no timing samples were collected"
+
+    def labels(self) -> Sequence[Label]:
+        return ()
+
+    def notes(self) -> Sequence[str]:
+        return ("at least one repeat is required to aggregate timing statistics",)
+
+    def help(self) -> str | None:
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class BenchmarkBinaryFailedError(DiagnosticSpec):
+    code = "benchmark-binary-failed"
+
+    binary_name: str
+    returncode: int
+    stderr_tail: str
+
+    def message(self) -> str:
+        return (
+            f"benchmark binary '{self.binary_name}' failed with exit code "
+            f"{self.returncode}"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return ()
+
+    def notes(self) -> Sequence[str]:
+        return (f"stderr: {self.stderr_tail}",)
+
+    def help(self) -> str | None:
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class CReferenceCompilationFailedError(DiagnosticSpec):
+    code = "benchmark-c-reference-compilation-failed"
+
+    case_name: str
+    c_opt: str
+    stderr_tail: str
+
+    def message(self) -> str:
+        return f"C reference compilation of '{self.case_name}' ({self.c_opt}) failed"
+
+    def labels(self) -> Sequence[Label]:
+        return ()
+
+    def notes(self) -> Sequence[str]:
+        return (f"stderr: {self.stderr_tail}",)
+
+    def help(self) -> str | None:
+        return None
 
 
 def gofra_command_line() -> list[str]:
@@ -95,7 +204,7 @@ def measure_case(  # noqa: PLR0913
                 workdir=workdir,
             )
             _validate_reference_output(measurement)
-    except (BenchmarkMeasurementError, subprocess.TimeoutExpired, OSError) as e:
+    except (FatalError, subprocess.TimeoutExpired, OSError) as e:
         measurement.error = str(e)
     return measurement
 
@@ -143,17 +252,23 @@ def compile_case(  # noqa: PLR0913
     seconds = (perf_counter_ns() - start) / NANOS_TO_SECONDS
 
     if process.returncode != 0:
-        msg = (
-            f"Gofra compilation of '{case.name}' (O{opt_level}) failed with exit code "
-            f"{process.returncode}:\n{_tail(process.stdout)}\n{_tail(process.stderr)}"
+        raise FatalError(
+            GofraCompilationFailedError(
+                case_name=case.name,
+                opt_level=opt_level,
+                returncode=process.returncode,
+                stdout_tail=_tail(process.stdout),
+                stderr_tail=_tail(process.stderr),
+            ),
         )
-        raise BenchmarkMeasurementError(msg)
     if not binary.exists():
-        msg = (
-            f"Gofra compilation of '{case.name}' (O{opt_level}) "
-            f"produced no binary at {binary}"
+        raise FatalError(
+            GofraCompilationProducedNoBinaryError(
+                case_name=case.name,
+                opt_level=opt_level,
+                binary_path=str(binary),
+            ),
         )
-        raise BenchmarkMeasurementError(msg)
 
     return CompileMeasurement(
         seconds=seconds,
@@ -197,8 +312,7 @@ def measure_binary(
 def aggregate_samples(samples: list[float]) -> TimingStats:
     """Aggregate raw timing samples into statistics."""
     if not samples:
-        msg = "No timing samples were collected"
-        raise BenchmarkMeasurementError(msg)
+        raise FatalError(NoTimingSamplesError())
     return TimingStats(
         repeats=len(samples),
         minimum=min(samples),
@@ -217,11 +331,13 @@ def _run_binary(binary: Path, *, timeout: float) -> subprocess.CompletedProcess[
         check=False,
     )
     if process.returncode != 0:
-        msg = (
-            f"Benchmark binary '{binary.name}' failed with exit code "
-            f"{process.returncode}:\n{_tail(process.stderr)}"
+        raise FatalError(
+            BenchmarkBinaryFailedError(
+                binary_name=binary.name,
+                returncode=process.returncode,
+                stderr_tail=_tail(process.stderr),
+            ),
         )
-        raise BenchmarkMeasurementError(msg)
     return process
 
 
@@ -262,11 +378,13 @@ def _measure_references(  # noqa: PLR0913
         )
         seconds = (perf_counter_ns() - start) / NANOS_TO_SECONDS
         if process.returncode != 0:
-            msg = (
-                f"C reference compilation of '{case.name}' ({c_opt}) failed:\n"
-                f"{_tail(process.stderr)}"
+            raise FatalError(
+                CReferenceCompilationFailedError(
+                    case_name=case.name,
+                    c_opt=c_opt,
+                    stderr_tail=_tail(process.stderr),
+                ),
             )
-            raise BenchmarkMeasurementError(msg)
 
         measurement.references[c_opt] = ReferenceMeasurement(
             compiler=Path(compiler).name,

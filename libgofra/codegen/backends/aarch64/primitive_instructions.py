@@ -4,7 +4,7 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING, Literal, cast
 
 from libgofra.codegen.common.float_bits import float_to_bits
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.operator import OperatorType
 
 from .registers import (
@@ -141,8 +141,11 @@ def load_memory_from_stack_arguments(
         case 8:
             writer.instruction("ldr X0, [X0]")
         case _:
-            msg = f"Unsupported load size: {size_in_bytes} bytes"
-            raise GofraError(msg)
+            msg = (
+                f"aarch64 codegen: unsupported load size {size_in_bytes} bytes "
+                "(expected 1, 2, 4 or 8)"
+            )
+            raise InternalCompilerError(msg)
 
     push_register_onto_stack(writer, "X0")
 
@@ -165,8 +168,11 @@ def store_into_memory_from_stack_arguments(
         case 8:
             writer.instruction("str X0, [X1]")
         case _:
-            msg = f"Unsupported store size: {size_in_bytes} bytes"
-            raise GofraError(msg)
+            msg = (
+                f"aarch64 codegen: unsupported store size {size_in_bytes} bytes "
+                "(expected 1, 2, 4 or 8)"
+            )
+            raise InternalCompilerError(msg)
 
 
 def perform_operation_onto_stack(

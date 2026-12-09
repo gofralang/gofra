@@ -1,21 +1,20 @@
 from collections.abc import Generator, Iterable, MutableMapping, MutableSequence
 from dataclasses import dataclass, field
 
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.function import Function
 from libgofra.hir.module import Module
 from libgofra.hir.operator import FunctionCallOperand, Operator, OperatorType
 from libgofra.lexer.tokens import TokenLocation
 
 
-class CallGraphError(GofraError):
+class CallGraphError(InternalCompilerError):
+    """Call graph cannot be built: a compiler invariant was violated."""
+
     def __init__(self, msg: object, location: TokenLocation) -> None:
+        super().__init__(f"failed to build call graph: {msg} (at {location})")
         self.msg = msg
         self.location = location
-
-    def __repr__(self) -> str:
-        return f"""Failed to build call graph: {self.msg}
-[{self.generic_error_name}]"""
 
 
 @dataclass

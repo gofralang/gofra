@@ -15,6 +15,7 @@ Extern functions cannot have a body so they do not have `end` block (assuming th
 
 from dataclasses import dataclass
 
+from libgofra.diagnostics import FatalError
 from libgofra.hir.function import FunctionParameter
 from libgofra.lexer import Token
 from libgofra.lexer.keywords import Keyword
@@ -26,7 +27,7 @@ from libgofra.parser.errors.wildcard_cannot_be_used_as_symbol_name import (
 from libgofra.parser.type_parser import consume_concrete_function_signature
 from libgofra.types import Type
 
-from .exceptions import (
+from .errors import (
     ParserExpectedFunctionAfterFunctionModifiersError,
     ParserExpectedFunctionKeywordError,
     ParserFunctionIsBothInlineAndExternalError,
@@ -65,7 +66,9 @@ def consume_function_definition(
     )
 
     if function_name == "_":
-        raise WildcardCannotBeUsedAsSymbolNameError(at=token.location)
+        raise FatalError(
+            WildcardCannotBeUsedAsSymbolNameError(at=token.location),
+        )
 
     return FunctionHeaderDefinition(
         token,
@@ -109,53 +112,71 @@ def consume_function_qualifiers(
     next_token = token
     while next_token:
         if next_token.type != TokenType.KEYWORD:
-            raise ParserExpectedFunctionKeywordError(token=next_token)
+            raise FatalError(
+                ParserExpectedFunctionKeywordError(at=next_token.location),
+            )
 
         match next_token.value:
             case Keyword.ATTR_FUNC_INLINE:
                 if qualifiers.is_inline:
-                    raise ParserFunctionModifierReappliedError(
-                        modifier_token=next_token,
+                    raise FatalError(
+                        ParserFunctionModifierReappliedError(
+                            at=next_token.location,
+                        ),
                     )
                 qualifiers.is_inline = True
             case Keyword.ATTR_FUNC_EXTERN:
                 if qualifiers.is_extern:
-                    raise ParserFunctionModifierReappliedError(
-                        modifier_token=next_token,
+                    raise FatalError(
+                        ParserFunctionModifierReappliedError(
+                            at=next_token.location,
+                        ),
                     )
                 qualifiers.is_extern = True
             case Keyword.FUNCTION:
                 break
             case Keyword.ATTR_FUNC_PUBLIC:
                 if qualifiers.is_public:
-                    raise ParserFunctionModifierReappliedError(
-                        modifier_token=next_token,
+                    raise FatalError(
+                        ParserFunctionModifierReappliedError(
+                            at=next_token.location,
+                        ),
                     )
                 qualifiers.is_public = True
             case Keyword.ATTR_FUNC_NO_RETURN:
                 if qualifiers.is_no_return:
-                    raise ParserFunctionModifierReappliedError(
-                        modifier_token=next_token,
+                    raise FatalError(
+                        ParserFunctionModifierReappliedError(
+                            at=next_token.location,
+                        ),
                     )
                 qualifiers.is_no_return = True
             case Keyword.ATTR_FUNC_NO_MANGLE:
                 if qualifiers.is_no_mangle:
-                    raise ParserFunctionModifierReappliedError(
-                        modifier_token=next_token,
+                    raise FatalError(
+                        ParserFunctionModifierReappliedError(
+                            at=next_token.location,
+                        ),
                     )
                 qualifiers.is_no_mangle = True
             case Keyword.ATTR_FUNC_NAKED:
                 if qualifiers.is_naked:
-                    raise ParserFunctionModifierReappliedError(
-                        modifier_token=next_token,
+                    raise FatalError(
+                        ParserFunctionModifierReappliedError(
+                            at=next_token.location,
+                        ),
                     )
                 qualifiers.is_naked = True
             case _:
-                raise ParserExpectedFunctionKeywordError(token=next_token)
+                raise FatalError(
+                    ParserExpectedFunctionKeywordError(at=next_token.location),
+                )
 
         if qualifiers.is_extern and qualifiers.is_inline:
-            raise ParserFunctionIsBothInlineAndExternalError(
-                modifier_token=next_token,
+            raise FatalError(
+                ParserFunctionIsBothInlineAndExternalError(
+                    at=next_token.location,
+                ),
             )
 
         if qualifiers.is_inline and qualifiers.is_no_return:
@@ -164,6 +185,10 @@ def consume_function_qualifiers(
         next_token = context.next_token()
 
     if next_token.type != TokenType.KEYWORD or next_token.value != Keyword.FUNCTION:
-        raise ParserExpectedFunctionAfterFunctionModifiersError(modifier_token=token)
+        raise FatalError(
+            ParserExpectedFunctionAfterFunctionModifiersError(
+                at=token.location,
+            ),
+        )
 
     return (next_token, qualifiers)

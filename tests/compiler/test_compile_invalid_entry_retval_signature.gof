@@ -1,5 +1,5 @@
 
-#define TESTKIT_EXPECT_COMPILE_ERROR "Entry point function 'main' violates return type contract!"
+#define TESTKIT_EXPECT_COMPILE_ERROR "entry-point-return-type-mismatch"
 
 func char main[]
 end

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from libgofra.codegen.common.float_bits import float_to_bits
 from libgofra.codegen.common.frame import build_local_variables_frame_offsets
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.operator import OperatorType
 from libgofra.types.primitive.floats import F32Type
 from libgofra.types.primitive.void import VoidType
@@ -147,7 +147,6 @@ def ipc_syscall_linux(
         push_register_onto_stack(context, abi.retval_primitive_64bit_register)
 
 
-
 def amd64_abi_argument_target_registers(
     context: AMD64CodegenContext,
     parameters: Sequence[Type],
@@ -220,7 +219,8 @@ def function_call(
             push_register_onto_stack(context, "rax")
         else:
             push_register_onto_stack(
-                context, context.abi.retval_primitive_64bit_register,
+                context,
+                context.abi.retval_primitive_64bit_register,
             )
 
 
@@ -253,7 +253,9 @@ def function_call_from_pointer(
             context.write("movq %xmm0, %rax")
             push_register_onto_stack(context, "rax")
         else:
-            push_register_onto_stack(context, context.abi.retval_primitive_64bit_register)
+            push_register_onto_stack(
+                context, context.abi.retval_primitive_64bit_register,
+            )
 
 
 def push_local_variable_address_from_frame_offset(
@@ -290,8 +292,11 @@ def store_into_memory_from_stack_arguments(
         case 8:
             context.write("movq %rax, (%rbx)")
         case _:
-            msg = f"Unsupported store size: {size_in_bytes} bytes"
-            raise GofraError(msg)
+            msg = (
+                f"amd64 codegen: unsupported store size {size_in_bytes} bytes "
+                "(expected 1, 2, 4 or 8)"
+            )
+            raise InternalCompilerError(msg)
 
 
 def load_memory_from_stack_arguments(
@@ -316,8 +321,11 @@ def load_memory_from_stack_arguments(
         case 8:
             context.write("movq (%rax), %rax")
         case _:
-            msg = f"Unsupported load size: {size_in_bytes} bytes"
-            raise GofraError(msg)
+            msg = (
+                f"amd64 codegen: unsupported load size {size_in_bytes} bytes "
+                "(expected 1, 2, 4 or 8)"
+            )
+            raise InternalCompilerError(msg)
 
     push_register_onto_stack(context, "rax")
 

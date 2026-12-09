@@ -1,6 +1,10 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.hir.function import Function
 from libgofra.hir.variable import Variable
+from libgofra.lexer.tokens import TokenLocation
 from libgofra.types._base import Type
 from libgofra.types.composite.structure import StructureType
 from libgofra.types.generics import GenericParametrizedType
@@ -10,29 +14,46 @@ type HOLDER_T = (
 )
 
 
-class GeneralNameHolderConflictError(GofraError):
-    def __init__(
-        self,
-        name_holder: HOLDER_T,
-        conflicting_holder: HOLDER_T,
-    ) -> None:
-        self.conflicting_holder = conflicting_holder
-        self.name_holder = name_holder
+def _describe(holder: HOLDER_T) -> str:
+    match holder:
+        case Function():
+            return f"function '{holder.name}'"
+        case Variable():
+            return f"variable '{holder.name}'"
+        case str():
+            return holder
+        case _:
+            return repr(holder)
 
-    def repr_name_holder(self, holder: HOLDER_T) -> str:
-        match holder:
-            case Function():
-                return f"Function '{holder.name}' defined at {holder.defined_at}"
-            case Variable():
-                return f"Variable '{holder.name}' defined at {holder.defined_at}"
-            case str():
-                return holder
-            case _:
-                return repr(holder)
 
-    def __repr__(self) -> str:
-        return f"""{self.repr_name_holder(self.conflicting_holder)} tried to redefined original name holder!
+def _location(holder: HOLDER_T) -> TokenLocation | None:
+    if isinstance(holder, (Function, Variable)):
+        return holder.defined_at
+    return getattr(holder, "defined_at", None)
 
-Conflicts with name holder: {self.repr_name_holder(self.name_holder)}
 
-{self.generic_error_name}"""
+@dataclass(frozen=True, slots=True)
+class GeneralNameHolderConflictError(DiagnosticSpec):
+    code = "name-conflict"
+
+    name_holder: HOLDER_T
+    conflicting_holder: HOLDER_T
+
+    def message(self) -> str:
+        return (
+            f"{_describe(self.conflicting_holder)} redefines "
+            f"the name of {_describe(self.name_holder)}"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        labels: list[Label] = []
+        at = _location(self.conflicting_holder)
+        if at is not None:
+            labels.append(Label(at, "name redefined here", primary=True))
+        first = _location(self.name_holder)
+        if first is not None:
+            labels.append(Label(first, "first defined here"))
+        return tuple(labels)
+
+    def help(self) -> str | None:
+        return "rename one of the definitions"

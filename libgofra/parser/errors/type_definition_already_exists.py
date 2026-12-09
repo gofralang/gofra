@@ -1,17 +1,26 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 
 
-class TypeDefinitionAlreadyExistsError(GofraError):
-    def __init__(self, typename: str, redefined_at: TokenLocation) -> None:
-        self.typename = typename
-        self.redefined_at = redefined_at
-        self.location = self.redefined_at
+@dataclass(frozen=True, slots=True)
+class TypeDefinitionAlreadyExistsError(DiagnosticSpec):
+    code = "type-definition-already-exists"
 
-    def __repr__(self) -> str:
-        return f"""Type '{self.typename}' already defined!
+    typename: str
+    redefined_at: TokenLocation
+    first_at: TokenLocation | None = None
 
-Tried to redefine type '{self.typename}' at {self.redefined_at}
-This type is already defined!
+    def message(self) -> str:
+        return f"type '{self.typename}' is already defined"
 
-{self.generic_error_name}"""
+    def labels(self) -> Sequence[Label]:
+        labels = [Label(self.redefined_at, "redefined here", primary=True)]
+        if self.first_at is not None:
+            labels.append(Label(self.first_at, "first defined here"))
+        return tuple(labels)
+
+    def help(self) -> str | None:
+        return "rename one of the types, or remove the duplicate definition"

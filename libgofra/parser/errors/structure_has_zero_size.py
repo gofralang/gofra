@@ -1,18 +1,31 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.types.composite.structure import StructureType
 
 
-class StructureHasZeroSizeError(GofraError):
-    def __init__(self, structure: StructureType, at: TokenLocation) -> None:
-        self.structure = structure
-        self.at = at
+@dataclass(frozen=True, slots=True)
+class StructureHasZeroSizeError(DiagnosticSpec):
+    code = "structure-has-zero-size"
 
-    def __repr__(self) -> str:
-        return f"""Structure {self.structure.name} has zero size.
+    structure: StructureType
+    at: TokenLocation
 
-Structure defined at {self.at}
+    def message(self) -> str:
+        return f"structure '{self.structure.name}' has zero size"
 
-If you define self-reference type, this leaded to infinite size (0 == inf in type)
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "structure defined here", primary=True),)
 
-{self.generic_error_name}"""
+    def notes(self) -> Sequence[str]:
+        return (
+            (
+                "a structure that contains itself by value has infinite size, "
+                "which is reported as zero"
+            ),
+        )
+
+    def help(self) -> str | None:
+        return "store a pointer to the structure instead of the structure itself"

@@ -1,8 +1,9 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.lexer import Token
-from libgofra.lexer.tokens import TokenType
+from libgofra.lexer.tokens import TokenLocation, TokenType
 from libgofra.parser._context import ParserContext
 from libgofra.types.composite.union import UnionType
 
@@ -12,9 +13,103 @@ from ._aggregates import (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class GenericUnionsNotSupportedError(DiagnosticSpec):
+    code = "generic-unions-not-supported"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "generic unions are not supported yet"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "generic union defined here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("generic union definitions are not implemented",)
+
+    def help(self) -> str | None:
+        return "remove the generic parameters from the union definition"
+
+
+@dataclass(frozen=True, slots=True)
+class SelfReferenceUnionError(DiagnosticSpec):
+    code = "self-reference-union"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "union cannot reference itself"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "self-referencing union", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("a union member cannot be the union itself",)
+
+    def help(self) -> str | None:
+        return "remove the self-reference from the union members"
+
+
+@dataclass(frozen=True, slots=True)
+class UnionMemberHasZeroSizeError(DiagnosticSpec):
+    code = "union-member-has-zero-size"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "union member has zero size"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "zero-sized union member", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("all union members must have non-zero size",)
+
+    def help(self) -> str | None:
+        return "use a member type with non-zero size, or remove the member"
+
+
+@dataclass(frozen=True, slots=True)
+class UnionHasNoMembersError(DiagnosticSpec):
+    code = "union-has-no-members"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "union has no members"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "empty union definition", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("a union must declare at least one member",)
+
+    def help(self) -> str | None:
+        return "add at least one member to the union"
+
+
+@dataclass(frozen=True, slots=True)
+class UnionHasZeroSizeError(DiagnosticSpec):
+    code = "union-has-zero-size"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "union has zero size"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "zero-sized union", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("a union must have a non-zero total size",)
+
+    def help(self) -> str | None:
+        return "ensure the union members have non-zero size"
+
+
 # TODO: union attributes
-#
-@dataclass
+@dataclass(frozen=True, slots=True)
 class _UnionSpec:
     name: str
     token: Token
@@ -26,33 +121,38 @@ def parse_union_definition(context: ParserContext) -> None:
     validate_aggregate_name_redefinition(context, spec.name, spec.token.location)
 
     if context.peek_token().type == TokenType.LCURLY:
-        msg = "Generic unions not available yet"
-        raise NotImplementedError(msg)
-    else:  # noqa: RET506
-        # Forward declare this union so users may use that type in union definition
-        # this must to be back-patched after parsing types
-        ref = UnionType(name=spec.name, members={})
-        context.scope.declare_type(spec.name, ref)
+        raise FatalError(
+            GenericUnionsNotSupportedError(at=spec.token.location),
+        )
 
-        members_flat, references_self = parse_aggregate_definition_members(context, ref)
-        if references_self:
-            msg = f"Self reference union at {spec.token.location}"
-            raise ValueError(msg)
+    # Forward declare this union so users may use that type in union definition
+    # this must to be back-patched after parsing types
+    ref = UnionType(name=spec.name, members={})
+    context.scope.declare_type(spec.name, ref)
 
-        ref.backpatch(members=dict(members_flat))
+    members_flat, references_self = parse_aggregate_definition_members(context, ref)
+    if references_self:
+        raise FatalError(
+            SelfReferenceUnionError(at=spec.token.location),
+        )
 
-        for member_type in ref.members.values():
-            if member_type.size_in_bytes == 0:
-                msg = f"Zero sized member at {spec.token.location}"
-                raise GofraError(msg)
+    ref.backpatch(members=dict(members_flat))
 
-        if not ref.members:
-            msg = f"No members for union at {spec.token.location}"
-            raise GofraError(msg)
+    for member_type in ref.members.values():
+        if member_type.size_in_bytes == 0:
+            raise FatalError(
+                UnionMemberHasZeroSizeError(at=spec.token.location),
+            )
 
-        if ref.size_in_bytes <= 0:
-            msg = f"Zero size union at {spec.token.location}"
-            raise GofraError(msg)
+    if not ref.members:
+        raise FatalError(
+            UnionHasNoMembersError(at=spec.token.location),
+        )
+
+    if ref.size_in_bytes <= 0:
+        raise FatalError(
+            UnionHasZeroSizeError(at=spec.token.location),
+        )
 
 
 def _parse_union_spec(scope: ParserContext) -> _UnionSpec:

@@ -1,5 +1,8 @@
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import assert_never
 
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.feature_flags import FEATURE_BEST_FITTING_NUMBER_INFERENCE
 from libgofra.hir.literals import (
     ArrayLiteral,
@@ -11,6 +14,7 @@ from libgofra.hir.literals import (
     StringLiteral,
     StructureLiteral,
 )
+from libgofra.lexer.tokens import TokenLocation
 from libgofra.parser.errors.unknown_primitive_type import UnknownPrimitiveTypeError
 from libgofra.types._base import Type
 from libgofra.types.composite.array import ArrayType
@@ -28,6 +32,90 @@ from libgofra.types.primitive.integers import (
     IntegerType,
 )
 from libgofra.types.registry import TypeRegistry
+
+
+@dataclass(frozen=True, slots=True)
+class CannotInferTypeFromEmptyArrayError(DiagnosticSpec):
+    code = "cannot-infer-type-from-empty-array"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "cannot infer type from an empty array literal"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "empty array literal here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "array literals must have at least one element to infer the element type",
+        )
+
+    def help(self) -> str | None:
+        return "add at least one element to the array literal"
+
+
+@dataclass(frozen=True, slots=True)
+class CannotInferTypeFromAnonymousStructureError(DiagnosticSpec):
+    code = "cannot-infer-type-from-anonymous-structure"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "cannot infer type from an anonymous structure literal"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "anonymous structure literal here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("structure literals must specify a structure type name",)
+
+    def help(self) -> str | None:
+        return "add a structure type name to the structure literal"
+
+
+@dataclass(frozen=True, slots=True)
+class StructureLiteralNameIsNotStructureError(DiagnosticSpec):
+    code = "structure-literal-name-is-not-structure"
+
+    name: str
+    actual_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"type '{self.name}' used in structure literal is not a structure "
+            f"(it is '{self.actual_type_name}')"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "structure literal here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("structure literals must name a structure type",)
+
+    def help(self) -> str | None:
+        return "use a structure type name in the structure literal"
+
+
+@dataclass(frozen=True, slots=True)
+class IntegerLiteralTooLargeError(DiagnosticSpec):
+    code = "integer-literal-too-large"
+
+    value: int
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"integer literal {self.value} does not fit any primitive integer type"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, f"literal {self.value} here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("the value is too large for any known primitive integer type",)
+
+    def help(self) -> str | None:
+        return "use a smaller integer literal, or an explicit integer type"
 
 
 def infer_type_from_literal(literal: Literal_T, types: TypeRegistry) -> Type:
@@ -57,8 +145,9 @@ def infer_type_from_literal(literal: Literal_T, types: TypeRegistry) -> Type:
 def array_literal_to_type(types: TypeRegistry, literal: ArrayLiteral) -> ArrayType:
     """Transform array literal into array type by first element type."""
     if not literal.elements:
-        msg = f"Empty array! Cannot infer type from array literal with no elements at {literal.token.location}"
-        raise ValueError(msg)
+        raise FatalError(
+            CannotInferTypeFromEmptyArrayError(at=literal.token.location),
+        )
 
     element_type = infer_type_from_literal(literal.elements[0], types)
     elements_count = len(literal.elements)
@@ -72,21 +161,29 @@ def structure_literal_to_type(
     """Transform structure literal into specified type by specified name."""
     if not literal.name:
         # TODO(@kirillzhosul): User-facing error
-        msg = f"Inference from anonymous structure! Cannot infer type from structure literal with no specified name at {literal.token.location}!"
-        raise ValueError(msg)
+        raise FatalError(
+            CannotInferTypeFromAnonymousStructureError(at=literal.token.location),
+        )
 
     structure = types.get(literal.name)
     if structure is None:
         # TODO(@kirillzhosul): Belongs to parser
-        raise UnknownPrimitiveTypeError(
-            at=literal.token.location,
-            typename=literal.name,
+        raise FatalError(
+            UnknownPrimitiveTypeError(
+                at=literal.token.location,
+                typename=literal.name,
+            ),
         )
 
     if not isinstance(structure, StructureType):
         # TODO(@kirillzhosul): User-facing error
-        msg = f"Not an structure type! Specified type name {literal.name} ({structure}) belongs to a non structure type at {literal.token.location}"
-        raise ValueError(msg)
+        raise FatalError(
+            StructureLiteralNameIsNotStructureError(
+                name=literal.name,
+                actual_type_name=str(structure),
+                at=literal.token.location,
+            ),
+        )
 
     return structure
 
@@ -112,8 +209,12 @@ def integer_literal_to_type(literal: IntegerLiteral) -> IntegerType:
         elif literal.value >= t.signed_min:
             return t
 
-    msg = f"Excessive integer! Cannot infer type that fits literal {literal.value}, it's too large for any known primitive integer type! Occured at {literal.token.location}"
-    raise ValueError(msg)
+    raise FatalError(
+        IntegerLiteralTooLargeError(
+            value=literal.value,
+            at=literal.token.location,
+        ),
+    )
 
 
 def float_literal_to_type(literal: FloatLiteral) -> FloatType:

@@ -1,16 +1,35 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 
 
-class NoMainEntryFunctionError(GofraError):
-    def __init__(self, expected_entry_name: str) -> None:
-        self.expected_entry_name = expected_entry_name
+@dataclass(frozen=True, slots=True)
+class NoMainEntryFunctionError(DiagnosticSpec):
+    code = "no-main-entry-function"
 
-    def __repr__(self) -> str:
-        return f"""No entry point function `{self.expected_entry_name}` found!
+    expected_entry_name: str
 
-Expected executable entry point function symbol defined as `{self.expected_entry_name}` but it is missing!
-Please define your entry function, or compile with output format without an entry point required.
+    def message(self) -> str:
+        return f"no entry point function '{self.expected_entry_name}' found"
 
-Note: `--entry-point [name]` to redefine entry point symbol name!
+    def labels(self) -> Sequence[Label]:
+        return ()
 
-{self.generic_error_name}"""
+    def notes(self) -> Sequence[str]:
+        return (
+            (
+                f"expected an executable entry point symbol named "
+                f"'{self.expected_entry_name}', but it is missing"
+            ),
+            (
+                "define your entry function, or compile with an output format "
+                "that does not require an entry point"
+            ),
+        )
+
+    def help(self) -> str | None:
+        return (
+            "define the entry function, or use `--entry-point [name]` "
+            "to redefine the entry point symbol name"
+        )

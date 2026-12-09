@@ -1,7 +1,8 @@
 from collections.abc import Iterable
 
 from libgofra.assembler.drivers.wabt import WabtAssemblerDriver
-from libgofra.assembler.errors import NoAssemblerDriverError
+from libgofra.assembler.errors import NoAssemblerDriver
+from libgofra.diagnostics import FatalError
 from libgofra.targets.target import Target
 
 from ._driver_protocol import AssemblerDriverProtocol
@@ -33,9 +34,11 @@ def get_assembler_driver(
 ) -> AssemblerDriverProtocol:
     driver = try_get_assembler_driver(target, installed_only=installed_only)
     if driver is None:
-        raise NoAssemblerDriverError(
-            target,
-            supported_drivers=get_supported_drivers(target),
+        raise FatalError(
+            spec=NoAssemblerDriver(
+                target,
+                supported_drivers=get_supported_drivers(target),
+            ),
         )
     return driver
 

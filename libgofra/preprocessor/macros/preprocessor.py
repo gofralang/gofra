@@ -2,16 +2,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from libgofra.diagnostics import FatalError
 from libgofra.lexer import Token
 from libgofra.lexer.keywords import PreprocessorKeyword
 from libgofra.lexer.tokens import TokenLocation, TokenType
 from libgofra.parser.operators import IDENTIFIER_TO_OPERATOR_TYPE
 
-from .exceptions import (
-    PreprocessorMacroNonIdentifierNameError,
-    PreprocessorMacroRedefinedError,
-    PreprocessorMacroRedefinesLanguageWordError,
-    PreprocessorNoMacroNameError,
+from .errors import (
+    MacroNonIdentifierName,
+    MacroRedefined,
+    MacroRedefinesLanguageWord,
+    NoMacroName,
 )
 
 if TYPE_CHECKING:
@@ -44,10 +45,10 @@ def consume_macro_undefine_from_token(token: Token, state: PreprocessorState) ->
     assert token.value == PreprocessorKeyword.UNDEFINE
 
     if not (name_token := next(state.tokenizer, None)):
-        raise PreprocessorNoMacroNameError(location=token.location)
+        raise FatalError(NoMacroName(location=token.location))
 
     if name_token.type != TokenType.IDENTIFIER:
-        raise PreprocessorMacroNonIdentifierNameError(token=token)
+        raise FatalError(MacroNonIdentifierName(token=token))
 
     name = name_token.text
     if name not in state.macros:
@@ -79,23 +80,27 @@ def try_resolve_and_expand_macro_reference_from_token(
 def _consume_macro_name(location: TokenLocation, state: PreprocessorState) -> str:
     """Consume and validate macro name from beginning of an macro definition."""
     if not (token := next(state.tokenizer, None)):
-        raise PreprocessorNoMacroNameError(location=location)
+        raise FatalError(NoMacroName(location=location))
 
     if token.type != TokenType.IDENTIFIER:
-        raise PreprocessorMacroNonIdentifierNameError(token=token)
+        raise FatalError(MacroNonIdentifierName(token=token))
 
     name = token.text
     if original := state.macros.get(name):
-        raise PreprocessorMacroRedefinedError(
-            name=name,
-            redefined=token.location,
-            original=original.location,
+        raise FatalError(
+            MacroRedefined(
+                name=name,
+                redefined=token.location,
+                original=original.location,
+            ),
         )
 
     if name in PROHIBITED_MACRO_NAMES:
-        raise PreprocessorMacroRedefinesLanguageWordError(
-            location=token.location,
-            name=name,
+        raise FatalError(
+            MacroRedefinesLanguageWord(
+                location=token.location,
+                name=name,
+            ),
         )
     return name
 

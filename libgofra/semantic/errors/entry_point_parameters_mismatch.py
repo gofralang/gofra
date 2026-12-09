@@ -1,23 +1,33 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import DiagnosticSpec, Label
+from libgofra.lexer.tokens import TokenLocation
 from libgofra.types._base import Type
 
 
-class EntryPointParametersMismatchError(GofraError):
-    def __init__(
-        self,
-        *args: object,
-        parameters: Sequence[Type],
-        entry_point_name: str,
-    ) -> None:
-        super().__init__(*args)
-        self.parameters = parameters
-        self.entry_point_name = entry_point_name
+@dataclass(frozen=True, slots=True)
+class EntryPointParametersMismatchError(DiagnosticSpec):
+    code = "entry-point-parameters-mismatch"
 
-    def __repr__(self) -> str:
-        return f"""Entry point function '{self.entry_point_name}' violates parameters type contract!
+    parameters: Sequence[Type]
+    entry_point_name: str
+    at: TokenLocation
 
-Entry point function cannot accept any parameters!
-But currently it has parameters: {self.parameters}
-"""
+    def message(self) -> str:
+        return (
+            f"entry point function '{self.entry_point_name}' violates "
+            f"its parameters type contract"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "entry point defined here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "the entry point function cannot accept any parameters",
+            f"but it currently has parameters: {self.parameters}",
+        )
+
+    def help(self) -> str | None:
+        return "remove the parameters from the entry point function"

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from libgofra.lexer.errors.unclosed_string_quote import UnclosedStringQuoteError
+from libgofra.diagnostics import FatalError
+from libgofra.lexer.errors import UnclosedStringQuoteError
 from libgofra.lexer.helpers import (
     find_quoted_literal_end,
     unescape_text_literal,
@@ -30,7 +31,7 @@ def tokenize_string_literal(state: LexerState) -> Token:
 
     ends_at = find_quoted_literal_end(state.line, state.col, quote=STRING_QUOTE)
     if ends_at == -1:
-        raise UnclosedStringQuoteError(location)
+        raise FatalError(UnclosedStringQuoteError(location))
 
     # Preserve literal as "abc" and unescaped version
     string_literal = state.line[start:ends_at]

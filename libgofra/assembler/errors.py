@@ -1,37 +1,39 @@
+from collections.abc import Sequence
+from dataclasses import dataclass
+
 from libgofra.assembler.drivers._driver_protocol import AssemblerDriverProtocol
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import DiagnosticSpec
 from libgofra.targets.target import Target
 
 
-class NoAssemblerDriverError(GofraError):
-    def __init__(
-        self,
-        target: Target,
-        supported_drivers: list[type[AssemblerDriverProtocol]],
-    ) -> None:
-        self.target = target
-        self.supported_drivers = supported_drivers
+@dataclass(frozen=True, slots=True)
+class NoAssemblerDriver(DiagnosticSpec):
+    code = "no-assembler-driver"
 
-    def __repr__(self) -> str:
-        return f"""No assembler driver for target!
+    target: Target
+    supported_drivers: Sequence[type[AssemblerDriverProtocol]]
 
-Tried to perform assembler step, but no suitable driver (assembler) found for target {self.target.triplet}!
+    def message(self) -> str:
+        return f"no assembler driver for target '{self.target.triplet}'"
 
-Possible solutions: Install suitable assembler
-Supported drivers for targets (may be missing on system): [{", ".join(d().name for d in self.supported_drivers)}]
+    def notes(self) -> Sequence[str]:
+        names = ", ".join(d().name for d in self.supported_drivers) or "none"
+        return (f"supported drivers (may be missing on this system): {names}",)
 
-{self.generic_error_name}"""
+    def help(self) -> str | None:
+        return "install a suitable assembler for this target"
 
 
-class ClangDoesNotSupportWasmError(GofraError):
-    def __init__(self, target: Target) -> None:
-        self.target = target
+@dataclass(frozen=True, slots=True)
+class ClangDoesNotSupportWasm(DiagnosticSpec):
+    code = "clang-does-not-support-wasm"
 
-    def __repr__(self) -> str:
-        return f"""Clang driver does not support WebAssembly target!
+    target: Target
 
-Tried to perform assembler for target {self.target.triplet}!
+    def message(self) -> str:
+        return (
+            f"clang driver does not support WebAssembly target '{self.target.triplet}'"
+        )
 
-Clang does not support WebAssembly target, please use another assembler driver (e.g. wabt) for this target.
-
-{self.generic_error_name}"""
+    def help(self) -> str | None:
+        return "use another assembler driver for this target (e.g. wabt)"

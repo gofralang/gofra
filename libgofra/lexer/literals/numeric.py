@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from libgofra.lexer.errors.invalid_number_literal import InvalidNumberLiteralError
+from libgofra.diagnostics.fatal import FatalError
+from libgofra.lexer.errors import InvalidNumberLiteralError
 from libgofra.lexer.tokens import Token, TokenType
 
 if TYPE_CHECKING:
@@ -45,13 +46,17 @@ def scan_number(state: LexerState) -> Token:
 
     int_digits = _scan_digits(state, allowed_digits)
     if not int_digits:
-        raise InvalidNumberLiteralError(
-            at=location,
-            number_raw=line[start : state.col],
-            reason="expected at least one digit in the number literal",
+        raise FatalError(
+            InvalidNumberLiteralError(
+                at=location,
+                number_raw=line[start : state.col],
+                reason="expected at least one digit in the number literal",
+            ),
         )
     _ensure_valid_digit_separators(
-        int_digits, location=location, number_raw=line[start : state.col],
+        int_digits,
+        location=location,
+        number_raw=line[start : state.col],
     )
 
     fraction_digits = ""
@@ -121,16 +126,20 @@ def _ensure_valid_digit_separators(
 ) -> None:
     """Ensure that `_` digit separators are not placed at the edges or doubled."""
     if digits.startswith(DIGIT_SEPARATOR) or digits.endswith(DIGIT_SEPARATOR):
-        raise InvalidNumberLiteralError(
-            at=location,
-            number_raw=number_raw,
-            reason="digit separator cannot be placed at the start or at the end of a number",
+        raise FatalError(
+            InvalidNumberLiteralError(
+                at=location,
+                number_raw=number_raw,
+                reason="digit separator cannot be placed at the start or at the end of a number",
+            ),
         )
     if DIGIT_SEPARATOR * 2 in digits:
-        raise InvalidNumberLiteralError(
-            at=location,
-            number_raw=number_raw,
-            reason="digit separators cannot be doubled",
+        raise FatalError(
+            InvalidNumberLiteralError(
+                at=location,
+                number_raw=number_raw,
+                reason="digit separators cannot be doubled",
+            ),
         )
 
 
@@ -187,8 +196,10 @@ def _ensure_number_ends(
 
     current = line[state.col]
     if current.isalnum() or current == DIGIT_SEPARATOR:
-        raise InvalidNumberLiteralError(
-            at=location,
-            number_raw=number_raw + current,
-            reason="number literal is directly followed by an identifier part",
+        raise FatalError(
+            InvalidNumberLiteralError(
+                at=location,
+                number_raw=number_raw + current,
+                reason="number literal is directly followed by an identifier part",
+            ),
         )

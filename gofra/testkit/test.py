@@ -4,9 +4,10 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
     from subprocess import CalledProcessError, TimeoutExpired
 
@@ -30,20 +31,30 @@ class TestStatus(Enum):
     SUCCESS = auto()
 
 
-class GofraTestkitIOMismatchError(GofraError):
+@dataclass(frozen=True, slots=True)
+class GofraTestkitIOMismatchError(DiagnosticSpec):
+    code = "testkit-io-mismatch"
+
     expected_stdout: str
     actual_stdout: str
 
-    def __init__(self, expected_stdout: str, actual_stdout: str) -> None:
-        super().__init__()
-        self.expected_stdout = expected_stdout
-        self.actual_stdout = actual_stdout
+    def message(self) -> str:
+        return "IO mismatch between expected and actual stdout"
 
-    def __repr__(self) -> str:
-        return f"IO Mismatch! Expected STDOUT: '{self.expected_stdout}', but got '{self.actual_stdout}'"
+    def labels(self) -> Sequence[Label]:
+        return ()
+
+    def notes(self) -> Sequence[str]:
+        return (
+            f"expected stdout: '{self.expected_stdout}'",
+            f"actual stdout:   '{self.actual_stdout}'",
+        )
+
+    def help(self) -> str | None:
+        return "update the expected stdout in the test, or fix the program output"
 
 
-type ERROR = GofraError | CalledProcessError | TimeoutExpired
+type ERROR = FatalError | CalledProcessError | TimeoutExpired
 
 
 @dataclass(frozen=False)

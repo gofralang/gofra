@@ -1,4 +1,4 @@
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics.collector import Diagnostics
 from libgofra.hir.module import Module
 from libgofra.semantic.passes.calls import semantic_check_functions_exist
 from libgofra.semantic.passes.entry_point import semantic_validate_entry_point
@@ -10,18 +10,20 @@ def perform_semantic_validation(
     *,
     is_executable: bool,
     entry_point_name: str,
-) -> list[GofraError]:
-    errors: list[GofraError] = []
+) -> Diagnostics:
+    diagnostics = Diagnostics()
     if is_executable:
-        errors.extend(
+        diagnostics.extend(
             semantic_validate_entry_point(
                 root_module,
                 entry_point_name=entry_point_name,
             ),
         )
 
-    errors.extend(semantic_check_functions_exist(root=root_module, module=root_module))
-    errors.extend(
+    diagnostics.extend(
+        semantic_check_functions_exist(root=root_module, module=root_module),
+    )
+    diagnostics.extend(
         semantic_check_functions_visibility(root=root_module, module=root_module),
     )
-    return errors
+    return diagnostics

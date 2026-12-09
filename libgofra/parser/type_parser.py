@@ -1,14 +1,16 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import cast
 
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.feature_flags import FEATURE_ALLOW_SLICES
 from libgofra.hir.function import FunctionParameter
 from libgofra.hir.variable import Variable
 from libgofra.lexer.keywords import Keyword
-from libgofra.lexer.tokens import Token, TokenType
+from libgofra.lexer.tokens import Token, TokenLocation, TokenType
 from libgofra.parser._context import ParserContext
 from libgofra.parser.errors.unknown_primitive_type import UnknownPrimitiveTypeError
-from libgofra.parser.functions.exceptions import ParserFunctionNoNameError
+from libgofra.parser.functions.errors import ParserFunctionNoNameError
 from libgofra.types import Type
 from libgofra.types.composite.array import ArrayType
 from libgofra.types.composite.function import FunctionType
@@ -24,6 +26,180 @@ from libgofra.types.generics import (
     apply_generic_type_into_concrete,
     get_generic_type_parameters_count,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class TypeNameIsNotTypeError(DiagnosticSpec):
+    code = "type-name-is-not-type"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "name is already taken by a non-type definition"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "name used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("the name must refer to a type to be used in a type position",)
+
+    def help(self) -> str | None:
+        return "use a type name, or rename the conflicting definition"
+
+
+@dataclass(frozen=True, slots=True)
+class GenericTypeParamsCountMismatchError(DiagnosticSpec):
+    code = "generic-type-params-count-mismatch"
+
+    type_name: str
+    at: TokenLocation
+    expected: int
+    got: int
+
+    def message(self) -> str:
+        return (
+            f"generic type '{self.type_name}' expects {self.expected} type "
+            f"parameter(s), got {self.got}"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "generic type used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (f"expected {self.expected} type parameter(s), got {self.got}",)
+
+    def help(self) -> str | None:
+        return f"pass exactly {self.expected} type parameter(s)"
+
+
+@dataclass(frozen=True, slots=True)
+class SlicesFeatureDisabledError(DiagnosticSpec):
+    code = "slices-feature-disabled"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "slices are not enabled in this build"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "slice type used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("slices are currently a work-in-progress feature",)
+
+    def help(self) -> str | None:
+        return "enable the slices feature flag, or avoid using slice types"
+
+
+@dataclass(frozen=True, slots=True)
+class ArraySizeIsNotGenericParamError(DiagnosticSpec):
+    code = "array-size-is-not-generic-param"
+
+    name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"'{self.name}' in array size is not a generic type parameter"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, f"'{self.name}' used as array size", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            (
+                "only integer literals or declared generic value parameters "
+                "may be used as array sizes"
+            ),
+        )
+
+    def help(self) -> str | None:
+        return "use an integer literal or a declared generic value parameter"
+
+
+@dataclass(frozen=True, slots=True)
+class InvalidArraySizeQualifierError(DiagnosticSpec):
+    code = "invalid-array-size-qualifier"
+
+    token_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"expected ']', an integer, or a generic parameter identifier "
+            f"in array size, got '{self.token_type_name}'"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "invalid array size here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("array sizes must be integers, empty, or generic value parameters",)
+
+    def help(self) -> str | None:
+        return "use an integer, empty brackets, or a generic value parameter"
+
+
+@dataclass(frozen=True, slots=True)
+class ExpectedFunctionNameError(DiagnosticSpec):
+    code = "expected-function-name"
+
+    token_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"expected function name in signature, got '{self.token_type_name}'"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "function name expected here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("function signatures must declare a name",)
+
+    def help(self) -> str | None:
+        return "add a function name in the signature"
+
+
+@dataclass(frozen=True, slots=True)
+class ExpectedParametersOpenBracketError(DiagnosticSpec):
+    code = "expected-parameters-open-bracket"
+
+    token_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"expected '[' after function name for parameters, "
+            f"got '{self.token_type_name}'"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "'[' expected here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("function parameter lists are written in square brackets",)
+
+    def help(self) -> str | None:
+        return "add '[' after the function name"
+
+
+@dataclass(frozen=True, slots=True)
+class GenericTypeParamNameAlreadyTakenError(DiagnosticSpec):
+    code = "generic-type-param-name-already-taken"
+
+    name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"generic type parameter '{self.name}' is already taken"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "generic parameter declared here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("generic type parameter names must be unique",)
+
+    def help(self) -> str | None:
+        return "rename the generic type parameter"
 
 
 # TODO(@kirillzhosul): deep pointer is not allowed
@@ -63,19 +239,29 @@ def parse_concrete_type_from_tokenizer(
             holder,
             Type | GenericParametrizedType,
         ):
-            raise ValueError
+            raise FatalError(
+                TypeNameIsNotTypeError(at=t.location),
+            )
         aggregated_type: Type | GenericParametrizedType | None = holder
         if isinstance(aggregated_type, GenericParametrizedType):
             type_params = consume_concrete_generic_type_parameters(context)
             params_required = get_generic_type_parameters_count(aggregated_type)
 
             if params_required != len(type_params):
-                msg = f"Incompatible type params amount for generic type {t.text} at {t.location}. Expected {params_required} but got {len(type_params)}"
-                raise ValueError(msg)
+                raise FatalError(
+                    GenericTypeParamsCountMismatchError(
+                        type_name=t.text,
+                        at=t.location,
+                        expected=params_required,
+                        got=len(type_params),
+                    ),
+                )
             return apply_generic_type_into_concrete(aggregated_type, type_params)
 
     if not aggregated_type:
-        raise UnknownPrimitiveTypeError(t.text, t.location)
+        raise FatalError(
+            UnknownPrimitiveTypeError(typename=t.text, at=t.location),
+        )
 
     if context.peek_token().type == TokenType.LBRACKET:
         aggregated_type = _parse_array_suffixes(
@@ -105,8 +291,9 @@ def _parse_slice_type(
 ) -> SliceType:
     """Parse `[]T`."""
     if not FEATURE_ALLOW_SLICES:
-        msg = "Slices feature is not enabled, currently being work-in-progress"
-        raise ValueError(msg)
+        raise FatalError(
+            SlicesFeatureDisabledError(at=context.peek_token().location),
+        )
     context.expect_token(TokenType.LBRACKET)
     context.advance_token()  # consume [
     context.expect_token(TokenType.RBRACKET)
@@ -173,11 +360,12 @@ def _parse_array_size_qualifier(
     if token.type == TokenType.IDENTIFIER:
         name = token.text
         if generic_params is None or name not in generic_params:
-            msg = (
-                f"Identifier '{name}' in array size is not a generic type param "
-                f"at {token.location}"
+            raise FatalError(
+                ArraySizeIsNotGenericParamError(
+                    name=name,
+                    at=token.location,
+                ),
             )
-            raise ValueError(msg)
         context.expect_token(TokenType.RBRACKET)
         _ = context.next_token()
         return GenericParameter(
@@ -185,11 +373,12 @@ def _parse_array_size_qualifier(
             kind=GenericParameterKind.VALUE_PARAM,
         )
 
-    msg = (
-        f"Expected RBRACKET, INTEGER, or generic param identifier "
-        f"in array size, got {token.type.name} at {token.location}"
+    raise FatalError(
+        InvalidArraySizeQualifierError(
+            token_type_name=token.type.name,
+            at=token.location,
+        ),
     )
-    raise ValueError(msg)
 
 
 def _parse_function_type(context: ParserContext) -> FunctionType:
@@ -219,10 +408,16 @@ def consume_concrete_function_signature(
     name_token = context.next_token()
 
     if not name_token:
-        raise ParserFunctionNoNameError(token=token)
+        raise FatalError(
+            ParserFunctionNoNameError(at=token.location),
+        )
     if name_token.type != TokenType.IDENTIFIER:
-        msg = f"Expected function name in signature but got {name_token.type.name} at {name_token.location}"
-        raise ValueError(msg)
+        raise FatalError(
+            ExpectedFunctionNameError(
+                token_type_name=name_token.type.name,
+                at=name_token.location,
+            ),
+        )
     function_name = name_token.text
     parameters = parse_function_type_parameters(context)
 
@@ -252,10 +447,16 @@ def consume_type_function_signature(
     name_token = context.next_token()
 
     if not name_token:
-        raise ParserFunctionNoNameError(token=token)
+        raise FatalError(
+            ParserFunctionNoNameError(at=token.location),
+        )
     if name_token.type != TokenType.IDENTIFIER:
-        msg = f"Expected function name in signature but got {name_token.type.name} at {name_token.location}"
-        raise ValueError(msg)
+        raise FatalError(
+            ExpectedFunctionNameError(
+                token_type_name=name_token.type.name,
+                at=name_token.location,
+            ),
+        )
     function_name = name_token.text
     parameters = parse_generic_function_type_parameters(
         context,
@@ -273,8 +474,12 @@ def parse_generic_function_type_parameters(
     parameters: list[tuple[str, Type | GenericParametrizedType]] = []
 
     if (paren_token := context.next_token()) and paren_token.type != TokenType.LBRACKET:
-        msg = f"Expected LBRACKET `[` after function name for parameters but got {paren_token.type.name}"
-        raise ValueError(msg, paren_token.location)
+        raise FatalError(
+            ExpectedParametersOpenBracketError(
+                token_type_name=paren_token.type.name,
+                at=paren_token.location,
+            ),
+        )
 
     while token := context.peek_token():
         if token.type == TokenType.RBRACKET:
@@ -308,8 +513,12 @@ def parse_function_type_parameters(
     parameters: list[FunctionParameter] = []
 
     if (paren_token := context.next_token()) and paren_token.type != TokenType.LBRACKET:
-        msg = f"Expected LBRACKET `[` after function name for parameters but got {paren_token.type.name}"
-        raise ValueError(msg, paren_token.location)
+        raise FatalError(
+            ExpectedParametersOpenBracketError(
+                token_type_name=paren_token.type.name,
+                at=paren_token.location,
+            ),
+        )
 
     while token := context.peek_token():
         if token.type == TokenType.RBRACKET:
@@ -341,8 +550,12 @@ def parse_generic_type_alias_from_tokenizer(
     if generic_type_params:
         for generic_type_param in generic_type_params.values():
             if context.scope.lookup(generic_type_param.text):
-                msg = f"Generic type param '{generic_type_param.text}' name is already taken by other definition at {generic_type_param.location}"
-                raise ValueError(msg)
+                raise FatalError(
+                    GenericTypeParamNameAlreadyTakenError(
+                        name=generic_type_param.text,
+                        at=generic_type_param.location,
+                    ),
+                )
 
     if context.peek_token().type == TokenType.STAR:
         context.advance_token()
@@ -393,7 +606,9 @@ def parse_generic_type_alias_from_tokenizer(
 
     holder = context.scope.lookup(typename)
     if holder is not None and not isinstance(holder, Type | GenericParametrizedType):
-        raise ValueError
+        raise FatalError(
+            TypeNameIsNotTypeError(at=token.location),
+        )
     base_t: Type | GenericParametrizedType | None
     base_t = holder
 
@@ -404,7 +619,9 @@ def parse_generic_type_alias_from_tokenizer(
         )
 
     if not base_t:
-        raise UnknownPrimitiveTypeError(typename, token.location)
+        raise FatalError(
+            UnknownPrimitiveTypeError(typename=typename, at=token.location),
+        )
 
     if context.peek_token().type == TokenType.LBRACKET:
         base_t = _parse_array_suffixes(

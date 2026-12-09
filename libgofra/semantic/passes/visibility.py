@@ -1,4 +1,4 @@
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import Diagnostics
 from libgofra.hir.module import Module
 from libgofra.hir.operator import FunctionCallOperand
 from libgofra.parser.errors.private_symbol_access import PrivateSymbolAccessError
@@ -7,10 +7,10 @@ from libgofra.parser.errors.private_symbol_access import PrivateSymbolAccessErro
 def semantic_check_functions_visibility(
     root: Module,
     module: Module,
-) -> list[GofraError]:
+) -> Diagnostics:
     # TODO(@kirillzhosul): This must be refactored - as implemented new dependency system, use call graph with module system
     # therefore, optimized with visibility check
-    errors: list[GofraError] = []
+    diagnostics = Diagnostics()
     for func in module.executable_functions:
         for op in func.operators:
             if not op.is_call_like:
@@ -26,7 +26,7 @@ def semantic_check_functions_visibility(
             if op.operand.module is not None:
                 func_owner_mod = module.dependencies[op.operand.module]
                 if not resolved_symbol.is_public and func_owner_mod.path != root.path:
-                    errors.append(
+                    diagnostics.report(
                         PrivateSymbolAccessError(
                             defined_at=resolved_symbol.defined_at,
                             symbol_name=resolved_symbol.name,
@@ -36,7 +36,7 @@ def semantic_check_functions_visibility(
                     )
                     continue
     for children_module in module.dependencies.values():
-        errors.extend(
+        diagnostics.extend(
             semantic_check_functions_visibility(root=root, module=children_module),
         )
-    return errors
+    return diagnostics

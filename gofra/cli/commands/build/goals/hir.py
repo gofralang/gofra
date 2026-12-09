@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
 from gofra.cli.output import cli_fatal_abort
+from libgofra.diagnostics.fatal import FatalError
 from libgofra.driver.stages.frontend import load_module_graph
 from libgofra.hir.function import Function
 from libgofra.hir.operator import FunctionCallOperand, Operator, OperatorType
@@ -35,14 +36,15 @@ def cli_perform_hir_goal(args: BuildArguments) -> NoReturn:
         definitions=args.definitions,
     ).inject_propagated_defaults(target=args.target)
 
-    module, _ = load_module_graph(
+    module, diagnostics = load_module_graph(
         args.source_filepath,
         args.include_paths,
-        tolerant_mode=False,
         macros=macros_registry,
         rt_array_oob_check=args.runtime_array_oob_checks,
         entry_point_name=args.executable_entry_point,
     )
+    if diagnostics.has_errors:
+        raise FatalError(diagnostics.errors[0])
 
     cli_process_optimization_pipeline(module, args)
     if FULL_DEPENDENCY_GRAPH_HIR:

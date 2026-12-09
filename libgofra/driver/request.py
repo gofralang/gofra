@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal, assert_never
 
 from libgofra.codegen.config import CodegenConfig
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import InternalCompilerError
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.linker.profile import LinkerProfile
@@ -36,8 +36,11 @@ class DriverOutputFormat(StrEnum):
             case DriverOutputFormat.OBJECT:
                 return LinkerOutputFormat.OBJECT
             case DriverOutputFormat.ASSEMBLY:
-                msg = "cannot output assembly from linker!"
-                raise GofraError(msg)
+                msg = (
+                    "linker stage was invoked with output format ASSEMBLY: "
+                    "pipeline must stop after codegen"
+                )
+                raise InternalCompilerError(msg)
             case _:
                 assert_never(self)
 

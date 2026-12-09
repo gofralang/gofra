@@ -7,7 +7,8 @@ from subprocess import CalledProcessError, CompletedProcess, TimeoutExpired, run
 from typing import TYPE_CHECKING, Final, assert_never, override
 
 from libgofra.assembler.drivers._driver_protocol import AssemblerDriverProtocol
-from libgofra.assembler.errors import ClangDoesNotSupportWasmError
+from libgofra.assembler.errors import ClangDoesNotSupportWasm
+from libgofra.diagnostics import FatalError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -112,7 +113,7 @@ class ClangAssemblerDriver(AssemblerDriverProtocol):
             case "amd64-apple-darwin":
                 return "x86_64-apple-darwin"
             case "wasm32-unknown-none":
-                raise ClangDoesNotSupportWasmError(target=target)
+                raise FatalError(spec=ClangDoesNotSupportWasm(target=target))
             case _:
                 assert_never(target.triplet)
 
