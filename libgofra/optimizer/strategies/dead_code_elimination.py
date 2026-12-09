@@ -18,7 +18,7 @@ def optimize_dead_code_elimination(
     Removes unused function from final program.
     TODO(@kirillzhosul): Does not optimize dead code.
     """
-    if allow_aggressive_dce_from_entry_point:
+    if allow_aggressive_dce_from_entry_point and module.entry_point_ref:
         _dfs_dce_aggressive_on_main(module)
         return
     _bfs_dce_primitive(module, max_iterations)

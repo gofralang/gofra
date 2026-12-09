@@ -106,28 +106,37 @@ class CallGraph:
 
     def _get_default_node_graph(self) -> dict[Function, CallGraphNode]:
         """Fulfill nodes with their default nodes variant."""
-        return {
-            function: CallGraphNode(
-                function,
-                incoming_edges=[],
-                outgoing_edges=[],
-            )
-            for function in self.module.functions.values()
-        }
+        nodes: dict[Function, CallGraphNode] = {}
+
+        # Assumes module dependencies resolving
+        # TODO(@kirillzhosul): review full call graph structure with DCE / modules
+        for module in self.module.visit_dependencies(include_self=True, _flatten=True):
+            for function in module.functions.values():
+                nodes[function] = CallGraphNode(
+                    function,
+                    incoming_edges=[],
+                    outgoing_edges=[],
+                )
+        return nodes
 
     def _analyze_calls(self) -> None:
         """Traverse module functions and build whole call graph on it."""
-        for caller in self.module.functions.values():
-            for call_site in self._get_function_underlying_call_sites(caller):
-                self.get_node(call_site.caller).outgoing_edges.append(call_site)
-                self.get_node(call_site.callee).incoming_edges.append(call_site)
+        for module in self.module.visit_dependencies(include_self=True, _flatten=True):
+            for caller in module.functions.values():
+                for call_site in self._get_function_underlying_call_sites(
+                    module,
+                    caller,
+                ):
+                    self.get_node(call_site.caller).outgoing_edges.append(call_site)
+                    self.get_node(call_site.callee).incoming_edges.append(call_site)
 
     def _get_function_underlying_call_sites(
         self,
+        module: Module,
         caller: Function,
     ) -> Generator[CallSite]:
         for idx, operator in enumerate(caller.operators):
-            if (callee := self._get_operator_callee_if_call(operator)) is None:
+            if (callee := self._get_operator_callee_if_call(module, operator)) is None:
                 continue
             yield CallSite(
                 caller=caller,
@@ -136,7 +145,11 @@ class CallGraph:
                 instruction_idx=idx,
             )
 
-    def _get_operator_callee_if_call(self, operator: Operator) -> Function | None:
+    def _get_operator_callee_if_call(
+        self,
+        module: Module,
+        operator: Operator,
+    ) -> Function | None:
         # Possible later we may introduce visitor
         if operator.type not in (
             OperatorType.FUNCTION_CALL,
@@ -144,7 +157,7 @@ class CallGraph:
         ):
             return None
         assert isinstance(operator.operand, FunctionCallOperand)
-        callee = self.module.resolve_function_dependency(
+        callee = module.resolve_function_dependency(
             operator.operand.module,
             operator.operand.get_name(),
         )
