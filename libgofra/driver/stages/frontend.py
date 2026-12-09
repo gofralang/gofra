@@ -44,7 +44,9 @@ def driver_run_frontend_stage(
 
     # Display collected modules
     paths = module.flatten_dependencies_paths(include_self=True)
-    names = ", ".join(str(p.relative_to(request.source_filepath.parent)) for p in paths)
+    names = ", ".join(
+        str(_display_relative(p, request.source_filepath.parent)) for p in paths
+    )
     suffix = "" if len(paths) == 1 else "s"
     diag.info(f"Collected {len(paths)} module{suffix}: {names}")
 
@@ -136,3 +138,13 @@ def _get_tokenizer(
         include_paths,
         macros,
     )
+
+
+def _display_relative(path: Path | str, parent: Path) -> str:
+    """Display path relative to cwd if possible, else absolute."""
+    path = Path(path).resolve()
+
+    try:
+        return str(path.relative_to(parent))
+    except ValueError:
+        return str(path)
