@@ -43,7 +43,7 @@ class WabtAssemblerDriver(AssemblerDriverProtocol):
     @classmethod
     @override
     def is_supported(cls, target: Target) -> bool:
-        return target.architecture in ("WASM32")
+        return target.architecture == "WASM32"
 
     @override
     def assemble(
