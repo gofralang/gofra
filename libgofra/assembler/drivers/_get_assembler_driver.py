@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 
+from libgofra.assembler.drivers.llvm_mc import LLVMMcAssemblerDriver
 from libgofra.assembler.drivers.wabt import WabtAssemblerDriver
 from libgofra.assembler.errors import NoAssemblerDriver
 from libgofra.diagnostics import FatalError
@@ -8,7 +9,7 @@ from libgofra.targets.target import Target
 from ._driver_protocol import AssemblerDriverProtocol
 from .clang import ClangAssemblerDriver
 
-_drivers = [ClangAssemblerDriver, WabtAssemblerDriver]
+_drivers = [LLVMMcAssemblerDriver, ClangAssemblerDriver, WabtAssemblerDriver]
 
 
 def try_get_assembler_driver(
