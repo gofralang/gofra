@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
+from libgofra.hir.module import Module
 from libgofra.hir.operator import OperatorType
 from libgofra.lexer.keywords import Keyword
 from libgofra.lexer.tokens import TokenLocation, TokenType
@@ -9,6 +10,7 @@ from libgofra.parser._context import ParserContext
 from libgofra.parser.errors.wildcard_cannot_be_used_as_symbol_name import (
     WildcardCannotBeUsedAsSymbolNameError,
 )
+from libgofra.parser.variable_accessor import FieldAccessorIsNotIdentifierError
 from libgofra.types.primitive.enums import EnumType
 from libgofra.types.primitive.integers import I64Type
 
@@ -202,7 +204,31 @@ def try_parse_enum_variant_accessor_expr(
     if not isinstance(token_text, str):
         return False
 
+    # TODO(@kirillzhosul): Force refactor this with proper name resolution
     holder = context.scope.lookup(token_text)
+    if isinstance(holder, Module):
+        if context.peek_token().type != TokenType.DOT:
+            return False
+
+        name_token = context.peek_token(1)
+        if name_token.type != TokenType.IDENTIFIER:
+            raise FatalError(
+                FieldAccessorIsNotIdentifierError(
+                    at=name_token.location,
+                    token_type_name=name_token.type.name,
+                ),
+            )
+
+        module = holder
+
+        holder = module.types.get(name_token.text)
+        if holder is None or not isinstance(holder, EnumType):
+            return False
+
+        context.advance_token()
+        context.advance_token()
+        token = name_token
+
     if not isinstance(holder, EnumType):
         return False
 
