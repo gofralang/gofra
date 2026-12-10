@@ -1,4 +1,3 @@
-import contextlib
 import sys
 from argparse import REMAINDER, ArgumentParser, Namespace, _SubParsersAction
 from dataclasses import dataclass
@@ -77,15 +76,18 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
     return parser
 
 
-def execute(args: RunArguments) -> NoReturn:
+def execute(args: RunArguments) -> NoReturn:  # noqa: RET503
     wrapper = cli_gofra_error_handler(
         debug_user_friendly_errors=args.parent.cli_debug_user_friendly_errors,
     )
 
     with wrapper:
         # Wrap goal into error handler as in unwraps errors into user-friendly ones (except internal ones as bugs)
-        with contextlib.suppress(SystemExit):
+        try:
             cli_perform_compile_goal(args.parent)
+        except SystemExit as e:
+            if e.code != 0:
+                return sys.exit(e.code)
         _execute_after_compilation(args)
 
 
