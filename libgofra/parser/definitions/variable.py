@@ -1,3 +1,4 @@
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -49,6 +50,7 @@ class VariableNameAlreadyDefinedError(DiagnosticSpec):
 @dataclass(frozen=True, slots=True)
 class _VariableSpec:
     is_const: bool
+    is_public: bool
     name: str
     token: Token
     explicit_type: Type | None
@@ -57,9 +59,11 @@ class _VariableSpec:
 def parse_variable_definition(
     scope: ParserContext,
     token: Token,
+    *,
+    spec_as_public: bool,
 ) -> None:
     """Parse and define variable starting from type specifier keyword."""
-    spec = _parse_variable_spec(scope, token)
+    spec = _parse_variable_spec(scope, token, spec_as_public=spec_as_public)
     _validate_variable_name_redefinition(scope, spec.name, token)
 
     initializer = _parse_variable_initializer(scope, spec)
@@ -104,6 +108,7 @@ def _define_variable(
             module=context.module,
             defined_at=spec.token.location,
             type=type,
+            is_public=spec.is_public,
             scope_class=scope_class,
             storage_class=storage_class,
             initial_value=initializer,
@@ -161,6 +166,8 @@ def _validate_variable_name_redefinition(
 def _parse_variable_spec(
     scope: ParserContext,
     modifier_token: Token,
+    *,
+    spec_as_public: bool,
 ) -> _VariableSpec:
     assert modifier_token.type == TokenType.KEYWORD and modifier_token.value in (  # noqa: PT018
         Keyword.CONST_DEFINE,
@@ -178,6 +185,7 @@ def _parse_variable_spec(
 
     return _VariableSpec(
         name=name_token.text,
+        is_public=spec_as_public,
         token=name_token,
         explicit_type=explicit_type,
         is_const=modifier_token.value == Keyword.CONST_DEFINE,

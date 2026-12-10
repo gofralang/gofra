@@ -94,7 +94,7 @@ def consume_function_qualifiers(
         Keyword.FUNCTION,
         Keyword.ATTR_FUNC_INLINE,
         Keyword.ATTR_FUNC_EXTERN,
-        Keyword.ATTR_FUNC_PUBLIC,
+        Keyword.ATTR_PUBLIC,
         Keyword.ATTR_FUNC_NO_RETURN,
         Keyword.ATTR_FUNC_NAKED,
         Keyword.ATTR_FUNC_NO_MANGLE,
@@ -135,7 +135,7 @@ def consume_function_qualifiers(
                 qualifiers.is_extern = True
             case Keyword.FUNCTION:
                 break
-            case Keyword.ATTR_FUNC_PUBLIC:
+            case Keyword.ATTR_PUBLIC:
                 if qualifiers.is_public:
                     raise FatalError(
                         ParserFunctionModifierReappliedError(

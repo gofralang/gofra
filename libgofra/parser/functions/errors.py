@@ -53,16 +53,16 @@ class ParserExpectedFunctionAfterFunctionModifiersError(DiagnosticSpec):
     at: TokenLocation
 
     def message(self) -> str:
-        return "expected 'fn' keyword after function modifiers"
+        return "expected 'func' keyword after function modifiers"
 
     def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "expected 'fn' after this", primary=True),)
+        return (Label(self.at, "expected 'func' after this", primary=True),)
 
     def notes(self) -> Sequence[str]:
-        return ("function modifiers must be followed by the 'fn' keyword",)
+        return ("function modifiers must be followed by the 'func' keyword",)
 
     def help(self) -> str | None:
-        return "add the 'fn' keyword after the modifiers"
+        return "add the 'func' keyword after the modifiers"
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +100,7 @@ class ParserFunctionNoNameError(DiagnosticSpec):
         return ("do you have an unfinished function definition?",)
 
     def help(self) -> str | None:
-        return "add a function name after the 'fn' keyword"
+        return "add a function name after the 'func' keyword"
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,13 +110,13 @@ class ParserExpectedFunctionKeywordError(DiagnosticSpec):
     at: TokenLocation
 
     def message(self) -> str:
-        return "expected 'fn' keyword"
+        return "expected 'func' keyword"
 
     def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "expected 'fn' here", primary=True),)
+        return (Label(self.at, "expected 'func' here", primary=True),)
 
     def notes(self) -> Sequence[str]:
         return ("do you have an unfinished function definition?",)
 
     def help(self) -> str | None:
-        return "start the function definition with the 'fn' keyword"
+        return "start the function definition with the 'func' keyword"

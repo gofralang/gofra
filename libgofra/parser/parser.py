@@ -86,7 +86,7 @@ TOP_LEVEL_KEYWORD = (
     Keyword.ATTR_FUNC_INLINE,
     Keyword.ATTR_FUNC_EXTERN,
     Keyword.ATTR_FUNC_NO_RETURN,
-    Keyword.ATTR_FUNC_PUBLIC,
+    Keyword.ATTR_PUBLIC,
     Keyword.ATTR_FUNC_NAKED,
     Keyword.ATTR_FUNC_NO_MANGLE,
     Keyword.ATTR_STRUCT_REORDER,
@@ -377,7 +377,7 @@ def _consume_keyword_token(context: ParserContext, token: Token) -> None:
 
     match token.value:
         case Keyword.VARIABLE_DEFINE | Keyword.CONST_DEFINE:
-            return parse_variable_definition(context, token)
+            return parse_variable_definition(context, token, spec_as_public=False)
         case Keyword.STRUCT:
             return parse_structure_definition(context)
         case Keyword.UNION:
@@ -407,11 +407,25 @@ def _consume_keyword_token(context: ParserContext, token: Token) -> None:
             | Keyword.ELSE
         ):
             return consume_conditional_block_keyword_from_token(context, token)
+        case Keyword.ATTR_PUBLIC:
+            qualifier_token = context.peek_token()
+
+            # Ambigious definition: function or variable
+            if qualifier_token.type == TokenType.KEYWORD and qualifier_token.value in (
+                Keyword.VARIABLE_DEFINE,
+                Keyword.CONST_DEFINE,
+            ):
+                return parse_variable_definition(
+                    context,
+                    token=context.next_token(),
+                    spec_as_public=True,
+                )
+
+            return parse_function_definition(context, token)
         case (
             Keyword.FUNCTION
             | Keyword.ATTR_FUNC_INLINE
             | Keyword.ATTR_FUNC_EXTERN
-            | Keyword.ATTR_FUNC_PUBLIC
             | Keyword.ATTR_FUNC_NO_RETURN
             | Keyword.ATTR_FUNC_NAKED
             | Keyword.ATTR_FUNC_NO_MANGLE
@@ -494,7 +508,7 @@ def _unpack_function_call_from_token(context: ParserContext, token: Token) -> No
         context.push_new_operator(
             OperatorType.PUSH_VARIABLE_VALUE,
             token=token,
-            operand=name,
+            operand=variable,
         )
         context.push_new_operator(
             OperatorType.FUNCTION_CALL_FROM_STACK_POINTER,

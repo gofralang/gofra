@@ -2,7 +2,10 @@ from libgofra.diagnostics.collector import Diagnostics
 from libgofra.hir.module import Module
 from libgofra.semantic.passes.calls import semantic_check_functions_exist
 from libgofra.semantic.passes.entry_point import semantic_validate_entry_point
-from libgofra.semantic.passes.visibility import semantic_check_functions_visibility
+from libgofra.semantic.passes.visibility import (
+    semantic_check_functions_visibility,
+    semantic_check_variables_visibility,
+)
 
 
 def perform_semantic_validation(
@@ -21,9 +24,11 @@ def perform_semantic_validation(
         )
 
     diagnostics.extend(
-        semantic_check_functions_exist(root=root_module, module=root_module),
+        [
+            *semantic_check_variables_visibility(root=root_module, module=root_module),
+            *semantic_check_functions_visibility(root=root_module, module=root_module),
+            *semantic_check_functions_exist(root=root_module, module=root_module),
+        ],
     )
-    diagnostics.extend(
-        semantic_check_functions_visibility(root=root_module, module=root_module),
-    )
+
     return diagnostics

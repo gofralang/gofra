@@ -10,6 +10,7 @@ from libgofra.hir.variable import Variable
 from libgofra.types._base import Type
 
 
+# TODO(@kirillzhosul): Public variable symbols is not allowed within AMD64 codegen
 def initialize_static_data_section(
     context: AMD64CodegenContext,
     static_strings: StringPool,
@@ -106,7 +107,9 @@ def _write_static_segment_const_variable_initializer(
                 current_offset += store.size
             case "string_ptr":
                 assert store.string_value is not None
-                context.fd.write(f"\t.quad {context.string_pool.add(store.string_value)}\n")
+                context.fd.write(
+                    f"\t.quad {context.string_pool.add(store.string_value)}\n",
+                )
                 current_offset += store.size
             case "padding":
                 context.fd.write(f"\t.zero {store.size}\n")
@@ -125,7 +128,6 @@ def _write_static_segment_const_variable_initializer(
         remaining = type_size - current_offset
         context.fd.write(f"\t.zero {remaining}")
     context.fd.write("\n")
-
 
 
 def _get_ddd_for_type_size(size_in_bytes: int) -> str:

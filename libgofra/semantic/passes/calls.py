@@ -10,7 +10,6 @@ from libgofra.diagnostics import (
 from libgofra.hir.module import Module
 from libgofra.hir.operator import FunctionCallOperand
 from libgofra.lexer.tokens import TokenLocation
-from libgofra.parser.errors.private_symbol_access import PrivateSymbolAccessError
 from libgofra.semantic.errors.uknown_function import UnknownFunctionError
 
 
@@ -69,18 +68,6 @@ def semantic_check_functions_exist(
                     ),
                 )
                 continue
-            if op.operand.module is not None:
-                func_owner_mod = module.dependencies[op.operand.module]
-                if not resolved_symbol.is_public and func_owner_mod.path != root.path:
-                    diagnostics.report(
-                        PrivateSymbolAccessError(
-                            defined_at=resolved_symbol.defined_at,
-                            symbol_name=resolved_symbol.name,
-                            call_site=op.location,
-                            target_module=op.operand.module,
-                        ),
-                    )
-                    continue
             if resolved_symbol.attrs.inline:
                 raise FatalError(
                     InlineFunctionNotFoldedError(

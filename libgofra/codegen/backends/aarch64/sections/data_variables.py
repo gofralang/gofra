@@ -38,6 +38,11 @@ def write_initialized_data_section(
         if variable.type.alignment != alignment:
             writer.directive("align", variable.type.alignment)
             alignment = variable.type.alignment
+
+        if variable.is_public:
+            symbol_name = mangle_hir_symbol_name(variable)
+            writer.directive("globl", symbol_name)
+
         _write_static_segment_variable_initializer(
             writer,
             variable,
