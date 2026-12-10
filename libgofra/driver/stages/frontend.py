@@ -104,6 +104,7 @@ def load_module_graph(  # noqa: PLR0913
             context.report(DuplicateImportName(name=named_import_as_name, at=at))
             return
         module.dependencies[named_import_as_name] = imported_module
+        context.scope.declare_module(named_import_as_name, imported_module)
 
     module, diagnostics = parse_module_from_tokenizer(
         module,

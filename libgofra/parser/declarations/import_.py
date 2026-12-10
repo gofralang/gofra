@@ -25,7 +25,12 @@ def parse_import_declaration(context: ParserContext, token: Token) -> None:
         msg = f"Tried to import self at {context.path}"
         raise ValueError(msg)
 
-    context.on_import_request(context, named_import_as_name, requested_import_path, token.location)
+    context.on_import_request(
+        context,
+        named_import_as_name,
+        requested_import_path,
+        token.location,
+    )
 
 
 def _consume_import_raw_path_from_token(

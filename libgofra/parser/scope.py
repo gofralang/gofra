@@ -1,12 +1,13 @@
 from collections.abc import MutableMapping
 
 from libgofra.hir.function import Function
+from libgofra.hir.module import Module
 from libgofra.hir.variable import Variable
 from libgofra.types import Type
 from libgofra.types.generics import GenericParametrizedType
 from libgofra.types.registry import TypeRegistry, build_default_type_registry
 
-type NameHolder = Function | Variable[Type] | GenericParametrizedType | Type
+type NameHolder = Function | Variable[Type] | GenericParametrizedType | Type | Module
 
 
 class Scope:
@@ -14,11 +15,13 @@ class Scope:
     functions: MutableMapping[str, Function]
     variables: MutableMapping[str, Variable]
     types: TypeRegistry
+    modules: MutableMapping[str, Module]
 
     def __init__(self, parent: "Scope | None") -> None:
         self.parent = parent
         self.variables = {}
         self.functions = {}
+        self.modules = {}
         self.types = build_default_type_registry() if parent is None else TypeRegistry()
 
     def lookup(self, name: str) -> NameHolder | None:
@@ -31,7 +34,8 @@ class Scope:
         return self.parent is None
 
     def declare_function(self, function: Function) -> Function:
-        assert function.name not in self.functions
+        assert self._lookup_local(function.name) is None
+
         self.functions[function.name] = function
 
         return function
@@ -41,7 +45,8 @@ class Scope:
         name: str,
         type: Type | GenericParametrizedType,
     ) -> Type | GenericParametrizedType:
-        assert name not in self.types
+        assert self._lookup_local(name) is None
+
         self.types[name] = type
         return type
 
@@ -50,9 +55,15 @@ class Scope:
         name: str,
         variable: Variable,
     ) -> Variable:
-        assert name not in self.variables, name
+        assert self._lookup_local(name) is None
+
         self.variables[name] = variable
         return variable
+
+    def declare_module(self, name: str, module: Module) -> Module:
+        assert self._lookup_local(name) is None
+        self.modules[name] = module
+        return module
 
     def _lookup_local(self, name: str) -> NameHolder | None:
         if name in self.variables:
@@ -61,4 +72,6 @@ class Scope:
             return self.functions[name]
         if name in self.types:
             return self.types[name]
+        if name in self.modules:
+            return self.modules[name]
         return None

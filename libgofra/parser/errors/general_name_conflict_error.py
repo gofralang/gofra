@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.hir.function import Function
+from libgofra.hir.module import Module
 from libgofra.hir.variable import Variable
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.types._base import Type
@@ -10,7 +11,13 @@ from libgofra.types.composite.structure import StructureType
 from libgofra.types.generics import GenericParametrizedType
 
 type HOLDER_T = (
-    StructureType | Function | Variable[Type] | Type | GenericParametrizedType | str
+    StructureType
+    | Function
+    | Variable[Type]
+    | Type
+    | GenericParametrizedType
+    | str
+    | Module
 )
 
 
@@ -20,6 +27,8 @@ def _describe(holder: HOLDER_T) -> str:
             return f"function '{holder.name}'"
         case Variable():
             return f"variable '{holder.name}'"
+        case Module():
+            return f"module '{holder.as_name}'"
         case str():
             return holder
         case _:
