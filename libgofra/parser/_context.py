@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
+    from libgofra.hir.variable import Variable
     from libgofra.lexer.tokens import TokenLocation, TokenType
     from libgofra.parser.scope import Scope
     from libgofra.parser.statements.control_flow import RangeQualifier
@@ -149,6 +150,7 @@ class ParserContext:
         | Type
         | StructAccessor
         | FunctionCallOperand
+        | Variable
         | None = None,
         *,
         is_contextual: bool = False,

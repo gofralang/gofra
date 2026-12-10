@@ -405,7 +405,7 @@ def consume_conditional_block_keyword_from_token(
                         context.push_new_operator(
                             OperatorType.PUSH_VARIABLE_ADDRESS,
                             token=token,
-                            operand=qualifier.iterator.name,
+                            operand=qualifier.iterator,
                         )
                         operators_read_sint64_variable(
                             context,
@@ -427,12 +427,12 @@ def consume_conditional_block_keyword_from_token(
                         context.push_new_operator(
                             OperatorType.PUSH_VARIABLE_ADDRESS,
                             token=token,
-                            operand=qualifier.iterator.name,
+                            operand=qualifier.iterator,
                         )
                         context.push_new_operator(
                             OperatorType.PUSH_VARIABLE_VALUE,
                             token=token,
-                            operand=qualifier.iterator.name,
+                            operand=qualifier.iterator,
                         )
                         context.push_new_operator(
                             OperatorType.PUSH_INTEGER,
@@ -738,13 +738,13 @@ def unwrap_for_operators_syntactical_sugar(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_ADDRESS,
         token=token,
-        operand=qualifier.iterator.name,
+        operand=qualifier.iterator,
     )
 
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_ADDRESS,
         token=token,
-        operand=qualifier.iterable.name,
+        operand=qualifier.iterable,
     )
     context.push_new_operator(
         OperatorType.MEMORY_VARIABLE_WRITE,
@@ -762,7 +762,7 @@ def unwrap_for_operators_syntactical_sugar(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_VALUE,
         token=token,
-        operand=qualifier.iterator.name,
+        operand=qualifier.iterator,
     )
     context.push_new_operator(
         OperatorType.STATIC_TYPE_CAST,
@@ -775,7 +775,7 @@ def unwrap_for_operators_syntactical_sugar(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_ADDRESS,
         token=token,
-        operand=qualifier.iterable.name,
+        operand=qualifier.iterable,
     )
 
     # *X and *X but first must be already advanced as being an iterator
@@ -812,7 +812,7 @@ def operators_read_sint64_variable(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_VALUE,
         token=token,
-        operand=variable.name,
+        operand=variable,
     )
 
 
@@ -827,7 +827,7 @@ def operators_set_sint64_variable(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_ADDRESS,
         token=token,
-        operand=variable.name,
+        operand=variable,
     )
     context.push_new_operator(
         OperatorType.PUSH_INTEGER,

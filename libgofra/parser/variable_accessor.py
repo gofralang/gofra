@@ -4,6 +4,7 @@ from typing import assert_never
 
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.hir.literals import IntegerLiteral
+from libgofra.hir.module import Module
 from libgofra.hir.operator import OperatorType
 from libgofra.hir.variable import (
     Variable,
@@ -325,7 +326,7 @@ def _lower_index_accessor_expr(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_VALUE,
         token,
-        operand=accessor.index.name,
+        operand=accessor.index,
     )
     if context.rt_array_oob_check:
         assert elements_count
@@ -432,14 +433,14 @@ def _lower_expr_into_offset_reference(
         context.push_new_operator(
             type=OperatorType.PUSH_VARIABLE_VALUE,
             token=token,
-            operand=expr.variable.name,
+            operand=expr.variable,
         )
         return expr.variable.type
 
     context.push_new_operator(
         type=OperatorType.PUSH_VARIABLE_ADDRESS,
         token=token,
-        operand=expr.variable.name,
+        operand=expr.variable,
     )
 
     bound_type = expr.variable.type  # Assume PointerType under the hood
@@ -550,7 +551,31 @@ def _try_parse_variable_accesor_expr_spec(
     varname = token.text
 
     variable = context.scope.lookup(varname)
-    if variable is None or not isinstance(variable, Variable):
+    if variable is None:
+        return None
+
+    # TODO(@kirillzhosul): Weird logic based on accessor expr resolution
+    if isinstance(variable, Module):
+        if context.peek_token().type != TokenType.DOT:
+            return None
+        context.advance_token()
+        name_token = context.next_token()
+        if name_token.type != TokenType.IDENTIFIER:
+            raise FatalError(
+                FieldAccessorIsNotIdentifierError(
+                    at=name_token.location,
+                    token_type_name=name_token.type.name,
+                ),
+            )
+
+        module = variable
+
+        variable = module.variables.get(name_token.text)
+        if variable is None or not isinstance(variable, Variable):
+            return None
+        token = name_token
+
+    if not isinstance(variable, (Variable,)):
         return None
 
     expr = _VariableAccessorExpr(

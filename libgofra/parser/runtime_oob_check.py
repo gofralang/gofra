@@ -27,7 +27,7 @@ def emit_runtime_hir_oob_check(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_VALUE,
         token,
-        operand=index_var.name,
+        operand=index_var,
     )
     context.push_new_operator(
         OperatorType.PUSH_INTEGER,

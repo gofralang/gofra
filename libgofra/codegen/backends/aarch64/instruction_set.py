@@ -131,16 +131,12 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
 
     match operator.type:
         case OperatorType.PUSH_VARIABLE_ADDRESS:
-            assert isinstance(operator.operand, str)
+            assert isinstance(operator.operand, Variable)
 
             _push_variable_address(
                 writer,
                 owner_function,
-                variable=_find_variable_in_scopes(
-                    owner_function,
-                    module=program,
-                    name=operator.operand,
-                ),
+                variable=operator.operand,
             )
         case OperatorType.PUSH_INTEGER:
             assert isinstance(operator.operand, int)
@@ -373,18 +369,14 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
             store_size = operator.tc_meta.size_in_bytes
             store_into_memory_from_stack_arguments(writer, size_in_bytes=store_size)
         case OperatorType.PUSH_VARIABLE_VALUE:
-            assert isinstance(operator.operand, str)
+            assert isinstance(operator.operand, Variable)
             assert operator.tc_meta
             assert isinstance(operator.tc_meta, Type)
             # TODO(@kirillzhosul): This was merged from two operations - must be refactored (and also optimized)
             _push_variable_address(
                 writer,
                 owner_function,
-                variable=_find_variable_in_scopes(
-                    owner_function,
-                    module=program,
-                    name=operator.operand,
-                ),
+                variable=operator.operand,
             )
             load_size = operator.tc_meta.size_in_bytes
             load_memory_from_stack_arguments(writer, size_in_bytes=load_size)

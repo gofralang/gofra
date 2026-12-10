@@ -590,9 +590,8 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                 ),
             )
         case OperatorType.PUSH_VARIABLE_ADDRESS:
-            assert isinstance(operator.operand, str)
-            varname = operator.operand
-            variable = {**module.variables, **current_function.variables}[varname]
+            assert isinstance(operator.operand, Variable)
+            variable = operator.operand
 
             memory_location = {
                 VariableStorageClass.STACK: PointerMemoryLocation.STACK,
@@ -870,9 +869,8 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
             scope.push_types(revealed_type)
         case OperatorType.PUSH_VARIABLE_VALUE:
             # TODO(@kirillzhosul): Should be refactored as consist of PUSH_VARIABLE_ADDRESS + MEMORY_VARIABLE_READ
-            assert isinstance(operator.operand, str)
-            varname = operator.operand
-            variable = {**module.variables, **current_function.variables}[varname]
+            assert isinstance(operator.operand, Variable), operator.operand
+            variable = operator.operand
 
             memory_location = {
                 VariableStorageClass.STACK: PointerMemoryLocation.STACK,

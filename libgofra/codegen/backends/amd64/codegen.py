@@ -15,8 +15,10 @@ from libgofra.codegen.backends.amd64.executable_entry_point import (
 )
 from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.common.frame import is_native_function_has_frame
+from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.sections._factory import SectionType
+from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.function import Visibility
 from libgofra.hir.operator import (
     FunctionCallOperand,
@@ -24,7 +26,7 @@ from libgofra.hir.operator import (
     OperatorType,
     TypecastMeta,
 )
-from libgofra.hir.variable import VariableStorageClass
+from libgofra.hir.variable import Variable, VariableStorageClass
 from libgofra.types import CharType, Type
 from libgofra.types.composite.function import FunctionType
 from libgofra.types.primitive.floats import F32Type
@@ -132,24 +134,22 @@ def amd64_instruction_set(
 def _push_variable_address(
     context: AMD64CodegenContext,
     owner_function: Function,
-    variable: str,
+    variable: Variable,
 ) -> None:
-    if variable in owner_function.variables:
-        # Local variable
-        hir_local_variable = owner_function.variables[variable]
-        assert hir_local_variable.is_function_scope
-        if hir_local_variable.storage_class != VariableStorageClass.STACK:
+    if variable.is_function_scope:
+        if variable.storage_class != VariableStorageClass.STACK:
             msg = "Non stack local variables storage class is not implemented yet"
             raise NotImplementedError(msg)
         push_local_variable_address_from_frame_offset(
             context,
             owner_function.variables,
-            variable,
+            variable.name,
         )
         return
 
     # Global variable access
-    push_static_address_onto_stack(context, variable)
+    label = mangle_hir_symbol_name(variable)
+    push_static_address_onto_stack(context, label)
 
 
 def amd64_operator_instructions(
@@ -161,7 +161,7 @@ def amd64_operator_instructions(
 ) -> None:
     match operator.type:
         case OperatorType.PUSH_VARIABLE_ADDRESS:
-            assert isinstance(operator.operand, str)
+            assert isinstance(operator.operand, Variable)
             _push_variable_address(context, owner_function, variable=operator.operand)
         case OperatorType.PUSH_INTEGER:
             assert isinstance(operator.operand, int)
@@ -340,7 +340,7 @@ def amd64_operator_instructions(
                 zero_extend=isinstance(operator.tc_meta, F32Type),
             )
         case OperatorType.PUSH_VARIABLE_VALUE:
-            assert isinstance(operator.operand, str)
+            assert isinstance(operator.operand, Variable)
             assert operator.tc_meta
             assert isinstance(operator.tc_meta, Type)
             _push_variable_address(context, owner_function, variable=operator.operand)
@@ -351,7 +351,15 @@ def amd64_operator_instructions(
             )
         case OperatorType.LOAD_PARAM_ARGUMENT:
             assert isinstance(operator.operand, str)
-            _push_variable_address(context, owner_function, variable=operator.operand)
+            _push_variable_address(
+                context,
+                owner_function,
+                variable=_find_variable_in_scopes(
+                    owner_function,
+                    module=program,
+                    name=operator.operand,
+                ),
+            )
             # swap
             pop_cells_from_stack_into_registers(context, "rax", "rbx")
             push_register_onto_stack(context, "rax")
@@ -456,3 +464,19 @@ def amd64_data_section(
         static_strings=context.string_pool,
         static_variables=program.variables,
     )
+
+
+def _find_variable_in_scopes(
+    function: Function,
+    module: Module,
+    name: str,
+) -> Variable[Type]:
+    if name in function.variables:
+        return function.variables[name]
+    if name in module.variables:
+        return module.variables[name]
+    msg = (
+        f"unresolved variable '{name}' in function '{function.name}' "
+        f"(module '{module.path}'): resolution must be done before codegen"
+    )
+    raise InternalCompilerError(msg)
