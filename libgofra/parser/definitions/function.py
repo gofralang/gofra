@@ -202,6 +202,8 @@ def _declare_external_function(
     function.attrs.no_return = spec.qualifiers.is_no_return
     function.attrs.mangle = False
     function.module = context.module
+    if q.is_public:
+        function.attrs.visibility = Visibility.PUBLIC
 
     context.scope.declare_function(function)
 
