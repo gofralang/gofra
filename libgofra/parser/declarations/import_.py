@@ -1,14 +1,17 @@
 from pathlib import Path
 
-from libgofra.feature_flags import FEATURE_ALLOW_MODULES
+from libgofra.features.feature import Feature
 from libgofra.lexer import Keyword, Token, TokenType
 from libgofra.parser._context import ParserContext
 
 
 def parse_import_declaration(context: ParserContext, token: Token) -> None:
-    if not FEATURE_ALLOW_MODULES:
-        msg = "Import feature is not enabled, required to import modules\nModules is still Work-In-Progress, expect possible errors and caveats while using them"
-        raise ValueError(msg)
+    if diagnostic := context.features.check_is_enabled(
+        Feature.MODULES,
+        at=token.location,
+    ):
+        context.report(diagnostic)
+
     requested_import_path = _consume_import_raw_path_from_token(context, token)
 
     # `as` expected

@@ -7,6 +7,7 @@ from typing import Literal, assert_never
 from libgofra.codegen.config import CodegenConfig
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.request import CompilationRequest, DriverOutputFormat
+from libgofra.features.flags import FeatureFlags
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.linker.profile import LinkerProfile
 from libgofra.linter.config import LintConfig
@@ -108,6 +109,8 @@ class BuildArguments:
 
     codegen_config: CodegenConfig
 
+    features: FeatureFlags
+
     def to_compilation_request(self) -> CompilationRequest:
         return CompilationRequest(
             source_filepath=self.source_filepath,
@@ -134,4 +137,5 @@ class BuildArguments:
             build_cache_dir=self.build_cache_dir,
             delete_build_cache=self.delete_build_cache,
             incremental_compilation=self.incremental_compilation,
+            features=self.features,
         )

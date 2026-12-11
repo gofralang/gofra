@@ -24,6 +24,7 @@ from libgofra.diagnostics.fatal import FatalError
 from libgofra.diagnostics.model import Diagnostic as GofraDiagnostic
 from libgofra.diagnostics.model import Severity
 from libgofra.driver.stages.frontend import load_module_graph
+from libgofra.features.flags import FeatureFlags
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.linter.config import LintConfig
 from libgofra.linter.diagnostics import LintDiagnostic, LintLevel
@@ -75,7 +76,10 @@ class Analysis:
     diagnostics: tuple[Diagnostic, ...]
 
 
-def analyze_document(document: Document) -> Analysis:
+def analyze_document(
+    document: Document,
+    features: FeatureFlags | None = None,
+) -> Analysis:
     """Analyze the given document and collect all found problems."""
     lines = document.text.splitlines(keepends=True)
     lsp_diagnostics: list[Diagnostic] = []
@@ -86,6 +90,7 @@ def analyze_document(document: Document) -> Analysis:
             include_paths(document),
             macros=_macros(),
             source_lines=lines,
+            features=features if features is not None else FeatureFlags(),
         )
         lsp_diagnostics.extend(_to_lsp(d, lines) for d in diagnostics)
 

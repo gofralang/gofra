@@ -19,6 +19,7 @@ from libgofra.codegen.generator import generate_code_for_assembler
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.permissions import apply_file_executable_permissions
 from libgofra.driver.stages.frontend import load_module_graph
+from libgofra.features.flags import FeatureFlags
 from libgofra.hir.module import Module
 from libgofra.lexer.tokens import TokenType
 from libgofra.linker.entry_point import LINKER_EXPECTED_ENTRY_POINT
@@ -116,6 +117,7 @@ def evaluate_test_case(
             path,
             include_paths=args.include_paths,
             macros=macros,
+            features=FeatureFlags(),  # TODO(@kirillzhosul): Unable to propagate to testkit
         )
         if diagnostics.has_errors:
             raise FatalError(diagnostics.errors[0])  # noqa: TRY301

@@ -65,6 +65,8 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
     groups.add_logging_group(parser)
     groups.add_lint_group(parser)
 
+    groups.add_features_group(parser)
+
     groups.add_debug_group(parser)
     groups.add_preprocessor_group(parser)
     groups.add_cache_group(parser)

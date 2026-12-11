@@ -2,7 +2,6 @@ import sys
 from collections.abc import Generator
 from contextlib import contextmanager
 from subprocess import CalledProcessError
-from typing import NoReturn
 
 from gofra.cli.diagnostics.renderer import render_diagnostic_to_cli
 from gofra.cli.output import cli_fatal_abort, cli_message
@@ -13,7 +12,7 @@ from libgofra.diagnostics import FatalError
 def cli_gofra_error_handler(
     *,
     debug_user_friendly_errors: bool = True,
-) -> Generator[None, None, NoReturn]:
+) -> Generator[None, None, None]:
     """Wrap function to properly emit Gofra internal errors."""
     try:
         yield
@@ -36,6 +35,3 @@ def cli_gofra_error_handler(
             cli_message("INFO", "Interrupted by user (Ctrl+C)!")
             return sys.exit(0)
         raise  # re-throw exception due to unfriendly flag set for debugging
-
-    # This is unreachable but error wrapper must fail
-    cli_fatal_abort("Bug in a CLI: error handler must has no-return")

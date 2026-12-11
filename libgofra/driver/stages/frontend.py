@@ -5,6 +5,7 @@ from libgofra.diagnostics import Diagnostics
 from libgofra.driver.artifact import FrontendArtifact
 from libgofra.driver.diagnostics import DiagnosticConsumer
 from libgofra.driver.request import CompilationRequest
+from libgofra.features.flags import FeatureFlags
 from libgofra.frontend.import_path_resolver import (
     try_resolve_and_find_real_include_path,
 )
@@ -40,6 +41,7 @@ def driver_run_frontend_stage(
             macros=macros,
             rt_array_oob_check=request.runtime_array_oob_checks,
             entry_point_name=request.executable_entry_point,
+            features=request.features,
         )
 
     # Display collected modules
@@ -61,6 +63,7 @@ def load_module_graph(  # noqa: PLR0913
     rt_array_oob_check: bool = False,
     entry_point_name: str = "main",
     source_lines: Iterable[str] | None = None,
+    features: FeatureFlags,
 ) -> tuple[Module, Diagnostics]:
     """Compiles given filepath down to `IR` into `Module` (e.g translation unit).
 
@@ -96,6 +99,7 @@ def load_module_graph(  # noqa: PLR0913
             include_paths=include_paths,
             macros=macros.copy(),
             rt_array_oob_check=rt_array_oob_check,
+            features=features,
             entry_point_name=entry_point_name,
         )
         context.diagnostics.extend(diagnostics)
@@ -115,6 +119,7 @@ def load_module_graph(  # noqa: PLR0913
             source_lines=source_lines,
         ),
         rt_array_oob_check=rt_array_oob_check,
+        features=features,
         entry_point_name=entry_point_name,
         on_import_request=on_import_request,
     )

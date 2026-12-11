@@ -42,6 +42,7 @@ def cli_perform_hir_goal(args: BuildArguments) -> NoReturn:
         macros=macros_registry,
         rt_array_oob_check=args.runtime_array_oob_checks,
         entry_point_name=args.executable_entry_point,
+        features=args.features,
     )
     if diagnostics.has_errors:
         raise FatalError(diagnostics.errors[0])

@@ -5,6 +5,7 @@ from typing import Literal, assert_never
 
 from libgofra.codegen.config import CodegenConfig
 from libgofra.diagnostics import InternalCompilerError
+from libgofra.features.flags import FeatureFlags
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.linker.profile import LinkerProfile
@@ -79,6 +80,8 @@ class CompilationRequest:
     delete_build_cache: bool
     incremental_compilation: bool
     definitions_location: TokenLocation = field(default_factory=TokenLocation.cli)
+
+    features: FeatureFlags = field(default_factory=FeatureFlags)
 
     lint_config: LintConfig = field(default_factory=LintConfig)
 

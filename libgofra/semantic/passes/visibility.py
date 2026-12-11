@@ -1,5 +1,4 @@
 from libgofra.diagnostics import Diagnostics
-from libgofra.hir.function import Function
 from libgofra.hir.module import Module
 from libgofra.hir.operator import FunctionCallOperand, OperatorType
 from libgofra.hir.variable import Variable

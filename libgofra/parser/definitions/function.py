@@ -433,6 +433,7 @@ def _new_function_scope(
         tokens=TokenStream(tokenizer),
         entry_point_name=parent.entry_point_name,  # TODO: Refactor
         on_import_request=parent.on_import_request,
+        features=parent.features,
     )
 
     _inject_function_parameter_load(

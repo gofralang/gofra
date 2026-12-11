@@ -26,6 +26,27 @@ def add_logging_group(parser: ArgumentParser) -> None:
     )
 
 
+def add_features_group(parser: argparse.ArgumentParser) -> None:
+    group = parser.add_argument_group("feature flags")
+    group.add_argument(
+        "--feature",
+        "-F",
+        action="append",
+        default=[],
+        metavar="NAME",
+        dest="features",
+        help="enable an experimental feature (repeatable, see --list-features)",
+    )
+    group.add_argument(
+        "--no-feature",
+        action="append",
+        default=[],
+        metavar="NAME",
+        dest="no_features",
+        help="disable a feature that is enabled by default (repeatable)",
+    )
+
+
 def add_lint_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with lint options into given parser."""
     group = parser.add_argument_group(

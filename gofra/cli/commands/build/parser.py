@@ -4,8 +4,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal, assert_never, cast
 
 from gofra.cli.commands.build.arguments import BuildArguments, BuildOutputFormat
+from gofra.cli.error_handler import cli_gofra_error_handler
 from gofra.cli.output import cli_fatal_abort
 from libgofra.codegen.config import CodegenConfig
+from libgofra.features.flags import FeatureFlags
 from libgofra.linker.profile import LinkerProfile
 from libgofra.linter.config import LintConfig
 from libgofra.linter.diagnostics import LintLevel
@@ -44,6 +46,10 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
     codegen_config = _process_codegen_config(args, optimizer)
     lint_config = _process_lint_config(args)
 
+    with cli_gofra_error_handler():
+        # TODO(@kirillzhosul): remove from there an handler
+        features = _features_from_args(args)
+
     return BuildArguments(
         # Goals.
         hir=bool(args.hir),
@@ -61,6 +67,7 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
         target=target,
         definitions=definitions,
         include_paths=include_paths,
+        features=features,
         assembler_flags=cast("list[str]", args.assembler),
         linker_profile=linker_profile,
         optimizer=optimizer,
@@ -104,6 +111,14 @@ def _process_linker_backend(
     args.linker_backend = args.linker_backend
 
     return args.linker_backend
+
+
+def _features_from_args(args: Namespace) -> FeatureFlags:
+    """Defaults, plus --feature, minus --no-feature. Raises FatalError on unknown names."""
+    flags = FeatureFlags.from_names(args.features)
+    if args.no_features:
+        flags = flags.without_names(args.no_features)
+    return flags
 
 
 def _process_output_format(

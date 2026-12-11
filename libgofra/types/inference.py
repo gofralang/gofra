@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from typing import assert_never
 
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
-from libgofra.feature_flags import FEATURE_BEST_FITTING_NUMBER_INFERENCE
 from libgofra.hir.literals import (
     ArrayLiteral,
     BooleanLiteral,
@@ -118,13 +117,18 @@ class IntegerLiteralTooLargeError(DiagnosticSpec):
         return "use a smaller integer literal, or an explicit integer type"
 
 
-def infer_type_from_literal(literal: Literal_T, types: TypeRegistry) -> Type:
+def infer_type_from_literal(
+    literal: Literal_T,
+    types: TypeRegistry,
+    *,
+    best_fitting: bool = False,
+) -> Type:
     """Infer a type of given literal from its syntactic form."""
     match literal:
         case IntegerLiteral():
-            return integer_literal_to_type(literal)
+            return integer_literal_to_type(literal, best_fitting=best_fitting)
         case FloatLiteral():
-            return float_literal_to_type(literal)
+            return float_literal_to_type(literal, best_fitting=best_fitting)
         case CharacterLiteral():
             return CharType()
         case BooleanLiteral():
@@ -188,12 +192,16 @@ def structure_literal_to_type(
     return structure
 
 
-def integer_literal_to_type(literal: IntegerLiteral) -> IntegerType:
+def integer_literal_to_type(
+    literal: IntegerLiteral,
+    *,
+    best_fitting: bool = False,
+) -> IntegerType:
     """Try fit given integer to best fit type (e.g 100 to I8, not I64).
 
     :param literal: Literal whose value will be used for fitting
     """
-    if not FEATURE_BEST_FITTING_NUMBER_INFERENCE:
+    if not best_fitting:
         return I64Type()
 
     int_types: list[IntegerType] = [
@@ -217,12 +225,16 @@ def integer_literal_to_type(literal: IntegerLiteral) -> IntegerType:
     )
 
 
-def float_literal_to_type(literal: FloatLiteral) -> FloatType:
+def float_literal_to_type(
+    literal: FloatLiteral,
+    *,
+    best_fitting: bool = False,
+) -> FloatType:
     """Try fit given float to best fit type (e.g 100 to I8, not I64).
 
     :param literal: Literal whose value will be used for fitting
     """
-    if not FEATURE_BEST_FITTING_NUMBER_INFERENCE:
+    if not best_fitting:
         return F64Type()
 
     _ = literal

@@ -1,8 +1,8 @@
-import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
+from libgofra.features.feature import Feature
 from libgofra.hir.literals import Literal_T
 from libgofra.hir.variable import Variable, VariableScopeClass, VariableStorageClass
 from libgofra.lexer.keywords import Keyword
@@ -82,7 +82,13 @@ def _infer_variable_type(  # noqa: ANN202
 
     assert scope.module
     assert initializer is not None
-    return infer_type_from_literal(initializer, types=scope.module.types)
+
+    best_fitting = Feature.BEST_FITTING_NUMBER_INFERENCE in scope.features
+    return infer_type_from_literal(
+        initializer,
+        types=scope.module.types,
+        best_fitting=best_fitting,
+    )
 
 
 def _define_variable(

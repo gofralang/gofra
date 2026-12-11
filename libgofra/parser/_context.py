@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     )
     from pathlib import Path
 
+    from libgofra.features.flags import FeatureFlags
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
     from libgofra.hir.variable import Variable
@@ -64,6 +65,9 @@ class ParserContext:
     tokens: TokenStream
     scope: Scope
     module: Module
+
+    # Features from configuration
+    features: FeatureFlags
 
     # Occured errors while parsing module context
     # Parser is tolerant to errors

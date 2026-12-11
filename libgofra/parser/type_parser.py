@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
-from libgofra.feature_flags import FEATURE_ALLOW_SLICES
+from libgofra.features.feature import Feature
 from libgofra.hir.function import FunctionParameter
 from libgofra.hir.variable import Variable
 from libgofra.lexer.keywords import Keyword
@@ -70,25 +70,6 @@ class GenericTypeParamsCountMismatchError(DiagnosticSpec):
 
     def help(self) -> str | None:
         return f"pass exactly {self.expected} type parameter(s)"
-
-
-@dataclass(frozen=True, slots=True)
-class SlicesFeatureDisabledError(DiagnosticSpec):
-    code = "slices-feature-disabled"
-
-    at: TokenLocation
-
-    def message(self) -> str:
-        return "slices are not enabled in this build"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "slice type used here", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("slices are currently a work-in-progress feature",)
-
-    def help(self) -> str | None:
-        return "enable the slices feature flag, or avoid using slice types"
 
 
 @dataclass(frozen=True, slots=True)
@@ -290,10 +271,12 @@ def _parse_slice_type(
     allow_inferring_variable_types: bool = False,
 ) -> SliceType:
     """Parse `[]T`."""
-    if not FEATURE_ALLOW_SLICES:
-        raise FatalError(
-            SlicesFeatureDisabledError(at=context.peek_token().location),
-        )
+    if diagnostic := context.features.check_is_enabled(
+        Feature.SLICES,
+        at=context.peek_token().location,
+    ):
+        context.report(diagnostic)
+
     context.expect_token(TokenType.LBRACKET)
     context.advance_token()  # consume [
     context.expect_token(TokenType.RBRACKET)
