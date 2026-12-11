@@ -80,8 +80,6 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
             args.linker_resolve_libraries_with_pkgconfig,
         ),
         cli_debug_user_friendly_errors=bool(args.cli_debug_user_friendly_errors),
-        incremental_compilation=bool(args.incremental_compilation),
-        display_lint_warnings=bool(args.display_lint_warnings),
         lint_config=lint_config,
         codegen_config=codegen_config,
         runtime_array_oob_checks=bool(args.runtime_array_oob_checks),
@@ -180,7 +178,10 @@ def _process_lint_config(args: Namespace) -> LintConfig:
         # Deny wins over allow when the same rule is requested both ways
         overrides[rule_id] = LintLevel.DENY
 
-    return LintConfig(overrides=overrides)
+    return LintConfig(
+        overrides=overrides,
+        display_warnings=bool(args.display_lint_warnings),
+    )
 
 
 def _validate_lint_rule(known_rule_ids: set[str], rule_id: str) -> None:

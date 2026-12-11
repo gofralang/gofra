@@ -11,10 +11,10 @@ def driver_run_optimize_stage(
 ) -> FrontendArtifact:
     with diag.timer("Frontend (optimizer)"):
         diag.info(
-            f"Applying optimizer pipeline (From base optimizer level: {request.optimizer.level})...",
+            f"Applying optimizer pipeline (From base optimizer level: {request.config.optimizer.level})...",
         )
 
-        pipeline = create_optimizer_pipeline(request.optimizer)
+        pipeline = create_optimizer_pipeline(request.config.optimizer)
 
         for dependant_module in frontend.root.visit_dependencies(include_self=False):
             for optimizer_pass, _ in pipeline:

@@ -8,6 +8,8 @@ from libgofra.linter.rule import LintRule
 class LintConfig:
     overrides: dict[str, LintLevel] = field(default_factory=dict)
 
+    display_warnings: bool = False
+
     def level_for(self, rule: LintRule) -> LintLevel:
         return self.overrides.get(rule.id, rule.level)
 

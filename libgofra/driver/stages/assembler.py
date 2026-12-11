@@ -38,9 +38,9 @@ def driver_run_assembler_stage(
         ]
         assembler_processes = assemble_object_files(
             file_pairs=assembly_targets,
-            target=request.target,
-            extra_flags=request.assembler_flags,
-            debug_information=request.debug_symbols,
+            target=request.config.target,
+            extra_flags=request.config.assembler.additional_flags,
+            debug_information=request.config.assembler.debug_symbols,
         )
         for process in assembler_processes:
             process.check_returncode()

@@ -78,7 +78,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
     from pathlib import Path
 
-    from libgofra.features.flags import FeatureFlags
+    from libgofra.config.model import Config
     from libgofra.hir.module import Module
     from libgofra.lexer.tokens import TokenLocation
 
@@ -190,23 +190,21 @@ class ExpectedFunctionNameAfterCallError(DiagnosticSpec):
         return "add the function name after 'call'"
 
 
-def parse_module_from_tokenizer(  # noqa: PLR0913
+def parse_module_from_tokenizer(
     module: Module,
     tokenizer: Generator[Token],
     *,
-    rt_array_oob_check: bool = False,
-    entry_point_name: str,
+    config: Config,
     on_import_request: Callable[[ParserContext, str, Path, TokenLocation], None],
-    features: FeatureFlags,
 ) -> tuple[Module, Diagnostics]:
     """Load file for parsing into operators."""
     context = ParserContext(
         module=module,
         scope=Scope(parent=None),
         tokens=TokenStream(tokenizer),
-        rt_array_oob_check=rt_array_oob_check,
-        entry_point_name=entry_point_name,
-        features=features,
+        rt_array_oob_check=config.runtime.oob_checks,
+        entry_point_name=config.build.entry_point,
+        features=config.features,
         on_import_request=on_import_request,
     )
 

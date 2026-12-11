@@ -17,13 +17,13 @@ def driver_run_linter_stage(
     with diag.timer("Linter"):
         runner = LintRunner(
             registry=get_default_registry(),
-            config=request.lint_config,
+            config=request.config.linter,
         )
         for mod in frontend.root.visit_dependencies(include_self=True):
             for linter_diag in runner.check(mod):
                 if linter_diag.level == LintLevel.DENY:
                     raise FatalError(LinterRuleDenied(linter_diag))
-                if not request.display_lint_warnings:
+                if not request.config.linter.display_warnings:
                     continue
                 diag.warning(linter_diag.message)
 

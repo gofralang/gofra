@@ -44,7 +44,7 @@ def _emit_module_assembly(
     generate_code_for_assembler(
         output,
         module,
-        request.target,
-        config=request.codegen_config,
+        request.config.target,
+        config=request.config.codegen,
         on_warning=diag.warning,
     )

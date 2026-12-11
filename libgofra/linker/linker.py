@@ -1,55 +1,57 @@
-from collections.abc import Iterable, MutableSequence
+from collections.abc import Iterable
 from pathlib import Path
 from subprocess import PIPE, CompletedProcess, run
 
+from libgofra.config.model import Config
 from libgofra.diagnostics import FatalError
 from libgofra.linker.command_composer import (
-    LinkerCommandComposer,
     get_linker_command_composer_backend,
+    resolve_linker_command_composer,
 )
 from libgofra.linker.errors import WasmCannotBeLinked
 from libgofra.linker.output_format import LinkerOutputFormat
-from libgofra.linker.profile import LinkerProfile
-from libgofra.targets.target import Target
+from libgofra.linker.pkgconfig.pkgconfig import resolve_library_search_paths
 
 
-def link_object_files(  # noqa: PLR0913, PLR0917
+def link_object_files(
     objects: Iterable[Path],
     output: Path,
-    target: Target,
     output_format: LinkerOutputFormat,
-    libraries: MutableSequence[str],
-    additional_flags: list[str],
-    libraries_search_paths: list[Path],
-    profile: LinkerProfile,
-    cache_directory: Path | None = None,
     *,
-    executable_entry_point_symbol: str,
-    linker_backend: LinkerCommandComposer | None = None,
-    linker_executable: Path | None = None,
+    config: Config,
 ) -> CompletedProcess[bytes]:
     """Link given objects into another object (executable / library).
 
     Runs an new process with linker, returns it for high-level checks.
     """
-    if target.architecture == "WASM32":
-        raise FatalError(WasmCannotBeLinked(target))
+    linker_backend = resolve_linker_command_composer(
+        backend=config.linker.backend,
+        target=config.target,
+    )
+    libraries_search_paths = resolve_library_search_paths(
+        config.linker.libraries_search_paths,
+        config.linker.libraries,
+        resolve_with_pkgconfig=config.linker.resolve_libraries_with_pkgconfig,
+    )
+
+    if config.target.architecture == "WASM32":
+        raise FatalError(WasmCannotBeLinked(config.target))
 
     if not linker_backend:
-        linker_backend = get_linker_command_composer_backend(target)
+        linker_backend = get_linker_command_composer_backend(config.target)
 
     command = linker_backend(
         objects=objects,
-        target=target,
+        target=config.target,
         output=output,
-        libraries=libraries,
+        libraries=config.linker.libraries,
         output_format=output_format,
-        additional_flags=additional_flags,
+        additional_flags=config.linker.additional_flags,
         libraries_search_paths=libraries_search_paths,
-        executable_entry_point_symbol=executable_entry_point_symbol,
-        profile=profile,
-        linker_executable=linker_executable,
-        cache_directory=cache_directory,
+        executable_entry_point_symbol=config.linker.entry_point,
+        profile=config.linker.profile,
+        linker_executable=config.linker.executable,
+        cache_directory=config.cache.build_cache_dir,
     )
 
     return run(

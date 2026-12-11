@@ -23,9 +23,9 @@ class Driver:
         self._request = request
         self._diag = diag
         self._layout = BuildLayout(
-            cache_dir=request.build_cache_dir,
+            cache_dir=request.config.cache.build_cache_dir,
             output=request.output_filepath,
-            target=request.target,
+            target=request.config.target,
         )
 
     def run(self) -> Artifact:

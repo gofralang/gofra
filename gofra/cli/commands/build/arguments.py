@@ -5,6 +5,14 @@ from pathlib import Path
 from typing import Literal, assert_never
 
 from libgofra.codegen.config import CodegenConfig
+from libgofra.config.model import (
+    AssemblerConfig,
+    BuildConfig,
+    CacheConfig,
+    Config,
+    LinkerConfig,
+    RuntimeConfig,
+)
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.request import CompilationRequest, DriverOutputFormat
 from libgofra.features.flags import FeatureFlags
@@ -81,7 +89,6 @@ class BuildArguments:
 
     target: Target
 
-    display_lint_warnings: bool
     lint_config: LintConfig
 
     build_cache_dir: Path
@@ -102,7 +109,6 @@ class BuildArguments:
     linker_executable: Path | None
 
     debug_symbols: bool
-    incremental_compilation: bool
     optimizer: OptimizerConfig
 
     assembler_flags: list[str]
@@ -113,29 +119,42 @@ class BuildArguments:
 
     def to_compilation_request(self) -> CompilationRequest:
         return CompilationRequest(
+            config=self.to_config(),
             source_filepath=self.source_filepath,
             include_paths=self.include_paths,
             definitions=dict(self.definitions),
-            target=self.target,
             output_filepath=self.output_filepath,
             output_format=DriverOutputFormat(self.output_format),
-            executable_entry_point=self.executable_entry_point,
-            runtime_array_oob_checks=self.runtime_array_oob_checks,
-            display_lint_warnings=self.display_lint_warnings,
-            lint_config=self.lint_config,
-            optimizer=self.optimizer,
-            codegen_config=self.codegen_config,
-            debug_symbols=self.debug_symbols,
-            assembler_flags=self.assembler_flags,
-            linker_profile=self.linker_profile,
-            linker_additional_flags=self.linker_additional_flags,
-            linker_libraries=self.linker_libraries,
-            linker_libraries_search_paths=self.linker_libraries_search_paths,
-            linker_backend=self.linker_backend,
-            linker_resolve_libraries_with_pkgconfig=self.linker_resolve_libraries_with_pkgconfig,
-            linker_executable=self.linker_executable,
-            build_cache_dir=self.build_cache_dir,
-            delete_build_cache=self.delete_build_cache,
-            incremental_compilation=self.incremental_compilation,
+        )
+
+    def to_config(self) -> Config:
+        return Config(
+            target=self.target,
+            linter=self.lint_config,
+            codegen=self.codegen_config,
             features=self.features,
+            optimizer=self.optimizer,
+            build=BuildConfig(
+                entry_point=self.executable_entry_point,
+            ),
+            runtime=RuntimeConfig(
+                oob_checks=self.runtime_array_oob_checks,
+            ),
+            linker=LinkerConfig(
+                profile=self.linker_profile,
+                additional_flags=self.linker_additional_flags,
+                libraries=self.linker_libraries,
+                libraries_search_paths=self.linker_libraries_search_paths,
+                backend=self.linker_backend,
+                resolve_libraries_with_pkgconfig=self.linker_resolve_libraries_with_pkgconfig,
+                executable=self.linker_executable,
+            ),
+            assembler=AssemblerConfig(
+                additional_flags=self.assembler_flags,
+                debug_symbols=self.debug_symbols,
+            ),
+            cache=CacheConfig(
+                build_cache_dir=self.build_cache_dir,
+                delete_build_cache=self.delete_build_cache,
+            ),
         )

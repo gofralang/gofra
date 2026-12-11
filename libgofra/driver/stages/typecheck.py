@@ -11,7 +11,9 @@ def driver_run_typecheck_stage(
     diag: DiagnosticConsumer,
 ) -> FrontendArtifact:
     on_lint_waring = (
-        diag.warning if request.display_lint_warnings else on_lint_warning_suppressed
+        diag.warning
+        if request.config.linter.display_warnings
+        else on_lint_warning_suppressed
     )
     with diag.timer("Frontend (typechecker)"):
         for mod in frontend.root.visit_dependencies(include_self=True):

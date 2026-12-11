@@ -1,17 +1,12 @@
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal, assert_never
+from typing import assert_never
 
-from libgofra.codegen.config import CodegenConfig
+from libgofra.config.model import Config
 from libgofra.diagnostics import InternalCompilerError
-from libgofra.features.flags import FeatureFlags
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.linker.output_format import LinkerOutputFormat
-from libgofra.linker.profile import LinkerProfile
-from libgofra.linter.config import LintConfig
-from libgofra.optimizer.config import OptimizerConfig
-from libgofra.targets.target import Target
 
 
 class DriverOutputFormat(StrEnum):
@@ -52,38 +47,12 @@ class CompilationRequest:
     include_paths: list[Path]
     definitions: dict[str, str]
 
-    target: Target
     output_filepath: Path
     output_format: DriverOutputFormat
 
-    executable_entry_point: str
-    runtime_array_oob_checks: bool
+    config: Config
 
-    display_lint_warnings: bool
-
-    optimizer: OptimizerConfig
-
-    codegen_config: CodegenConfig
-    debug_symbols: bool
-
-    assembler_flags: list[str]
-
-    linker_profile: LinkerProfile
-    linker_additional_flags: list[str]
-    linker_libraries: list[str]
-    linker_libraries_search_paths: list[Path]
-    linker_backend: Literal["gnu-ld", "apple-ld"] | None
-    linker_resolve_libraries_with_pkgconfig: bool
-    linker_executable: Path | None
-
-    build_cache_dir: Path
-    delete_build_cache: bool
-    incremental_compilation: bool
     definitions_location: TokenLocation = field(default_factory=TokenLocation.cli)
-
-    features: FeatureFlags = field(default_factory=FeatureFlags)
-
-    lint_config: LintConfig = field(default_factory=LintConfig)
 
     def deps_dir(self, root_artifact_path: Path) -> Path:
         return root_artifact_path.parent / f"{self.source_filepath.stem}$deps"

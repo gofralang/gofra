@@ -13,7 +13,7 @@ def driver_run_semantic_stage(
         diagnostics = perform_semantic_validation(
             root_module=frontend.root,
             is_executable=request.output_format == DriverOutputFormat.EXECUTABLE,
-            entry_point_name=request.executable_entry_point,
+            entry_point_name=request.config.build.entry_point,
         )
         frontend.diagnostics.extend(diagnostics)
 

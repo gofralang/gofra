@@ -16,13 +16,14 @@ from libgofra.assembler.assembler import (
     assemble_object_file,
 )
 from libgofra.codegen.generator import generate_code_for_assembler
+from libgofra.config.model import CacheConfig, Config
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.permissions import apply_file_executable_permissions
 from libgofra.driver.stages.frontend import load_module_graph
 from libgofra.features.flags import FeatureFlags
 from libgofra.hir.module import Module
 from libgofra.lexer.tokens import TokenType
-from libgofra.linker.entry_point import LINKER_EXPECTED_ENTRY_POINT
+from libgofra.linker.config import LinkerConfig
 from libgofra.linker.linker import link_object_files
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.linker.profile import LinkerProfile
@@ -60,8 +61,8 @@ def toolchain_assemble_executable(
     path: Path,
     module: Module,
     args: CLIArguments,
-    build_target: Target,
     cache_directory: Path,
+    config: Config,
 ) -> Path:
     artifact_path = cache_directory / f"{path.with_suffix('').name}"
     artifact_object_file = artifact_path.with_suffix(".o")
@@ -70,7 +71,7 @@ def toolchain_assemble_executable(
     generate_code_for_assembler(
         artifact_assembly_file,
         module,
-        build_target,
+        config.target,
         config=None,
         on_warning=lambda text: cli_message(
             "WARNING",
@@ -82,22 +83,16 @@ def toolchain_assemble_executable(
         in_assembly_file=artifact_assembly_file,
         out_object_file=artifact_object_file,
         debug_information=True,
-        target=build_target,
+        target=config.target,
     )  # Possibly here assembler / linker may be not an external command
     if assembler_proc.returncode:
         raise FatalError(TestkitInternalAssemblerError())
 
     linker_process = link_object_files(
         objects=[artifact_object_file],
-        target=build_target,
         output=artifact_path,
-        libraries=[],
         output_format=LinkerOutputFormat.EXECUTABLE,
-        additional_flags=[],
-        libraries_search_paths=[],
-        profile=LinkerProfile.DEBUG,
-        cache_directory=cache_directory,
-        executable_entry_point_symbol=LINKER_EXPECTED_ENTRY_POINT,
+        config=config,
     )
     if linker_process.returncode:
         raise FatalError(TestkitInternalLinkerError())
@@ -112,12 +107,24 @@ def evaluate_test_case(
     immutable_macros: MacrosRegistry,
 ) -> Test:
     macros = immutable_macros.copy()
+
+    config = Config(
+        target=build_target,
+        linker=LinkerConfig(
+            profile=LinkerProfile.DEBUG,
+            libraries_search_paths=[],
+            libraries=[],
+            additional_flags=[],
+        ),
+        features=FeatureFlags(),  # TODO(@kirillzhosul): Unable to propagate to testkit
+        cache=CacheConfig(build_cache_dir=cache_directory),
+    )
     try:
         module, diagnostics = load_module_graph(
             path,
             include_paths=args.include_paths,
             macros=macros,
-            features=FeatureFlags(),  # TODO(@kirillzhosul): Unable to propagate to testkit
+            config=config,
         )
         if diagnostics.has_errors:
             raise FatalError(diagnostics.errors[0])  # noqa: TRY301
@@ -149,8 +156,8 @@ def evaluate_test_case(
             path,
             module,
             args,
-            build_target,
             cache_directory,
+            config,
         )
     except FatalError as e:
         expected_compile_error = _extract_expected_compile_error(macros)
