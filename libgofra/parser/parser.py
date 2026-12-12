@@ -202,10 +202,8 @@ def parse_module_from_tokenizer(
         module=module,
         scope=Scope(parent=None),
         tokens=TokenStream(tokenizer),
-        rt_array_oob_check=config.runtime.oob_checks,
-        entry_point_name=config.build.entry_point,
-        features=config.features,
         on_import_request=on_import_request,
+        config=config,
     )
 
     try:

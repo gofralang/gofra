@@ -36,15 +36,12 @@ def driver_run_assembler_stage(
             (assembly.modules_assembly[mod_path], mod_object_path)
             for mod_path, mod_object_path in modules_objects.items()
         ]
-        assembler_processes = assemble_object_files(
+        results = assemble_object_files(
             file_pairs=assembly_targets,
-            target=request.config.target,
-            extra_flags=request.config.assembler.additional_flags,
-            debug_information=request.config.assembler.debug_symbols,
+            config=request.config,
         )
-        for process in assembler_processes:
-            process.check_returncode()
-            diag.command(process.args)
+        for result in results:
+            diag.command(result.raw_command)
 
     return ObjectArtifact(
         assembly=assembly,

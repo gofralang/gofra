@@ -9,12 +9,10 @@ from gofra.cli.output import cli_message
 from gofra.execution import execute_native_binary_executable
 from gofra.testkit.errors import (
     TestkitExpectedExitCodeMustBeIntError,
-    TestkitInternalAssemblerError,
     TestkitInternalLinkerError,
 )
-from libgofra.assembler.assembler import (
-    assemble_object_file,
-)
+from libgofra.assembler.assembler import assemble_object_files
+from libgofra.assembler.config import AssemblerConfig
 from libgofra.codegen.generator import generate_code_for_assembler
 from libgofra.config.model import CacheConfig, Config
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
@@ -79,14 +77,10 @@ def toolchain_assemble_executable(
             verbose=args.verbose,
         ),
     )
-    assembler_proc = assemble_object_file(
-        in_assembly_file=artifact_assembly_file,
-        out_object_file=artifact_object_file,
-        debug_information=True,
-        target=config.target,
-    )  # Possibly here assembler / linker may be not an external command
-    if assembler_proc.returncode:
-        raise FatalError(TestkitInternalAssemblerError())
+    _ = assemble_object_files(
+        file_pairs=[(artifact_assembly_file, artifact_object_file)],
+        config=config,
+    )
 
     linker_process = link_object_files(
         objects=[artifact_object_file],
@@ -114,6 +108,10 @@ def evaluate_test_case(
             profile=LinkerProfile.DEBUG,
             libraries_search_paths=[],
             libraries=[],
+            additional_flags=[],
+        ),
+        assembler=AssemblerConfig(
+            debug_symbols=False,
             additional_flags=[],
         ),
         features=FeatureFlags(),  # TODO(@kirillzhosul): Unable to propagate to testkit

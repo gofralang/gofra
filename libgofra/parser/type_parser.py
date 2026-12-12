@@ -271,7 +271,7 @@ def _parse_slice_type(
     allow_inferring_variable_types: bool = False,
 ) -> SliceType:
     """Parse `[]T`."""
-    if diagnostic := context.features.check_is_enabled(
+    if diagnostic := context.config.features.check_is_enabled(
         Feature.SLICES,
         at=context.peek_token().location,
     ):

@@ -6,7 +6,7 @@ from libgofra.parser._context import ParserContext
 
 
 def parse_import_declaration(context: ParserContext, token: Token) -> None:
-    if diagnostic := context.features.check_is_enabled(
+    if diagnostic := context.config.features.check_is_enabled(
         Feature.MODULES,
         at=token.location,
     ):

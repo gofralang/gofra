@@ -17,6 +17,6 @@ In LLVM partial (llvm only as LIR) workflow we still receive LLVM IR (LIR) that 
 In LLVM full workflow we use `clang` to fully compile source file (codegen assembly -> executable) but this hides abstraction (which is mostly not used by language toolchain, but anyway)
 """
 
-from .assembler import assemble_object_file
+from .assembler import assemble_object_files
 
-__all__ = ["assemble_object_file"]
+__all__ = ["assemble_object_files"]

@@ -32,23 +32,6 @@ class TestkitExpectedExitCodeMustBeIntError(DiagnosticSpec):
 
 
 @dataclass(frozen=True, slots=True)
-class TestkitInternalAssemblerError(DiagnosticSpec):
-    code = "testkit-internal-assembler"
-
-    def message(self) -> str:
-        return "failed to perform the assembler driver stage"
-
-    def labels(self) -> Sequence[Label]:
-        return ()
-
-    def notes(self) -> Sequence[str]:
-        return ("see stdout for more information",)
-
-    def help(self) -> str | None:
-        return None
-
-
-@dataclass(frozen=True, slots=True)
 class TestkitInternalLinkerError(DiagnosticSpec):
     code = "testkit-internal-linker"
 

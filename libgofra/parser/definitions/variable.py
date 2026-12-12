@@ -83,7 +83,7 @@ def _infer_variable_type(  # noqa: ANN202
     assert scope.module
     assert initializer is not None
 
-    best_fitting = Feature.BEST_FITTING_NUMBER_INFERENCE in scope.features
+    best_fitting = Feature.BEST_FITTING_NUMBER_INFERENCE in scope.config.features
     return infer_type_from_literal(
         initializer,
         types=scope.module.types,

@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     )
     from pathlib import Path
 
-    from libgofra.features.flags import FeatureFlags
+    from libgofra.config.model import Config
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
     from libgofra.hir.variable import Variable
@@ -65,9 +65,7 @@ class ParserContext:
     tokens: TokenStream
     scope: Scope
     module: Module
-
-    # Features from configuration
-    features: FeatureFlags
+    config: Config
 
     # Occured errors while parsing module context
     # Parser is tolerant to errors
@@ -86,11 +84,6 @@ class ParserContext:
     context_stack: deque[tuple[int, Operator, RangeQualifier | None]] = field(
         default_factory=deque[tuple[int, Operator, "RangeQualifier | None"]],
     )
-
-    entry_point_name: str = "main"
-
-    # Runtime arrays Out-Of-Bounds check
-    rt_array_oob_check: bool = field(default=False)
 
     # No function calls in that context
     # Maybe should be refactored
@@ -187,6 +180,6 @@ class ParserContext:
         self.module.types.update(self.scope.types)
 
         self.module.entry_point_ref = self.scope.functions.get(
-            self.entry_point_name,
+            self.config.build.entry_point,
             None,
         )

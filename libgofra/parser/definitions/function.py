@@ -273,7 +273,7 @@ def parse_function_definition(
         is_naked=f_header_def.qualifiers.is_naked,
     )
 
-    if f_header_def.name == context.entry_point_name:  # TODO: Refactor
+    if f_header_def.name == context.config.build.entry_point:  # TODO: Refactor
         f_header_def.qualifiers.is_public = True
         f_header_def.qualifiers.is_no_mangle = True
 
@@ -431,9 +431,8 @@ def _new_function_scope(
         module=parent.module,
         scope=new_scope,
         tokens=TokenStream(tokenizer),
-        entry_point_name=parent.entry_point_name,  # TODO: Refactor
         on_import_request=parent.on_import_request,
-        features=parent.features,
+        config=parent.config,
     )
 
     _inject_function_parameter_load(

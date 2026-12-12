@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
+    from pathlib import Path
 
 
 class DiagnosticConsumer(Protocol):
@@ -14,7 +15,7 @@ class DiagnosticConsumer(Protocol):
 
     def warning(self, text: str) -> None: ...
 
-    def command(self, argv: Sequence[str]) -> None: ...
+    def command(self, argv: Sequence[str | Path]) -> None: ...
 
     @contextmanager
     def timer(self, label: str) -> Generator[None]: ...

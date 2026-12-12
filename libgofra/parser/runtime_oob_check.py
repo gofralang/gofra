@@ -18,7 +18,7 @@ def emit_runtime_hir_oob_check(
     TODO(@kirillzhosul): Must be reworked into runtime lib?:
     Possibly introduce runtime include library, should requires via something like `require_runtime_function`
     """
-    assert context.rt_array_oob_check
+    assert context.config.runtime.oob_checks
     panic = context.scope.lookup("eprint_fatal")
     if panic is None or not isinstance(panic, Function):
         msg = "Cannot do runtime array oob check unless stdlib (`eprint_fatal`) is available for panic"
