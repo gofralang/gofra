@@ -2,22 +2,18 @@
 
 from __future__ import annotations
 
-from typing import IO, TYPE_CHECKING, assert_never
+from typing import IO, TYPE_CHECKING, assert_never, override
 
-from libgofra.codegen.abi import (
-    AMD64ABI,
-    DarwinAMD64ABI,
-    LinuxAMD64ABI,
-    WindowsAMD64ABI,
-)
+from libgofra.codegen.abi import AMD64ABI
+from libgofra.codegen.abi.getter import get_amd64_abi
 from libgofra.codegen.backends.amd64.executable_entry_point import (
     amd64_program_entry_point,
 )
 from libgofra.codegen.backends.amd64.registers import R10, RAX, RBX
+from libgofra.codegen.backends.base import CodeGeneratorBackend
 from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
-from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.sections._factory import SectionType
 from libgofra.diagnostics import Diagnostics, InternalCompilerError
 from libgofra.hir.function import Visibility
@@ -64,7 +60,7 @@ if TYPE_CHECKING:
     from libgofra.targets.target import Target
 
 
-class AMD64CodegenBackend:
+class AMD64CodegenBackend(CodeGeneratorBackend[AMD64ABI]):
     target: Target
     module: Module
 
@@ -76,19 +72,17 @@ class AMD64CodegenBackend:
         diagnostics: Diagnostics,
         config: CodegenConfig,
     ) -> None:
+        super().__init__(target, module, fd, diagnostics, config)
+
         assert target.operating_system in ("Linux", "Darwin", "Windows")
 
-        abi = get_target_abi(target)
-
-        self.target = target
-        self.module = module
         self.context = AMD64CodegenContext(
             diagnostics=diagnostics,
             fd=fd,
             target=self.target,
-            abi=abi,
+            abi=self.abi,
             config=config,  # TODO: DWARF CFI / Alignment
-            string_pool=StringPool(scope=getattr(module, "as_name", None)),
+            string_pool=self.string_pool,
         )
 
     def emit(self) -> None:
@@ -104,15 +98,9 @@ class AMD64CodegenBackend:
             )
         amd64_data_section(self.context, self.module)
 
-
-def get_target_abi(target: Target) -> AMD64ABI:
-    return (
-        LinuxAMD64ABI()
-        if target.operating_system == "Linux"
-        else WindowsAMD64ABI()
-        if target.operating_system == "Windows"
-        else DarwinAMD64ABI()
-    )
+    @override
+    def _resolve_abi(self, target: Target) -> AMD64ABI:
+        return get_amd64_abi(target)
 
 
 def amd64_instruction_set(

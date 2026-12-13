@@ -12,6 +12,7 @@ from .amd64 import (
     SystemVAMD64ABI,
     WindowsAMD64ABI,
 )
+from .getter import get_aarch64_abi, get_amd64_abi
 
 __all__ = [
     "AARCH64ABI",
@@ -22,4 +23,6 @@ __all__ = [
     "LinuxAMD64ABI",
     "SystemVAMD64ABI",
     "WindowsAMD64ABI",
+    "get_aarch64_abi",
+    "get_amd64_abi",
 ]

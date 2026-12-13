@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import IO, TYPE_CHECKING
+from typing import IO, TYPE_CHECKING, override
 
-from libgofra.codegen.abi import DarwinAARCH64ABI
+from libgofra.codegen.abi import AARCH64ABI
+from libgofra.codegen.abi.getter import get_aarch64_abi
 from libgofra.codegen.backends.aarch64.executable_entry_point import (
     aarch64_program_entry_point,
 )
@@ -21,12 +22,11 @@ from libgofra.codegen.backends.aarch64.subroutines import (
 )
 from libgofra.codegen.backends.aarch64.writer import (
     AARCH64BufferedWriterImplementation,
-    AARCH64ImmediateWriterImplementation,
     WriterProtocol,
 )
+from libgofra.codegen.backends.base import CodeGeneratorBackend
 from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
-from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.dwarf.dwarf import DWARF
 from libgofra.codegen.sections import SectionType
 from libgofra.diagnostics import Diagnostics, Severity
@@ -35,23 +35,14 @@ from libgofra.hir.function import Visibility
 from libgofra.targets.apple_sdk import resolve_macos_sdk_version
 
 if TYPE_CHECKING:
-    from libgofra.codegen.abi import AARCH64ABI
+    from libgofra.codegen.common.string_pool import StringPool
     from libgofra.codegen.config import CodegenConfig
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
     from libgofra.targets.target import Target
 
 
-class AARCH64CodegenBackend:
-    target: Target
-    module: Module
-
-    config: CodegenConfig
-
-    abi: AARCH64ABI
-
-    string_pool: StringPool
-
+class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
     dwarf: DWARF | None = None
 
     def __init__(
@@ -62,31 +53,22 @@ class AARCH64CodegenBackend:
         diagnostics: Diagnostics,
         config: CodegenConfig,
     ) -> None:
-        self.diagnostics = diagnostics
-        self.target = target
-        self.module = module
+        super().__init__(target, module, fd, diagnostics, config)
 
-        self.config = config
-
-        if config.peephole_isa_optimizer or True:  # noqa: SIM222
-            self.writer = AARCH64BufferedWriterImplementation(
-                fd,
-                config,
-                target,
-            )
-        else:
-            self.writer = AARCH64ImmediateWriterImplementation(
-                fd,
-                config,
-                target,
-            )
+        self.writer = AARCH64BufferedWriterImplementation(
+            fd,
+            config,
+            target,
+        )
 
         if config.dwarf_emit_locations or config.dwarf_emit_dies:
             self.dwarf = DWARF(self.writer, unit_path=self.module.path)
 
-        self.abi = DarwinAARCH64ABI()
-        self.string_pool = StringPool(scope=getattr(module, "as_name", None))
+    @override
+    def _resolve_abi(self, target: Target) -> AARCH64ABI:
+        return get_aarch64_abi(target)
 
+    @override
     def emit(self) -> None:
         """AARCH64 code generation backend."""
         # Executable section with instructions only (pure_instructions)
@@ -128,8 +110,7 @@ class AARCH64CodegenBackend:
 
         self.writer.directive("subsections_via_symbols")
 
-        if isinstance(self.writer, AARCH64BufferedWriterImplementation):  # pyright: ignore[reportUnnecessaryIsInstance]
-            self.writer.full_buffer_flush()
+        self.writer.full_buffer_flush()
 
     def _emit_build_version(self) -> None:
         if self.target.operating_system != "Darwin":

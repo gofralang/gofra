@@ -38,8 +38,6 @@ class CodegenConfig:
     # currently only works on AARCH64
     peephole_isa_optimizer: bool = field(default=False)
 
-    macos_emit_build_version: bool = field(default=True)
-
     # If true, by default will write to .tmp file
     # and swap after codegen has been finished
     temporary_file_swap: bool = field(default=True)

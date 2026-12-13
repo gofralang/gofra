@@ -14,6 +14,7 @@ from libgofra.codegen.backends.aarch64.frame import (
 )
 from libgofra.codegen.backends.aarch64.registers import AARCH64_STACK_ALIGNMENT_BIN, X9
 from libgofra.codegen.common.frame import build_local_variables_frame_offsets
+from libgofra.codegen.registers import RegisterClass
 from libgofra.types.primitive.floats import F32Type
 
 from .primitive_instructions import (
@@ -97,11 +98,10 @@ def function_begin_with_prologue(  # noqa: PLR0913
         # Mapping must match ABI argument register allocation.
         param_sources = aarch64_abi_argument_target_registers(abi, parameters)
 
-        fp_registers = set(abi.fp_arguments_registers)
         for param, src in zip(parameters, param_sources, strict=False):
             if src is None:
                 continue
-            if src in fp_registers:
+            if src.cls is RegisterClass.FP:
                 if isinstance(param, F32Type):
                     sreg = src.view(32)
                     writer.instruction(f"fmov {X9.view(32)}, {sreg}")

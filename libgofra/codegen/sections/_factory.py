@@ -63,9 +63,6 @@ def get_os_assembler_section(section: SectionType, target: Target) -> Section:
                 SectionType.DWARF_LINES: MACHO_SECTION_DWARF_LINES,
                 SectionType.DWARF_INFO: MACHO_SECTION_DWARF_INFO,
             }[section]
-        case "None":
-            msg = "None operating system means there is no os assembler sections, cannot perform!"
-            raise ValueError(msg)
         case "Windows":
             return {
                 SectionType.BSS: COFF_SECTION_BSS,
@@ -73,3 +70,6 @@ def get_os_assembler_section(section: SectionType, target: Target) -> Section:
                 SectionType.INSTRUCTIONS: COFF_SECTION_INSTRUCTIONS,
                 SectionType.STRINGS: COFF_SECTION_STRINGS,
             }[section]
+        case "None":
+            msg = "None operating system means there is no os assembler sections, cannot perform!"
+            raise ValueError(msg)
