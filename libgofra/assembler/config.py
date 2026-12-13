@@ -25,9 +25,6 @@ class AssemblerConfig:
     # None if left on driver choice to find it
     executable: Path | None = None
 
-    # If true
-    relative_executable: bool = False
-
     # Max amount of *threads* / *processes* used in parallel assembler pipeline
     max_workers: int = field(default_factory=_max_workers_default)
 

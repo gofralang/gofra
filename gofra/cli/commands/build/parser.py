@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Literal, assert_never, cast
 from gofra.cli.commands.build.arguments import BuildArguments, BuildOutputFormat
 from gofra.cli.error_handler import cli_gofra_error_handler
 from gofra.cli.output import cli_fatal_abort
+from libgofra.assembler import AssemblerConfig
 from libgofra.codegen.config import CodegenConfig
 from libgofra.features.flags import FeatureFlags
 from libgofra.linker.profile import LinkerProfile
@@ -46,6 +47,7 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
     codegen_config = _process_codegen_config(args, optimizer)
     lint_config = _process_lint_config(args)
 
+    assembler = _process_assembler_config(args)
     with cli_gofra_error_handler():
         # TODO(@kirillzhosul): remove from there an handler
         features = _features_from_args(args)
@@ -68,7 +70,6 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
         definitions=definitions,
         include_paths=include_paths,
         features=features,
-        assembler_flags=cast("list[str]", args.assembler),
         linker_profile=linker_profile,
         optimizer=optimizer,
         linker_executable=linker_executable,
@@ -85,6 +86,17 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
         runtime_array_oob_checks=bool(args.runtime_array_oob_checks),
         call_graph_only=bool(args.call_graph_only),
         executable_entry_point=args.executable_entry_point,
+        assembler=assembler,
+    )
+
+
+def _process_assembler_config(args: Namespace) -> AssemblerConfig:
+    return AssemblerConfig(
+        debug_symbols=bool(args.debug_symbols),
+        additional_flags=cast("list[str]", args.assembler_additional_flags),
+        timeout=60.0,
+        executable=None,
+        driver=args.assembler_driver,
     )
 
 

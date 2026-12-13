@@ -2,7 +2,38 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from dataclasses import dataclass
+
+from libgofra.codegen.registers import Register, RegisterClass
+
+_PREFIX = {
+    (RegisterClass.GP, 64): "X",
+    (RegisterClass.GP, 32): "W",
+    (RegisterClass.FP, 128): "Q",
+    (RegisterClass.FP, 64): "D",
+    (RegisterClass.FP, 32): "S",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class AArch64Register(Register):
+    def _validate(self) -> None:
+        if (self.cls, self.bits) not in _PREFIX and self.cls is not RegisterClass.SP:
+            msg = f"bad width {self.bits} for {self.cls}"
+            raise ValueError(msg)
+        if self.cls is RegisterClass.GP and not 0 <= self.index <= 30:
+            msg_0 = "GP index must be 0..30"
+            raise ValueError(msg_0)
+
+    def __str__(self) -> str:
+        match self.cls:
+            case RegisterClass.SP:
+                return "SP" if self.bits == 64 else "WSP"
+            case RegisterClass.ZERO:
+                return "XZR" if self.bits == 64 else "WZR"
+            case _:
+                return f"{_PREFIX[(self.cls, self.bits)]}{self.index}"
+
 
 ####
 # Bare AARCH64 related
@@ -18,32 +49,32 @@ AARCH64_STACK_ALIGNMENT_BIN = 4  # 2 ** 4 -> AARCH64_STACK_ALIGNMENT
 AARCH64_HALF_WORD_BITS = 0xFFFF  # 4 bytes (16 bits)
 AARCH64_DOUBLE_WORD_BITS = 0xFFFF_FFFF_FFFF_FFFF  # 16 bytes (64 bits)
 
-# Registers specification for AARCH64
-# Skips some of registers (X8-X15, X18-X30) due to currently being unused
-type AARCH64_ABI_X_REGISTERS = Literal[
-    "X0",
-    "X1",
-    "X2",
-    "X3",
-    "X4",
-    "X5",
-    "X6",
-    "X7",
-    "X8",
-    "X9",
-    "X10",
-]
-type AARCH64_ABI_W_REGISTERS = Literal["W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7"]
-type AARCH64_ABI_D_REGISTERS = Literal["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"]
-type AARCH64_ABI_ZERO_REGISTERS = Literal["WZR", "XZR"]
-type AARCH64_SP_REGISTER = Literal["SP"]
-type AARCH64_ABI_REGISTERS = (
-    AARCH64_ABI_X_REGISTERS | AARCH64_ABI_W_REGISTERS | AARCH64_ABI_D_REGISTERS
-)
-type AARCH64_IPC_REGISTERS = Literal["X16", "X17"]
-type AARCH64_ZERO_REGISTERS = Literal["WZR", "XZR"]
-type AARCH64_GP_REGISTERS = AARCH64_ABI_REGISTERS | AARCH64_IPC_REGISTERS
+# fmt: off
+(
+    X0, X1, X2, X3, X4, X5, X6, X7, X8, X9, 
+    X10, X11, X12, X13, X14, X15, X16, X17,
+    X18, X19, X20, X21, X22, X23, X24, X25, 
+    X26, X27, X28, X29, X30,
+) = (AArch64Register(RegisterClass.GP, i, 64) for i in range(31))
+(
+    W0, W1, W2, W3, W4, W5, W6, W7, W8, W9, 
+    W10, W11, W12, W13, W14, W15, W16, W17,
+    W18, W19, W20, W21, W22, W23, W24, W25, 
+    W26, W27, W28, W29, W30,
+) = (AArch64Register(RegisterClass.GP, i, 32) for i in range(31))
 
-STACK_POINTER = "SP"
-FRAME_POINTER = "X29"
-LINK_REGISTER = "X30"
+(
+    D0, D1, D2, D3, D4, D5, D6, D7, D8, D9, 
+    D10, D11, D12, D13, D14, D15, D16, D17, 
+    D18, D19, D20, D21, D22, D23, D24, D25, 
+    D26, D27, D28, D29, D30, D31,
+) = (AArch64Register(RegisterClass.FP, i, 64) for i in range(32))
+# fmt: on
+
+FRAME_POINTER = X29
+LINK_REGISTER = X30
+STACK_POINTER = AArch64Register(RegisterClass.SP, 31, 64)
+
+XZR = AArch64Register(RegisterClass.ZERO, 31, 64)
+WZR = XZR.view(32)
+SP = STACK_POINTER

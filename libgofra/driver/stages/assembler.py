@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from libgofra.assembler.assembler import assemble_object_files
+from libgofra.assembler import assemble_object_files
 from libgofra.driver.artifact import AssemblyArtifact, ObjectArtifact
 from libgofra.driver.diagnostics import DiagnosticConsumer
 from libgofra.driver.layout import BuildLayout
@@ -20,6 +20,7 @@ def driver_run_assembler_stage(
         return ObjectArtifact(
             assembly=assembly,
             modules_objects={},
+            diagnostics=assembly.diagnostics,
         )
 
     modules_objects: dict[Path, Path] = {}
@@ -46,4 +47,5 @@ def driver_run_assembler_stage(
     return ObjectArtifact(
         assembly=assembly,
         modules_objects=modules_objects,
+        diagnostics=assembly.diagnostics,
     )

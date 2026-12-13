@@ -3,7 +3,7 @@ from dataclasses import asdict, dataclass, field
 from enum import Enum
 from pathlib import Path
 
-from libgofra.assembler.config import AssemblerConfig
+from libgofra.assembler import AssemblerConfig
 from libgofra.codegen.config import CodegenConfig
 from libgofra.features.flags import FeatureFlags
 from libgofra.linker.config import LinkerConfig

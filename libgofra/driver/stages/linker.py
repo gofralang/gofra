@@ -26,9 +26,11 @@ def driver_run_linker_stage(
         return ExecutableArtifact(
             executable_path=request.output_filepath,
             objects=artifact,
+            diagnostics=artifact.diagnostics,
         )
 
     return LibraryArtifact(
         library_path=request.output_filepath,
         objects=artifact,
+        diagnostics=artifact.diagnostics,
     )

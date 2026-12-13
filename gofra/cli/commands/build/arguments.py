@@ -111,11 +111,11 @@ class BuildArguments:
     debug_symbols: bool
     optimizer: OptimizerConfig
 
-    assembler_flags: list[str]
-
     codegen_config: CodegenConfig
 
     features: FeatureFlags
+
+    assembler: AssemblerConfig
 
     def to_compilation_request(self) -> CompilationRequest:
         return CompilationRequest(
@@ -149,10 +149,7 @@ class BuildArguments:
                 resolve_libraries_with_pkgconfig=self.linker_resolve_libraries_with_pkgconfig,
                 executable=self.linker_executable,
             ),
-            assembler=AssemblerConfig(
-                additional_flags=self.assembler_flags,
-                debug_symbols=self.debug_symbols,
-            ),
+            assembler=self.assembler,
             cache=CacheConfig(
                 build_cache_dir=self.build_cache_dir,
                 delete_build_cache=self.delete_build_cache,

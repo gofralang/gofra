@@ -36,17 +36,20 @@ class Driver:
         layout.prepare()
 
         frontend = driver_run_frontend_stage(request, diag)
-        if frontend.diagnostics.has_errors:
+        if frontend.diagnostics and frontend.diagnostics.has_errors:
             return frontend
 
         frontend = driver_run_semantic_stage(request, frontend, diag)
-        if frontend.diagnostics.has_errors:
+        if frontend.diagnostics and frontend.diagnostics.has_errors:
             return frontend
 
         frontend = driver_run_typecheck_stage(request, frontend, diag)
         frontend = driver_run_linter_stage(request, frontend, diag)
         frontend = driver_run_optimize_stage(request, frontend, diag)
         assembly = driver_run_codegen_stage(request, layout, frontend, diag)
+        if assembly.diagnostics and assembly.diagnostics.has_errors:
+            return assembly
+
         objects = driver_run_assembler_stage(request, layout, assembly, diag)
         linked = driver_run_linker_stage(request, objects, diag)
 

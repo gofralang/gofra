@@ -13,12 +13,13 @@ from libgofra.codegen.abi import (
 from libgofra.codegen.backends.amd64.executable_entry_point import (
     amd64_program_entry_point,
 )
+from libgofra.codegen.backends.amd64.registers import R10, RAX, RBX
 from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.sections._factory import SectionType
-from libgofra.diagnostics import InternalCompilerError
+from libgofra.diagnostics import Diagnostics, InternalCompilerError
 from libgofra.hir.function import Visibility
 from libgofra.hir.operator import (
     FunctionCallOperand,
@@ -55,7 +56,7 @@ from .subroutines import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
 
     from libgofra.codegen.config import CodegenConfig
     from libgofra.hir.function import Function
@@ -72,7 +73,7 @@ class AMD64CodegenBackend:
         target: Target,
         module: Module,
         fd: IO[str],
-        on_warning: Callable[[str], None],
+        diagnostics: Diagnostics,
         config: CodegenConfig,
     ) -> None:
         assert target.operating_system in ("Linux", "Darwin", "Windows")
@@ -82,7 +83,7 @@ class AMD64CodegenBackend:
         self.target = target
         self.module = module
         self.context = AMD64CodegenContext(
-            on_warning=on_warning,
+            diagnostics=diagnostics,
             fd=fd,
             target=self.target,
             abi=abi,
@@ -229,7 +230,7 @@ def amd64_operator_instructions(
             assert isinstance(operator.tc_meta, TypecastMeta)
 
             meta = operator.tc_meta
-            pop_cells_from_stack_into_registers(context, "rax")
+            pop_cells_from_stack_into_registers(context, RAX)
             if meta.kind == TypecastMeta.Kind.REINTERPRET:
                 pass
             elif meta.kind == TypecastMeta.Kind.INT_TO_FLOAT:
@@ -280,17 +281,17 @@ def amd64_operator_instructions(
                     context.write("andl $-1, %eax")
                     if signed:
                         context.write("cltq")
-            push_register_onto_stack(context, "rax")
+            push_register_onto_stack(context, RAX)
         case OperatorType.STACK_DROP:
             drop_cells_from_stack(context, cells_count=1)
         case OperatorType.STACK_COPY:
-            pop_cells_from_stack_into_registers(context, "rax")
-            push_register_onto_stack(context, "rax")
-            push_register_onto_stack(context, "rax")
+            pop_cells_from_stack_into_registers(context, RAX)
+            push_register_onto_stack(context, RAX)
+            push_register_onto_stack(context, RAX)
         case OperatorType.STACK_SWAP:
-            pop_cells_from_stack_into_registers(context, "rax", "rbx")
-            push_register_onto_stack(context, "rax")
-            push_register_onto_stack(context, "rbx")
+            pop_cells_from_stack_into_registers(context, RAX, RBX)
+            push_register_onto_stack(context, RAX)
+            push_register_onto_stack(context, RBX)
         case (
             OperatorType.ARITHMETIC_PLUS
             | OperatorType.ARITHMETIC_MINUS
@@ -361,9 +362,9 @@ def amd64_operator_instructions(
                 ),
             )
             # swap
-            pop_cells_from_stack_into_registers(context, "rax", "rbx")
-            push_register_onto_stack(context, "rax")
-            push_register_onto_stack(context, "rbx")
+            pop_cells_from_stack_into_registers(context, RAX, RBX)
+            push_register_onto_stack(context, RAX)
+            push_register_onto_stack(context, RBX)
             store_into_memory_from_stack_arguments(context, size_in_bytes=8)
         case OperatorType.MEMORY_VARIABLE_WRITE:
             assert operator.tc_meta
@@ -381,10 +382,10 @@ def amd64_operator_instructions(
                 # only relatable as operation is pointer is not already at first structure field
                 pop_cells_from_stack_into_registers(
                     context,
-                    "rax",
+                    RAX,
                 )  # struct pointer (*struct)
                 context.write(f"addq ${field_offset}, %rax")
-                push_register_onto_stack(context, "rax")
+                push_register_onto_stack(context, RAX)
         case OperatorType.PUSH_FLOAT:
             assert isinstance(operator.operand, float)
             push_float_onto_stack(context, operator.operand)
@@ -401,11 +402,11 @@ def amd64_operator_instructions(
             )
             assert function is not None
             context.write(f"leaq {function.name}(%rip), %rax")
-            push_register_onto_stack(context, "rax")
+            push_register_onto_stack(context, RAX)
         case OperatorType.FUNCTION_CALL_FROM_STACK_POINTER:
             assert isinstance(operator.operand, FunctionType)
             call_like = operator.operand
-            ptr_reg = "r10"
+            ptr_reg = R10
             pop_cells_from_stack_into_registers(context, ptr_reg)
             function_call_from_pointer(
                 context,

@@ -6,7 +6,7 @@ from libgofra.diagnostics import DiagnosticSpec
 from libgofra.targets.target import Target
 
 if TYPE_CHECKING:
-    from libgofra.assembler.drivers._base import AssemblerDriver
+    from libgofra.assembler.drivers import AssemblerDriver
 
 
 @dataclass(frozen=True, slots=True)

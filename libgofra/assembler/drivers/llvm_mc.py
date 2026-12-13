@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, override
 
-from libgofra.assembler.drivers._base import AssemblerDriver
-from libgofra.assembler.drivers._llvm_family import to_llvm_family_target_triple
 from libgofra.assembler.errors import UnsupportedTargetDriver
 from libgofra.diagnostics import FatalError
+
+from ._base import AssemblerDriver
+from ._llvm_family import to_llvm_family_target_triple
 
 if TYPE_CHECKING:
     from pathlib import Path

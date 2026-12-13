@@ -1,7 +1,7 @@
-from collections.abc import Callable
 from typing import IO, Protocol
 
 from libgofra.codegen.config import CodegenConfig
+from libgofra.diagnostics import Diagnostics
 from libgofra.hir.module import Module
 from libgofra.targets.target import Target
 
@@ -17,7 +17,7 @@ class CodeGeneratorBackend(Protocol):
         target: Target,
         module: Module,
         fd: IO[str],
-        on_warning: Callable[[str], None],
+        diagnostics: Diagnostics,
         config: CodegenConfig,
     ) -> None: ...
 

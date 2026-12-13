@@ -109,9 +109,18 @@ def add_additional_group(parser: ArgumentParser) -> None:
         "-Af",
         required=False,
         help="Additional flags passed to assembler (`as`)",
+        dest="assembler_additional_flags",
         action="append",
         nargs="?",
         default=[],
+    )
+    group.add_argument(
+        "--assembler-driver",
+        required=False,
+        help="Assembler driver to use (default to 'auto')",
+        dest="assembler_driver",
+        choices=("auto", "wabt", "clang", "llvm-mc"),
+        default="auto",
     )
     group.add_argument(
         "--rt-bounds-checks",

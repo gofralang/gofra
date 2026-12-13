@@ -11,7 +11,6 @@ from libgofra.driver.artifact import (
     Artifact,
     AssemblyArtifact,
     ExecutableArtifact,
-    FrontendArtifact,
     LibraryArtifact,
     ObjectArtifact,
 )
@@ -43,7 +42,7 @@ def cli_perform_compile_goal(args: BuildArguments) -> NoReturn:
     )
     artifact = driver.run()
 
-    if isinstance(artifact, FrontendArtifact) and artifact.diagnostics:
+    if artifact.diagnostics:
         for d in artifact.diagnostics:
             render_diagnostic_to_cli(d)
         if artifact.diagnostics.has_errors:

@@ -1,6 +1,8 @@
 from libgofra.codegen.backends.amd64.registers import (
     AMD64_LINUX_EPILOGUE_EXIT_CODE,
     AMD64_LINUX_EPILOGUE_EXIT_SYSCALL_NUMBER,
+    RDI,
+    RSI,
 )
 from libgofra.hir.function import Function
 from libgofra.targets.target import Target
@@ -42,12 +44,14 @@ def amd64_program_entry_point(
     if entry_point.parameters:
         if context.target.operating_system == "Linux":
             context.write("movq (%rsp), %rdi", "leaq 8(%rsp), %rsi")
-        push_register_onto_stack(context, "rdi")
-        push_register_onto_stack(context, "rsi")
+        push_register_onto_stack(context, RDI)
+        push_register_onto_stack(context, RSI)
     function_call(
         context,
         name=entry_point.name,
-        type_contract_in=list(entry_point.parameter_types) if entry_point.parameters else [],
+        type_contract_in=list(entry_point.parameter_types)
+        if entry_point.parameters
+        else [],
         type_contract_out=entry_point.return_type,
     )
 

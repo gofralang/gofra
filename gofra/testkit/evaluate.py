@@ -11,9 +11,8 @@ from gofra.testkit.errors import (
     TestkitExpectedExitCodeMustBeIntError,
     TestkitInternalLinkerError,
 )
-from libgofra.assembler.assembler import assemble_object_files
-from libgofra.assembler.config import AssemblerConfig
-from libgofra.codegen.generator import generate_code_for_assembler
+from libgofra.assembler import assemble_object_files
+from libgofra.codegen.generator import codegen_generate_code
 from libgofra.config.model import CacheConfig, Config
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.permissions import apply_file_executable_permissions
@@ -58,7 +57,6 @@ class InternalTestkitError(DiagnosticSpec):
 def toolchain_assemble_executable(
     path: Path,
     module: Module,
-    args: CLIArguments,
     cache_directory: Path,
     config: Config,
 ) -> Path:
@@ -66,17 +64,15 @@ def toolchain_assemble_executable(
     artifact_object_file = artifact_path.with_suffix(".o")
     artifact_assembly_file = artifact_path.with_suffix(".s")
 
-    generate_code_for_assembler(
+    diagnostics = codegen_generate_code(
         artifact_assembly_file,
         module,
-        config.target,
-        config=None,
-        on_warning=lambda text: cli_message(
-            "WARNING",
-            text=text,
-            verbose=args.verbose,
-        ),
-    )
+        target=config.target,
+        config=config.codegen,
+    )  # TODO(@kirillzhosul): no warnings
+    if diagnostics.has_errors:
+        raise FatalError(diagnostics.errors[0])
+
     _ = assemble_object_files(
         file_pairs=[(artifact_assembly_file, artifact_object_file)],
         config=config,
@@ -108,10 +104,6 @@ def evaluate_test_case(
             profile=LinkerProfile.DEBUG,
             libraries_search_paths=[],
             libraries=[],
-            additional_flags=[],
-        ),
-        assembler=AssemblerConfig(
-            debug_symbols=False,
             additional_flags=[],
         ),
         features=FeatureFlags(),  # TODO(@kirillzhosul): Unable to propagate to testkit
@@ -153,7 +145,6 @@ def evaluate_test_case(
         artifact_path = toolchain_assemble_executable(
             path,
             module,
-            args,
             cache_directory,
             config,
         )

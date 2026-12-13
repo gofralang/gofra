@@ -1,4 +1,5 @@
 from libgofra.codegen.abi import AARCH64ABI
+from libgofra.codegen.backends.aarch64.registers import X0, X1
 from libgofra.codegen.backends.aarch64.svc_syscall import ipc_aarch64_syscall
 from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
@@ -55,8 +56,8 @@ def aarch64_program_entry_point(  # noqa: PLR0913, PLR0917
         # On Darwin/aarch64 the OS passes argc/argv in the first two argument
         # registers. Spill them to Gofra's operand stack so an ordinary ABI
         # call can consume and pass them to the user entry point.
-        push_register_onto_stack(writer, "X0")
-        push_register_onto_stack(writer, "X1")
+        push_register_onto_stack(writer, X0)
+        push_register_onto_stack(writer, X1)
 
     function_abi_call_by_symbol(
         writer,

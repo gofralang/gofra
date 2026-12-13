@@ -1,7 +1,7 @@
 """AAPCS64 call convention must work for Apple AAPCS64/System-V AAPCS64."""
 
 from collections.abc import Sequence
-from typing import Literal, cast
+from typing import Literal
 
 from libgofra.codegen.abi import AARCH64ABI
 from libgofra.codegen.backends.aarch64.primitive_instructions import (
@@ -9,13 +9,15 @@ from libgofra.codegen.backends.aarch64.primitive_instructions import (
     jump_to_subroutine_from_register,
     pop_cells_from_stack_into_registers,
     push_register_onto_stack,
-    truncate_register_to_32bit_version,
 )
 from libgofra.codegen.backends.aarch64.registers import (
-    AARCH64_GP_REGISTERS,
     AARCH64_STACK_ALIGNMENT,
+    W0,
+    X0,
+    AArch64Register,
 )
 from libgofra.codegen.backends.aarch64.writer import WriterProtocol
+from libgofra.codegen.registers import Register
 from libgofra.types._base import Type
 from libgofra.types.primitive.floats import F32Type
 
@@ -23,17 +25,15 @@ from libgofra.types.primitive.floats import F32Type
 def aarch64_abi_argument_target_registers(
     abi: AARCH64ABI,
     parameters: Sequence[Type],
-) -> list[AARCH64_GP_REGISTERS | None]:
+) -> list[Register | None]:
     """Allocate (up to 8) integer and (up to 8) FP register names for parameters."""
-    targets: list[AARCH64_GP_REGISTERS | None] = []
+    targets: list[Register | None] = []
     int_i = 0
     fp_i = 0
     for param_type in parameters:
         if getattr(param_type, "is_fp", False):
             if fp_i < len(getattr(abi, "fp_arguments_registers", ())):
-                targets.append(
-                    cast("AARCH64_GP_REGISTERS", abi.fp_arguments_registers[fp_i]),
-                )
+                targets.append(abi.fp_arguments_registers[fp_i])
             else:
                 targets.append(None)
             fp_i += 1
@@ -78,7 +78,7 @@ def function_abi_call_from_register(  # noqa: PLR0913
     writer: WriterProtocol,
     abi: AARCH64ABI,
     *,
-    register: AARCH64_GP_REGISTERS,
+    register: AArch64Register,
     parameters: Sequence[Type],
     return_type: Type,
     call_convention: Literal["apple_aapcs64"],
@@ -99,12 +99,12 @@ def load_return_value_from_stack_into_abi_registers(
 ) -> None:
     """Emit code that prepares return value by acquiring it from stack and storing into ABI return value register."""
     if t.is_fp:
-        pop_cells_from_stack_into_registers(writer, "X0")
+        pop_cells_from_stack_into_registers(writer, X0)
         if isinstance(t, F32Type):
-            sreg = abi.retval_fp_register.replace("D", "S")
-            writer.instruction(f"fmov {sreg}, W0")
+            sreg = abi.retval_fp_register.view(32)
+            writer.instruction(f"fmov {sreg}, {W0}")
         else:
-            writer.instruction(f"fmov {abi.retval_fp_register}, X0")
+            writer.instruction(f"fmov {abi.retval_fp_register}, {X0}")
         return None
 
     if t.size_in_bytes <= 0:
@@ -113,25 +113,25 @@ def load_return_value_from_stack_into_abi_registers(
     if t.size_in_bytes <= 4:
         # Primitive return value as 32 bit (e.g char, bool)
         # directly store into return register (lower 32 bits)
-        register = abi.retval_primitive_32bit_register
+        register = abi.retval_primitive_register.view(32)
         return pop_cells_from_stack_into_registers(writer, register)
 
     if t.size_in_bytes <= 8:
         # Primitive return value as 64 bit (e.g default int)
         # directly store into return register (full 64 bits)
-        register = abi.retval_primitive_64bit_register
+        register = abi.retval_primitive_register.view(64)
         return pop_cells_from_stack_into_registers(writer, register)
 
     if t.size_in_bytes <= 16:
         # Composite return value up to 128 bits
         # store two segments as registers where lower bytes are in first register (always 64 bit)
         # and remaining bytes in second register
-        registers: set[AARCH64_GP_REGISTERS] = {abi.retval_primitive_64bit_register}
+        registers: set[Register] = {abi.retval_primitive_register.view(64)}
         remaining_bytes = t.size_in_bytes - 8
         leftover_reg = (
-            abi.retval_composite_32bit_register
+            abi.retval_composite_register.view(32)
             if remaining_bytes <= 4
-            else abi.retval_composite_64bit_register
+            else abi.retval_composite_register.view(64)
         )
         registers.add(leftover_reg)
         return pop_cells_from_stack_into_registers(writer, *registers)
@@ -159,7 +159,7 @@ def _load_arguments_for_abi_call_into_registers_from_stack(
 
     targets = aarch64_abi_argument_target_registers(abi, parameters)
 
-    registers_to_load: list[AARCH64_GP_REGISTERS] = []
+    registers_to_load: list[Register] = []
     for target, param_type in zip(reversed(targets), reversed(parameters), strict=True):
         if target is None:
             continue
@@ -169,10 +169,10 @@ def _load_arguments_for_abi_call_into_registers_from_stack(
 
         assert param_type.size_in_bytes > 0
         if param_type.size_in_bytes <= 4:
-            registers_to_load.append(truncate_register_to_32bit_version(target))
+            registers_to_load.append(target.view(32))
             continue
         if param_type.size_in_bytes <= 8:
-            registers_to_load.append(target)
+            registers_to_load.append(target.view(64))
             continue
         if param_type.size_in_bytes <= 16:
             msg = f"Composite param register spill required for param type {param_type}! Not implemented in AARCH64 codegen!"
@@ -192,11 +192,11 @@ def _load_return_value_from_abi_registers_into_stack(
     """Emit code that loads return value by acquiring it from subroutine ABI call registers and spilling onto stack."""
     if t.is_fp:
         if isinstance(t, F32Type):
-            sreg = abi.retval_fp_register.replace("D", "S")
+            sreg = abi.retval_fp_register.view(32)
             writer.instruction(f"fmov W0, {sreg}")
         else:
             writer.instruction(f"fmov X0, {abi.retval_fp_register}")
-        return push_register_onto_stack(writer, "X0")
+        return push_register_onto_stack(writer, X0)
 
     if t.size_in_bytes <= 0:
         return None  # E.g void, has nothing in return
@@ -211,22 +211,22 @@ def _load_return_value_from_abi_registers_into_stack(
     if t.size_in_bytes <= 4:
         # Primitive return value as 32 bit (e.g char, bool)
         # directly load from return register (lower 32 bits)
-        return push_register_onto_stack(writer, abi.retval_primitive_32bit_register)
+        return push_register_onto_stack(writer, abi.retval_primitive_register.view(32))
 
     if t.size_in_bytes <= 8:
         # Primitive return value as 64 bit (e.g default int)
         # directly load from return register (full 64 bits)
-        return push_register_onto_stack(writer, abi.retval_primitive_64bit_register)
+        return push_register_onto_stack(writer, abi.retval_primitive_register.view(64))
     if t.size_in_bytes <= 16:
         # Composite return value up to 128 bits
         # load two segments as registers where lower bytes are in first register (always 64 bit)
         # and remaining bytes in second register
-        push_register_onto_stack(writer, abi.retval_primitive_64bit_register)
+        push_register_onto_stack(writer, abi.retval_primitive_register.view(64))
         remaining_bytes = t.size_in_bytes - 8
         leftover_reg = (
-            abi.retval_composite_32bit_register
+            abi.retval_composite_register.view(32)
             if remaining_bytes <= 4
-            else abi.retval_composite_64bit_register
+            else abi.retval_composite_register.view(64)
         )
         return push_register_onto_stack(writer, leftover_reg)
 

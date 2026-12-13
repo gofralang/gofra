@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from libgofra.codegen.backends.amd64.registers import RAX, RBX
 from libgofra.codegen.common.float_bits import float_to_bits
 from libgofra.codegen.common.frame import build_local_variables_frame_offsets
+from libgofra.codegen.registers import RegisterClass
 from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.operator import OperatorType
 from libgofra.types.primitive.floats import F32Type
@@ -14,11 +16,11 @@ from libgofra.types.primitive.void import VoidType
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from libgofra.codegen.backends.amd64.registers import AMD64Register
     from libgofra.hir.variable import Variable
     from libgofra.types._base import Type
 
     from ._context import AMD64CodegenContext
-    from .registers import AMD64_GP_REGISTERS
 
 
 def drop_cells_from_stack(context: AMD64CodegenContext, *, cells_count: int) -> None:
@@ -33,7 +35,7 @@ def drop_cells_from_stack(context: AMD64CodegenContext, *, cells_count: int) -> 
 
 def pop_cells_from_stack_into_registers(
     context: AMD64CodegenContext,
-    *registers: AMD64_GP_REGISTERS,
+    *registers: AMD64Register,
 ) -> None:
     """Pop cells from stack and store into given registers.
 
@@ -47,7 +49,7 @@ def pop_cells_from_stack_into_registers(
 
 def push_register_onto_stack(
     context: AMD64CodegenContext,
-    register: AMD64_GP_REGISTERS,
+    register: AMD64Register,
 ) -> None:
     """Store given register onto stack under current stack pointer."""
     context.write(f"pushq %{register}")
@@ -55,7 +57,7 @@ def push_register_onto_stack(
 
 def store_integer_into_register(
     context: AMD64CodegenContext,
-    register: AMD64_GP_REGISTERS,
+    register: AMD64Register,
     value: int,
 ) -> None:
     """Store given value into given register (as QWORD)."""
@@ -76,10 +78,10 @@ def push_integer_onto_stack(
     is_negative = value < 0
     value = abs(value)
 
-    store_integer_into_register(context, register="rax", value=value)
+    store_integer_into_register(context, register=RAX, value=value)
     if is_negative:
         context.write("neg %rax")
-    push_register_onto_stack(context, register="rax")
+    push_register_onto_stack(context, register=RAX)
 
 
 def push_float_onto_stack(
@@ -96,7 +98,7 @@ def push_static_address_onto_stack(
 ) -> None:
     """Push executable static memory address onto stack with page dereference."""
     context.write(f"leaq {segment}(%rip), %rax")
-    push_register_onto_stack(context, register="rax")
+    push_register_onto_stack(context, register=RAX)
 
 
 def ipc_syscall_linux(
@@ -144,15 +146,15 @@ def ipc_syscall_linux(
 
     if store_retval_onto_stack:
         # Mostly related to optimizations above if we dont want to store result
-        push_register_onto_stack(context, abi.retval_primitive_64bit_register)
+        push_register_onto_stack(context, abi.retval_primitive_register)
 
 
 def amd64_abi_argument_target_registers(
     context: AMD64CodegenContext,
     parameters: Sequence[Type],
-) -> list[str | None]:
+) -> list[AMD64Register | None]:
     """Allocate (up to 6) integer and (up to 8) FP register names for parameters."""
-    targets: list[str | None] = []
+    targets: list[AMD64Register | None] = []
     int_i = 0
     fp_i = 0
     int_registers = context.abi.arguments_64bit_registers
@@ -198,7 +200,7 @@ def function_call(
     for abi_register in reversed(targets):
         if abi_register is None:
             continue
-        if abi_register.startswith("xmm"):
+        if abi_register.cls is RegisterClass.FP:
             context.write("popq %rax", f"movq %rax, %{abi_register}")
         else:
             context.write(f"popq %{abi_register}")
@@ -213,21 +215,21 @@ def function_call(
     if store_return_value:
         if isinstance(type_contract_out, F32Type):
             context.write("movd %xmm0, %eax")
-            push_register_onto_stack(context, "rax")
+            push_register_onto_stack(context, RAX)
         elif getattr(type_contract_out, "is_fp", False):
             context.write("movq %xmm0, %rax")
-            push_register_onto_stack(context, "rax")
+            push_register_onto_stack(context, RAX)
         else:
             push_register_onto_stack(
                 context,
-                context.abi.retval_primitive_64bit_register,
+                context.abi.retval_primitive_register,
             )
 
 
 def function_call_from_pointer(
     context: AMD64CodegenContext,
     *,
-    register: AMD64_GP_REGISTERS,
+    register: AMD64Register,
     type_contract_in: Sequence[Type],
     type_contract_out: Type,
 ) -> None:
@@ -239,7 +241,7 @@ def function_call_from_pointer(
     for abi_register in reversed(targets):
         if abi_register is None:
             continue
-        if abi_register.startswith("xmm"):
+        if abi_register.cls is RegisterClass.FP:
             context.write("popq %rax", f"movq %rax, %{abi_register}")
         else:
             context.write(f"popq %{abi_register}")
@@ -251,10 +253,11 @@ def function_call_from_pointer(
     if store_return_value:
         if getattr(type_contract_out, "is_fp", False):
             context.write("movq %xmm0, %rax")
-            push_register_onto_stack(context, "rax")
+            push_register_onto_stack(context, RAX)
         else:
             push_register_onto_stack(
-                context, context.abi.retval_primitive_64bit_register,
+                context,
+                context.abi.retval_primitive_register,
             )
 
 
@@ -271,7 +274,7 @@ def push_local_variable_address_from_frame_offset(
         "movq %rbp, %rax",
         f"subq ${current_offset}, %rax",
     )
-    push_register_onto_stack(context, register="rax")
+    push_register_onto_stack(context, register=RAX)
 
 
 def store_into_memory_from_stack_arguments(
@@ -280,7 +283,7 @@ def store_into_memory_from_stack_arguments(
     size_in_bytes: int,
 ) -> None:
     """Store value from into memory pointer, pointer and value acquired from stack."""
-    pop_cells_from_stack_into_registers(context, "rax", "rbx")
+    pop_cells_from_stack_into_registers(context, RAX, RBX)
 
     match size_in_bytes:
         case 1:
@@ -306,7 +309,7 @@ def load_memory_from_stack_arguments(
     zero_extend: bool = False,
 ) -> None:
     """Load memory as value using arguments from stack."""
-    pop_cells_from_stack_into_registers(context, "rax")
+    pop_cells_from_stack_into_registers(context, RAX)
 
     match size_in_bytes:
         case 1:
@@ -327,7 +330,7 @@ def load_memory_from_stack_arguments(
             )
             raise InternalCompilerError(msg)
 
-    push_register_onto_stack(context, "rax")
+    push_register_onto_stack(context, RAX)
 
 
 def perform_operation_onto_stack(
@@ -344,7 +347,7 @@ def perform_operation_onto_stack(
         OperatorType.ARITHMETIC_MULTIPLY,
         OperatorType.ARITHMETIC_DIVIDE,
     ):
-        pop_cells_from_stack_into_registers(context, "rax", "rbx")
+        pop_cells_from_stack_into_registers(context, RAX, RBX)
         context.write(
             "movq %rax, %xmm0",
             "cvtss2sd %xmm0, %xmm0",
@@ -362,7 +365,7 @@ def perform_operation_onto_stack(
             "cvtsd2ss %xmm1, %xmm1",
             "movd %xmm1, %eax",
         )
-        push_register_onto_stack(context, "rax")
+        push_register_onto_stack(context, RAX)
         return
 
     if is_f32 and operation in (
@@ -373,7 +376,7 @@ def perform_operation_onto_stack(
         OperatorType.COMPARE_LESS_EQUALS,
         OperatorType.COMPARE_GREATER_EQUALS,
     ):
-        pop_cells_from_stack_into_registers(context, "rax", "rbx")
+        pop_cells_from_stack_into_registers(context, RAX, RBX)
         context.write(
             "movq %rax, %xmm0",
             "cvtss2sd %xmm0, %xmm0",
@@ -393,7 +396,7 @@ def perform_operation_onto_stack(
             f"set{fp_comparison[operation]} %al",
             "movzbq %al, %rax",
         )
-        push_register_onto_stack(context, "rax")
+        push_register_onto_stack(context, RAX)
         return
 
     fp_arithmetic = {
@@ -412,18 +415,18 @@ def perform_operation_onto_stack(
     }
 
     if is_fp and operation in fp_arithmetic:
-        pop_cells_from_stack_into_registers(context, "rax", "rbx")
+        pop_cells_from_stack_into_registers(context, RAX, RBX)
         context.write(
             "movq %rax, %xmm0",
             "movq %rbx, %xmm1",
             f"{fp_arithmetic[operation]} %xmm0, %xmm1",
             "movq %xmm1, %rax",
         )
-        push_register_onto_stack(context, "rax")
+        push_register_onto_stack(context, RAX)
         return
 
     if is_fp and operation in fp_comparison:
-        pop_cells_from_stack_into_registers(context, "rax", "rbx")
+        pop_cells_from_stack_into_registers(context, RAX, RBX)
         context.write(
             "movq %rax, %xmm0",
             "movq %rbx, %xmm1",
@@ -431,12 +434,12 @@ def perform_operation_onto_stack(
             f"set{fp_comparison[operation]} %al",
             "movzbq %al, %rax",
         )
-        push_register_onto_stack(context, "rax")
+        push_register_onto_stack(context, RAX)
         return
 
-    registers = ("rbx", "rax")
+    registers = (RBX, RAX)
     if operation == OperatorType.LOGICAL_NOT:
-        registers = ("rax",)
+        registers = (RAX,)
     pop_cells_from_stack_into_registers(context, *registers)
 
     match operation:
@@ -486,7 +489,7 @@ def perform_operation_onto_stack(
         case _:
             msg = f"{operation} cannot be performed by codegen `{perform_operation_onto_stack.__name__}`"
             raise ValueError(msg)
-    push_register_onto_stack(context, "rax")
+    push_register_onto_stack(context, RAX)
 
 
 def evaluate_conditional_block_on_stack_with_jump(
@@ -497,7 +500,7 @@ def evaluate_conditional_block_on_stack_with_jump(
 
     If condition is false (value on stack) then jump out that conditional block to `jump_over_label`
     """
-    pop_cells_from_stack_into_registers(context, "rax")
+    pop_cells_from_stack_into_registers(context, RAX)
     context.write(
         "cmpq $0, %rax",
         f"je {jump_over_label}",

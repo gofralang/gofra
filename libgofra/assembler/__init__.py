@@ -18,5 +18,6 @@ In LLVM full workflow we use `clang` to fully compile source file (codegen assem
 """
 
 from .assembler import assemble_object_files
+from .config import AssemblerConfig
 
-__all__ = ["assemble_object_files"]
+__all__ = ["AssemblerConfig", "assemble_object_files"]

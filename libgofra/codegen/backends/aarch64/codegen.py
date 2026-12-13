@@ -29,12 +29,12 @@ from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.dwarf.dwarf import DWARF
 from libgofra.codegen.sections import SectionType
+from libgofra.diagnostics import Diagnostics, Severity
+from libgofra.diagnostics.model import Diagnostic
 from libgofra.hir.function import Visibility
 from libgofra.targets.apple_sdk import resolve_macos_sdk_version
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from libgofra.codegen.abi import AARCH64ABI
     from libgofra.codegen.config import CodegenConfig
     from libgofra.hir.function import Function
@@ -59,10 +59,10 @@ class AARCH64CodegenBackend:
         target: Target,
         module: Module,
         fd: IO[str],
-        on_warning: Callable[[str], None],
+        diagnostics: Diagnostics,
         config: CodegenConfig,
     ) -> None:
-        self.on_warning = on_warning
+        self.diagnostics = diagnostics
         self.target = target
         self.module = module
 
@@ -137,9 +137,14 @@ class AARCH64CodegenBackend:
 
         sdk = resolve_macos_sdk_version()
         if not sdk:
-            self.on_warning(
-                "Cannot resolve MacOS SDK version: build_version directive skipped!",
+            self.diagnostics.report(
+                Diagnostic(
+                    code="macos-sdk-resolver",
+                    severity=Severity.WARNING,
+                    message="Cannot resolve MacOS SDK version: build_version directive skipped!",
+                ),
             )
+
             return
 
         self.writer.instruction(

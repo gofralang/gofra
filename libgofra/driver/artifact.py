@@ -6,13 +6,13 @@ from libgofra.hir.module import Module
 
 
 @dataclass(frozen=True)
-class Artifact: ...
+class Artifact:
+    diagnostics: Diagnostics | None
 
 
 @dataclass(frozen=True)
 class FrontendArtifact(Artifact):
     root: Module
-    diagnostics: Diagnostics
 
 
 @dataclass(frozen=True)

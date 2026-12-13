@@ -5,7 +5,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
-from libgofra.assembler.errors.assembler_failure import AssemblerFailure
+from libgofra.assembler.errors import AssemblerFailure
 from libgofra.diagnostics import FatalError
 
 from .registry import find_driver_from_config
@@ -14,8 +14,9 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from pathlib import Path
 
-    from libgofra.assembler.result import AssemblyResult
     from libgofra.config.model import Config
+
+    from .result import AssemblyResult
 
 
 def assemble_object_files(

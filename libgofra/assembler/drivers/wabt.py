@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, override
 
-from libgofra.assembler.drivers._base import AssemblerDriver
+from ._base import AssemblerDriver
 
 if TYPE_CHECKING:
     from pathlib import Path

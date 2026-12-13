@@ -1,22 +1,25 @@
 from __future__ import annotations
 
 from enum import Enum, auto
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Literal
 
 from libgofra.codegen.common.float_bits import float_to_bits
 from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.operator import OperatorType
 
 from .registers import (
-    AARCH64_ABI_W_REGISTERS,
     AARCH64_DOUBLE_WORD_BITS,
-    AARCH64_GP_REGISTERS,
     AARCH64_HALF_WORD_BITS,
     AARCH64_STACK_ALIGNMENT,
+    SP,
+    X0,
+    X1,
+    X16,
 )
 
 if TYPE_CHECKING:
     from libgofra.codegen.backends.aarch64.writer import WriterProtocol
+    from libgofra.codegen.registers import Register
 
 
 def drop_stack_slots(
@@ -36,12 +39,12 @@ def drop_stack_slots(
 
     shift_in_bits = slot_size * slots_count
     assert shift_in_bits % 2 == 0
-    writer.instruction(f"add SP, SP, #{shift_in_bits}")
+    writer.instruction(f"add {SP}, {SP}, #{shift_in_bits}")
 
 
 def pop_cells_from_stack_into_registers(
     writer: WriterProtocol,
-    *registers: AARCH64_GP_REGISTERS,
+    *registers: Register,
 ) -> None:
     """Pop cells from stack and store into given registers.
 
@@ -53,21 +56,21 @@ def pop_cells_from_stack_into_registers(
     # TODO(@kirillzhosul): LDP for pairs
     for register in registers:
         writer.instruction(
-            f"ldr {register}, [SP], #{AARCH64_STACK_ALIGNMENT}",
+            f"ldr {register}, [{SP}], #{AARCH64_STACK_ALIGNMENT}",
         )
 
 
 def push_register_onto_stack(
     writer: WriterProtocol,
-    register: AARCH64_GP_REGISTERS,
+    register: Register,
 ) -> None:
     """Store given register onto stack under current stack pointer."""
-    writer.instruction(f"str {register}, [SP, -{AARCH64_STACK_ALIGNMENT}]!")
+    writer.instruction(f"str {register}, [{SP}, -{AARCH64_STACK_ALIGNMENT}]!")
 
 
 def store_integer_into_register(
     writer: WriterProtocol,
-    register: AARCH64_GP_REGISTERS,
+    register: Register,
     value: int,
 ) -> None:
     """Store given value into given register."""
@@ -98,7 +101,7 @@ def push_integer_onto_stack(
         writer.instruction(f"mov X0, #{value}")
         if is_negative:
             writer.instruction("neg X0, X0")
-        push_register_onto_stack(writer, register="X0")
+        push_register_onto_stack(writer, register=X0)
         return
 
     preserve_bits = False
@@ -120,7 +123,7 @@ def push_integer_onto_stack(
     if is_negative:
         writer.instruction("sub X0, XZR, X0")
 
-    push_register_onto_stack(writer, register="X0")
+    push_register_onto_stack(writer, register=X0)
 
 
 def load_memory_from_stack_arguments(
@@ -129,7 +132,7 @@ def load_memory_from_stack_arguments(
     size_in_bytes: int,
 ) -> None:
     """Load memory as value using arguments from stack."""
-    pop_cells_from_stack_into_registers(writer, "X0")
+    pop_cells_from_stack_into_registers(writer, X0)
 
     match size_in_bytes:
         case 1:
@@ -147,7 +150,7 @@ def load_memory_from_stack_arguments(
             )
             raise InternalCompilerError(msg)
 
-    push_register_onto_stack(writer, "X0")
+    push_register_onto_stack(writer, X0)
 
 
 def store_into_memory_from_stack_arguments(
@@ -156,7 +159,7 @@ def store_into_memory_from_stack_arguments(
     size_in_bytes: int,
 ) -> None:
     """Store value into memory pointer, pointer and value acquired from stack."""
-    pop_cells_from_stack_into_registers(writer, "X0", "X1")
+    pop_cells_from_stack_into_registers(writer, X0, X1)
 
     match size_in_bytes:
         case 1:
@@ -189,7 +192,7 @@ def perform_operation_onto_stack(
         OperatorType.ARITHMETIC_MULTIPLY,
         OperatorType.ARITHMETIC_DIVIDE,
     ):
-        pop_cells_from_stack_into_registers(writer, "X0", "X1")
+        pop_cells_from_stack_into_registers(writer, X0, X1)
         writer.instruction("fmov S0, W0")
         writer.instruction("fcvt D0, S0")
         writer.instruction("fmov S1, W1")
@@ -208,7 +211,7 @@ def perform_operation_onto_stack(
                 raise ValueError(msg)
         writer.instruction("fcvt S0, D0")
         writer.instruction("fmov W0, S0")
-        push_register_onto_stack(writer, "X0")
+        push_register_onto_stack(writer, X0)
         return
 
     if is_f32 and operation in {
@@ -219,7 +222,7 @@ def perform_operation_onto_stack(
         OperatorType.COMPARE_LESS_EQUALS,
         OperatorType.COMPARE_GREATER_EQUALS,
     }:
-        pop_cells_from_stack_into_registers(writer, "X0", "X1")
+        pop_cells_from_stack_into_registers(writer, X0, X1)
         writer.instruction("fmov S0, W1")
         writer.instruction("fcvt D0, S0")
         writer.instruction("fmov S1, W0")
@@ -234,7 +237,7 @@ def perform_operation_onto_stack(
             OperatorType.COMPARE_GREATER_EQUALS: "ge",
         }
         writer.instruction(f"cset X0, {logic_op[operation]}")
-        push_register_onto_stack(writer, "X0")
+        push_register_onto_stack(writer, X0)
         return
 
     fp_arithmetic = {
@@ -253,26 +256,26 @@ def perform_operation_onto_stack(
     }
 
     if is_fp and operation in fp_arithmetic:
-        pop_cells_from_stack_into_registers(writer, "X0", "X1")
+        pop_cells_from_stack_into_registers(writer, X0, X1)
         writer.instruction("fmov D0, X0")
         writer.instruction("fmov D1, X1")
         writer.instruction(f"{fp_arithmetic[operation]} D0, D1, D0")
         writer.instruction("fmov X0, D0")
-        push_register_onto_stack(writer, "X0")
+        push_register_onto_stack(writer, X0)
         return
 
     if is_fp and operation in fp_comparison:
-        pop_cells_from_stack_into_registers(writer, "X0", "X1")
+        pop_cells_from_stack_into_registers(writer, X0, X1)
         writer.instruction("fmov D0, X1")
         writer.instruction("fmov D1, X0")
         writer.instruction("fcmp D0, D1")
         writer.instruction(f"cset X0, {fp_comparison[operation]}")
-        push_register_onto_stack(writer, "X0")
+        push_register_onto_stack(writer, X0)
         return
 
-    registers = ("X0", "X1")
+    registers = (X0, X1)
     if operation == OperatorType.LOGICAL_NOT:
-        registers = ("X0",)
+        registers = (X1,)
     pop_cells_from_stack_into_registers(writer, *registers)
 
     # TODO(@kirillzhosul): Optimize inc / dec (++, --) when incrementing / decrementing by known values
@@ -325,15 +328,15 @@ def perform_operation_onto_stack(
             }
             compare_registers_boolean(
                 writer,
-                register_a="X1",
-                register_b_or_immediate="X0",
-                register="X0",
+                register_a=X1,
+                register_b_or_immediate=X0,
+                register=X0,
                 condition=logic_op[operation],
             )
         case _:
             msg = f"{operation} cannot be performed by codegen `{perform_operation_onto_stack.__name__}`"
             raise ValueError(msg)
-    push_register_onto_stack(writer, "X0")
+    push_register_onto_stack(writer, X0)
 
 
 def evaluate_conditional_block_on_stack_with_jump(
@@ -344,31 +347,13 @@ def evaluate_conditional_block_on_stack_with_jump(
 
     If condition is false (value on stack) then jump out that conditional block to `jump_over_label`
     """
-    pop_cells_from_stack_into_registers(writer, "X0")
+    pop_cells_from_stack_into_registers(writer, X0)
     compare_and_jump_to_label(
         writer,
-        register="X0",
+        register=X0,
         label=jump_over_label,
         condition="zero",
     )
-
-
-def truncate_register_to_32bit_version(
-    register: AARCH64_GP_REGISTERS,
-) -> AARCH64_ABI_W_REGISTERS:
-    """Truncate 64bit version of register into corresponding 32bit version (e.g X0 to W0).
-
-    Accepts only Xt registers (XZR prohibited)
-    """
-    if register.startswith("X"):
-        return cast("AARCH64_ABI_W_REGISTERS", register.replace("X", "W"))
-
-    if register.startswith("W"):
-        assert register != "WZR"
-        return cast("AARCH64_ABI_W_REGISTERS", register)
-
-    msg = f"Cannot truncate register {register} to corresponding 32bit version!"
-    raise NotImplementedError(msg)
 
 
 ###
@@ -381,7 +366,7 @@ def truncate_register_to_32bit_version(
 
 def jump_to_subroutine_from_register(
     writer: WriterProtocol,
-    register: AARCH64_GP_REGISTERS,
+    register: Register,
 ) -> None:
     """Jump (branch) to indirect subroutine located in given register. Does not do PAC."""
     writer.instruction(f"blr {register}")
@@ -407,7 +392,7 @@ def jump_to_label(
 
 def compare_and_jump_to_label(
     writer: WriterProtocol,
-    register: AARCH64_GP_REGISTERS,
+    register: Register,
     label: str,
     condition: Literal["zero", "nonzero"],
 ) -> None:
@@ -424,9 +409,9 @@ def compare_and_jump_to_label(
 
 def compare_registers_boolean(
     writer: WriterProtocol,
-    register_a: AARCH64_GP_REGISTERS,
-    register_b_or_immediate: AARCH64_GP_REGISTERS | int,
-    register: AARCH64_GP_REGISTERS,
+    register_a: Register,
+    register_b_or_immediate: Register | int,
+    register: Register,
     condition: Literal["ne", "ge", "le", "lt", "gt", "eq"],
 ) -> None:
     against = (
@@ -456,7 +441,7 @@ def push_address_of_label_onto_stack(
     label: str,
     *,
     mode: AddressingMode = AddressingMode.PAGE,
-    temp_register: AARCH64_GP_REGISTERS = "X16",
+    temp_register: Register = X16,
 ) -> None:
     """Load (form) address of label and store into register with possible page dereferences and push it onto stack.
 
@@ -475,7 +460,7 @@ def push_address_of_label_onto_stack(
 
 def get_address_of_label(
     writer: WriterProtocol,
-    destination: AARCH64_GP_REGISTERS,
+    destination: Register,
     label: str,
     *,
     mode: AddressingMode = AddressingMode.PAGE,
