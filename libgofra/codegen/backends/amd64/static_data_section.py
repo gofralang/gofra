@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from typing import assert_never
 
 from libgofra.codegen.backends.amd64._context import AMD64CodegenContext
 from libgofra.codegen.common.initializer import (
@@ -65,21 +66,6 @@ def write_initialized_data_section(
         context.fd.write(f"{name}: \n\t.quad {name}d\n\t.quad {length}\n")
 
 
-def _get_ddd_for_type(t: Type) -> str:
-    """Get Data Definition Directive for type based on byte size."""
-    type_size = t.size_in_bytes
-    if type_size <= 1:
-        return ".byte"
-    if type_size <= 2:
-        return ".value"
-    if type_size <= 4:
-        return ".long"
-    if type_size <= 8:
-        return ".quad"
-    msg = f"Cannot get DDD for symbol of type {t}, max byte size is capped"
-    raise ValueError(msg)
-
-
 def _write_static_segment_const_variable_initializer(
     context: AMD64CodegenContext,
     variable: Variable[Type],
@@ -122,8 +108,7 @@ def _write_static_segment_const_variable_initializer(
                 context.comment_eol(f"Filler ({store.fill_value})")
                 current_offset += store.size * store.fill_count
             case _:
-                msg = f"Unsupported initializer store: {store}"
-                raise ValueError(msg)
+                assert_never(store.kind)
 
     if current_offset < type_size:
         remaining = type_size - current_offset
@@ -146,13 +131,15 @@ def write_uninitialized_data_section(
     variables: Mapping[str, Variable[Type]],
 ) -> None:
     """Emit data section with uninitialized variables."""
-    uninitialized_variables = {v for v in variables.values() if v.initial_value is None}
+    uninitialized_variables = {
+        k: v for k, v in variables.items() if v.initial_value is None
+    }
 
     if not uninitialized_variables:
         return
 
     context.section(SectionType.BSS)
-    for variable in uninitialized_variables:
+    for variable in uninitialized_variables.values():
         type_size = variable.size_in_bytes
         assert type_size, f"Variables must have size (from {variable.name})"
         context.fd.write(f"{mangle_hir_symbol_name(variable)}: .space {type_size}\n")
