@@ -4,6 +4,7 @@ from libgofra.codegen.backends.amd64._context import AMD64CodegenContext
 from libgofra.codegen.common.initializer import (
     parse_initializer,
 )
+from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.sections._factory import SectionType
 from libgofra.hir.variable import Variable
@@ -46,11 +47,11 @@ def write_initialized_data_section(
 
     context.section(SectionType.DATA)
 
-    for name, variable in variables.items():
+    for variable in variables.values():
         _write_static_segment_const_variable_initializer(
             context,
             variable,
-            symbol_name=name,
+            symbol_name=mangle_hir_symbol_name(variable),
         )
 
     if not strings.is_empty():
@@ -145,18 +146,16 @@ def write_uninitialized_data_section(
     variables: Mapping[str, Variable[Type]],
 ) -> None:
     """Emit data section with uninitialized variables."""
-    uninitialized_variables = {
-        k: v for k, v in variables.items() if v.initial_value is None
-    }
+    uninitialized_variables = {v for v in variables.values() if v.initial_value is None}
 
     if not uninitialized_variables:
         return
 
     context.section(SectionType.BSS)
-    for name, variable in uninitialized_variables.items():
+    for variable in uninitialized_variables:
         type_size = variable.size_in_bytes
         assert type_size, f"Variables must have size (from {variable.name})"
-        context.fd.write(f"{name}: .space {type_size}\n")
+        context.fd.write(f"{mangle_hir_symbol_name(variable)}: .space {type_size}\n")
 
 
 def write_text_string_section(
