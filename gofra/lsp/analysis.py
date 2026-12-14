@@ -24,8 +24,8 @@ from libgofra.diagnostics import InternalCompilerError
 from libgofra.diagnostics.fatal import FatalError
 from libgofra.diagnostics.model import Diagnostic as GofraDiagnostic
 from libgofra.diagnostics.model import Severity
-from libgofra.driver.stages.frontend import load_module_graph
 from libgofra.features.flags import FeatureFlags
+from libgofra.frontend.modules.loader import load_module_graph
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.linter.config import LintConfig
 from libgofra.linter.diagnostics import LintDiagnostic, LintLevel

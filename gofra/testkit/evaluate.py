@@ -16,8 +16,8 @@ from libgofra.codegen.generator import codegen_generate_code
 from libgofra.config.model import CacheConfig, Config
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.permissions import apply_file_executable_permissions
-from libgofra.driver.stages.frontend import load_module_graph
 from libgofra.features.flags import FeatureFlags
+from libgofra.frontend.modules.loader import load_module_graph
 from libgofra.hir.module import Module
 from libgofra.lexer.tokens import TokenType
 from libgofra.linker.config import LinkerConfig

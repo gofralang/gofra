@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, NoReturn
 
 from gofra.cli.output import cli_fatal_abort
 from libgofra.diagnostics.fatal import FatalError
-from libgofra.driver.stages.frontend import load_module_graph
+from libgofra.frontend.modules.loader import load_module_graph
 from libgofra.hir.function import Function
 from libgofra.hir.operator import FunctionCallOperand, Operator, OperatorType
 from libgofra.lexer.tokens import TokenLocation
