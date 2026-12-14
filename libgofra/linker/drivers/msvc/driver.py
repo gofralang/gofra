@@ -42,6 +42,7 @@ class MsvcLinkerDriver(LinkerDriver):
         libraries_search_paths: list[Path],
         diag: DiagnosticConsumer | None = None,
     ) -> Sequence[str | Path]:
+
         executable = self._resolve_executable(config)
         if not executable:
             msg = (
@@ -76,9 +77,12 @@ class MsvcLinkerDriver(LinkerDriver):
         flags.append("/OPT:REF" if config.linker.strip_dead_symbols else "/OPT:NOREF")
 
         flags.extend(f"/LIBPATH:{p}" for p in dict.fromkeys(libraries_search_paths))
-        flags.extend(
-            self._library_file(lib) for lib in dict.fromkeys(config.linker.libraries)
-        )
+
+        libraries = config.linker.libraries.copy()
+        if "kernel32" not in libraries:
+            libraries.append("kernel32")
+
+        flags.extend(self._library_file(lib) for lib in dict.fromkeys(libraries))
 
         flags.extend(config.linker.additional_flags)
 
