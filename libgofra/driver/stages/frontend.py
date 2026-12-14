@@ -1,28 +1,11 @@
-from collections.abc import Generator, Iterable
 from pathlib import Path
 
-from libgofra.config.model import Config
-from libgofra.diagnostics import Diagnostics
 from libgofra.driver.artifact import FrontendArtifact
 from libgofra.driver.diagnostics import DiagnosticConsumer
 from libgofra.driver.request import CompilationRequest
-from libgofra.frontend.import_path_resolver import (
-    try_resolve_and_find_real_include_path,
-)
+from libgofra.frontend.modules.loader import load_module_graph
 from libgofra.hir.module import Module
-from libgofra.lexer import tokenize_from_raw
-from libgofra.lexer.io import open_source_file_line_stream
-from libgofra.lexer.tokens import Token, TokenLocation
-from libgofra.parser._context import ParserContext
-from libgofra.parser.errors.imports import (
-    DuplicateImport,
-    DuplicateImportName,
-    ImportNotFound,
-)
-from libgofra.parser.parser import parse_module_from_tokenizer
-from libgofra.preprocessor import preprocess_file
 from libgofra.preprocessor.macros import registry_from_raw_definitions
-from libgofra.preprocessor.macros.registry import MacrosRegistry
 
 
 def driver_run_frontend_stage(
@@ -42,100 +25,21 @@ def driver_run_frontend_stage(
             config=request.config,
         )
 
-    # Display collected modules
+    _report_collected_modules(module, request, diag)
+    return FrontendArtifact(root=module, diagnostics=diagnostics)
+
+
+def _report_collected_modules(
+    module: Module,
+    request: CompilationRequest,
+    diag: DiagnosticConsumer,
+) -> None:
     paths = module.flatten_dependencies_paths(include_self=True)
     names = ", ".join(
         str(_display_relative(p, request.source_filepath.parent)) for p in paths
     )
     suffix = "" if len(paths) == 1 else "s"
     diag.info(f"Collected {len(paths)} module{suffix}: {names}")
-
-    return FrontendArtifact(root=module, diagnostics=diagnostics)
-
-
-def load_module_graph(
-    filepath: Path,
-    include_paths: Iterable[Path],
-    *,
-    macros: MacrosRegistry,
-    config: Config,
-    source_lines: Iterable[str] | None = None,
-) -> tuple[Module, Diagnostics]:
-    """Compiles given filepath down to `IR` into `Module` (e.g translation unit).
-
-    Requires compiling dependency modules (e.g returned_module.dependencies).
-
-    :param source_lines: Content of the source file to compile. When not given,
-        the file is read from the disk.
-    """
-    module = Module(path=filepath)
-
-    def on_import_request(
-        context: ParserContext,
-        named_import_as_name: str,
-        requested_import_path: Path,
-        at: TokenLocation,
-    ) -> None:
-        import_path = try_resolve_and_find_real_include_path(
-            requested_import_path,
-            current_path=Path(),
-            search_paths=include_paths,
-        )
-        if import_path is None:
-            context.report(ImportNotFound(path=requested_import_path, at=at))
-            return  # Skip this module as tolerant mode
-
-        already_imported_paths = (m.path for m in module.dependencies.values())
-        if import_path in already_imported_paths:
-            context.report(DuplicateImport(path=import_path, at=at))
-            return
-
-        imported_module, diagnostics = load_module_graph(
-            import_path,
-            include_paths=include_paths,
-            macros=macros.copy(),
-            config=config,
-        )
-        context.diagnostics.extend(diagnostics)
-        if named_import_as_name in module.dependencies:
-            # TODO(@kirillzhosul): proper symbol error
-            context.report(DuplicateImportName(name=named_import_as_name, at=at))
-            return
-        module.dependencies[named_import_as_name] = imported_module
-        context.scope.declare_module(named_import_as_name, imported_module)
-
-    module, diagnostics = parse_module_from_tokenizer(
-        module,
-        tokenizer=_get_tokenizer(
-            filepath,
-            include_paths,
-            macros,
-            source_lines=source_lines,
-        ),
-        config=config,
-        on_import_request=on_import_request,
-    )
-
-    return module, diagnostics
-
-
-def _get_tokenizer(
-    filepath: Path,
-    include_paths: Iterable[Path],
-    macros: MacrosRegistry,
-    *,
-    source_lines: Iterable[str] | None = None,
-) -> Generator[Token]:
-    io = (
-        open_source_file_line_stream(filepath) if source_lines is None else source_lines
-    )
-    lexer = tokenize_from_raw(filepath, lines=io)
-    return preprocess_file(
-        filepath,
-        lexer,
-        include_paths,
-        macros,
-    )
 
 
 def _display_relative(path: Path | str, parent: Path) -> str:

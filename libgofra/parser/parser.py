@@ -79,6 +79,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from libgofra.config.model import Config
+    from libgofra.frontend.modules.loader import ImportRequest
     from libgofra.hir.module import Module
     from libgofra.lexer.tokens import TokenLocation
 
@@ -98,6 +99,7 @@ TOP_LEVEL_KEYWORD = (
     Keyword.ENUM,
     Keyword.TYPE_DEFINE,
     Keyword.MODULE_IMPORT,
+    Keyword.MODULE_FROM,
 )
 
 BOTH_LEVEL_KEYWORD = (
@@ -195,7 +197,7 @@ def parse_module_from_tokenizer(
     tokenizer: Generator[Token],
     *,
     config: Config,
-    on_import_request: Callable[[ParserContext, str, Path, TokenLocation], None],
+    on_import_request: Callable[[ParserContext, ImportRequest], None],
 ) -> tuple[Module, Diagnostics]:
     """Load file for parsing into operators."""
     context = ParserContext(
@@ -391,7 +393,7 @@ def _consume_keyword_token(context: ParserContext, token: Token) -> None:
             return parse_align_of_intrinsic(context, token)
         case Keyword.SIZEOF:
             return parse_size_of_intrinsic(context, token)
-        case Keyword.MODULE_IMPORT:
+        case Keyword.MODULE_IMPORT | Keyword.MODULE_FROM:
             return parse_import_declaration(context, token)
         case Keyword.OFFSET_OF:
             return parse_offset_of_intrinsic(context, token)

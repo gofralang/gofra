@@ -26,10 +26,11 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from libgofra.config.model import Config
+    from libgofra.frontend.modules.loader import ImportRequest
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
     from libgofra.hir.variable import Variable
-    from libgofra.lexer.tokens import TokenLocation, TokenType
+    from libgofra.lexer.tokens import TokenType
     from libgofra.parser.scope import Scope
     from libgofra.parser.statements.control_flow import RangeQualifier
     from libgofra.types._base import Type
@@ -74,8 +75,8 @@ class ParserContext:
     # Will be called when scope encounters import request
     # goal of this callback to load specified named import and inject as dependency
     # both scope and parser itself is not responsible for loading near modules
-    on_import_request: Callable[[ParserContext, str, Path, TokenLocation], None] = (
-        field(repr=False, kw_only=True)
+    on_import_request: Callable[[ParserContext, ImportRequest], None] = field(
+        repr=False, kw_only=True
     )
 
     # Resulting operators from parsing
