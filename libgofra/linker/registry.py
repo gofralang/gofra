@@ -2,20 +2,25 @@ from collections.abc import Generator
 from typing import TYPE_CHECKING
 
 from libgofra.diagnostics import FatalError
-from libgofra.linker.drivers.gnu import GNULinkerDriver
 from libgofra.linker.errors.no_linker_driver import NoLinkerDriver
 from libgofra.targets import Target
 
 from .drivers import (
     AppleLinkerDriver,
+    GNULinkerDriver,
     LinkerDriver,
+    MsvcLinkerDriver,
 )
 
 if TYPE_CHECKING:
     from libgofra.config.model import Config
 
 # List of known drivers (registry)
-_drivers: list[LinkerDriver] = [AppleLinkerDriver(), GNULinkerDriver()]
+_drivers: list[LinkerDriver] = [
+    AppleLinkerDriver(),
+    GNULinkerDriver(),
+    MsvcLinkerDriver(),
+]
 
 
 def find_driver_from_config(config: "Config") -> LinkerDriver:

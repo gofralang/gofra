@@ -24,10 +24,7 @@ class GNULinkerDriver(LinkerDriver):
     @override
     def is_supported(self, target: Target) -> bool:
         """Check is given target supported by that linker driver."""
-        return (
-            target.operating_system in ("Linux", "Windows")
-            and target.architecture == "AMD64"
-        )
+        return target.operating_system == "Linux" and target.architecture == "AMD64"
 
     @property
     @override
