@@ -18,6 +18,7 @@ def driver_run_linker_stage(
             objects=artifact.modules_objects.values(),
             output=request.output_filepath,
             output_format=request.output_format.to_linker_output_format(),
+            diag=diag,
         )
         diag.command(result.raw_command)
 

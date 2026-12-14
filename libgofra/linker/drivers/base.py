@@ -5,6 +5,7 @@ from shutil import which
 from subprocess import TimeoutExpired, run
 from typing import TYPE_CHECKING
 
+from libgofra.driver.diagnostics import DiagnosticConsumer
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.linker.result import LinkerResult
 from libgofra.targets.target import Target
@@ -31,13 +32,14 @@ class LinkerDriver(ABC):
     ) -> Path:
         raise NotImplementedError
 
-    def link(
+    def link(  # noqa: PLR0913, PLR0917
         self,
         objects: Iterable[Path],
         output: Path,
         config: "Config",
         output_format: LinkerOutputFormat,
         libraries_search_paths: list[Path],
+        diag: DiagnosticConsumer | None = None,
     ) -> LinkerResult:
         command = self._build_command(
             objects,
@@ -45,6 +47,7 @@ class LinkerDriver(ABC):
             config,
             output_format,
             libraries_search_paths,
+            diag=diag,
         )
         try:
             proc = run(
@@ -75,13 +78,14 @@ class LinkerDriver(ABC):
         )
 
     @abstractmethod
-    def _build_command(
+    def _build_command(  # noqa: PLR0913, PLR0917
         self,
         objects: Iterable[Path],
         output: Path,
         config: "Config",
         output_format: LinkerOutputFormat,
         libraries_search_paths: list[Path],
+        diag: DiagnosticConsumer | None = None,
     ) -> Sequence[str | Path]:
         raise NotImplementedError
 

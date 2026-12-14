@@ -3,6 +3,7 @@ from pathlib import Path
 from shlex import split
 from typing import TYPE_CHECKING, Literal, assert_never, override
 
+from libgofra.driver.diagnostics import DiagnosticConsumer
 from libgofra.linker.drivers.base import LinkerDriver
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.targets.apple_sdk import resolve_macos_sdk_version
@@ -53,6 +54,7 @@ class AppleLinkerDriver(LinkerDriver):
         config: "Config",
         output_format: LinkerOutputFormat,
         libraries_search_paths: list[Path],
+        diag: DiagnosticConsumer | None = None,
     ) -> Sequence[str | Path]:
         executable = self._resolve_executable(config)
         assert executable
@@ -61,6 +63,7 @@ class AppleLinkerDriver(LinkerDriver):
             config,
             output_format,
             libraries_search_paths,
+            diag=diag,
         )
 
         return [executable, *objects, "-o", output, *flags]
@@ -70,6 +73,7 @@ class AppleLinkerDriver(LinkerDriver):
         config: "Config",
         output_format: LinkerOutputFormat,
         libraries_search_paths: list[Path],
+        diag: DiagnosticConsumer | None = None,
     ) -> list[str | Path]:
         macho_format = {
             LinkerOutputFormat.LIBRARY: AppleLinkerOutputFormat.SHARED_LIBRARY,
@@ -85,7 +89,7 @@ class AppleLinkerDriver(LinkerDriver):
         if is_system_library_dependant and "System" not in libraries:
             libraries.append("System")
         syslibroot = (
-            get_syslibroot_path()
+            get_syslibroot_path(diag)
             if syslibroot_is_required(libraries, macho_format)
             else None
         )

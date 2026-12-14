@@ -1,5 +1,6 @@
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
+from pathlib import Path
 from time import perf_counter_ns
 
 from gofra.cli.output import cli_message
@@ -17,7 +18,7 @@ class CliDiagnosticConsumer(DiagnosticConsumer):
     def warning(self, text: str) -> None:
         cli_message("WARNING", text)
 
-    def command(self, argv: Sequence[str]) -> None:
+    def command(self, argv: Sequence[str | Path]) -> None:
         if not self._show_commands:
             return
         cli_message("CMD", " ".join(map(str, argv)))
