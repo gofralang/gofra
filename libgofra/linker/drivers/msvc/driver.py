@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, override
 
 from libgofra.diagnostics import InternalCompilerError
-from libgofra.driver.diagnostics import DiagnosticConsumer
+from libgofra.driver.diagnostics import DiagnosticSink
 from libgofra.linker.drivers.base import LinkerDriver
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.targets.target import Target
@@ -40,7 +40,7 @@ class MsvcLinkerDriver(LinkerDriver):
         config: "Config",
         output_format: LinkerOutputFormat,
         libraries_search_paths: list[Path],
-        diag: DiagnosticConsumer | None = None,
+        sink: DiagnosticSink,
     ) -> Sequence[str | Path]:
 
         executable = self._resolve_executable(config)

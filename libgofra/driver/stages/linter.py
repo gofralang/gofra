@@ -1,6 +1,6 @@
 from libgofra.diagnostics import FatalError
 from libgofra.driver.artifact import FrontendArtifact
-from libgofra.driver.diagnostics import DiagnosticConsumer
+from libgofra.driver.diagnostics import DiagnosticSink
 from libgofra.driver.request import CompilationRequest
 from libgofra.linter.diagnostics import LintLevel
 from libgofra.linter.error import LinterRuleDenied
@@ -11,10 +11,10 @@ from libgofra.linter.runner import LintRunner
 def driver_run_linter_stage(
     request: CompilationRequest,
     frontend: FrontendArtifact,
-    diag: DiagnosticConsumer,
+    sink: DiagnosticSink,
 ) -> FrontendArtifact:
 
-    with diag.timer("Linter"):
+    with sink.timer("Linter"):
         runner = LintRunner(
             registry=get_default_registry(),
             config=request.config.linter,
@@ -25,6 +25,6 @@ def driver_run_linter_stage(
                     raise FatalError(LinterRuleDenied(linter_diag))
                 if not request.config.linter.display_warnings:
                     continue
-                diag.warning(linter_diag.message)
+                sink.warning(linter_diag.message)
 
     return frontend

@@ -5,7 +5,7 @@ from shutil import which
 from subprocess import TimeoutExpired, run
 from typing import TYPE_CHECKING
 
-from libgofra.driver.diagnostics import DiagnosticConsumer
+from libgofra.driver.diagnostics import DiagnosticSink
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.linker.result import LinkerResult
 from libgofra.targets.target import Target
@@ -39,7 +39,7 @@ class LinkerDriver(ABC):
         config: "Config",
         output_format: LinkerOutputFormat,
         libraries_search_paths: list[Path],
-        diag: DiagnosticConsumer | None = None,
+        sink: DiagnosticSink,
     ) -> LinkerResult:
         command = self._build_command(
             objects,
@@ -47,7 +47,7 @@ class LinkerDriver(ABC):
             config,
             output_format,
             libraries_search_paths,
-            diag=diag,
+            sink=sink,
         )
         try:
             proc = run(
@@ -85,7 +85,7 @@ class LinkerDriver(ABC):
         config: "Config",
         output_format: LinkerOutputFormat,
         libraries_search_paths: list[Path],
-        diag: DiagnosticConsumer | None = None,
+        sink: DiagnosticSink,
     ) -> Sequence[str | Path]:
         raise NotImplementedError
 

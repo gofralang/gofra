@@ -7,7 +7,7 @@ from libgofra.hir.module import Module
 
 @dataclass(frozen=True)
 class Artifact:
-    diagnostics: Diagnostics | None
+    diagnostics: Diagnostics
 
 
 @dataclass(frozen=True)

@@ -31,8 +31,9 @@ from libgofra.codegen.dwarf.dwarf import DWARF
 from libgofra.codegen.sections import SectionType
 from libgofra.diagnostics import Diagnostics, Severity
 from libgofra.diagnostics.model import Diagnostic
+from libgofra.driver.diagnostics import NullDiagnosticSink
 from libgofra.hir.function import Visibility
-from libgofra.targets.apple_sdk import resolve_macos_sdk_version
+from libgofra.platforms.darwin.sdk import get_macos_deployment_version
 
 if TYPE_CHECKING:
     from libgofra.codegen.common.string_pool import StringPool
@@ -116,7 +117,9 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
         if self.target.operating_system != "Darwin":
             return
 
-        sdk = resolve_macos_sdk_version()
+        sdk = get_macos_deployment_version(
+            sink=NullDiagnosticSink(),  # TODO(@kirillzhosul): silent
+        )
         if not sdk:
             self.diagnostics.report(
                 Diagnostic(
@@ -129,8 +132,8 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
             return
 
         self.writer.instruction(
-            f".build_version macos, {sdk.min_major}, {sdk.min_minor} "
-            f"sdk_version {sdk.sdk_major}, {sdk.sdk_minor}",
+            f".build_version macos, {sdk.min.major}, {sdk.min.minor} "
+            f"sdk_version {sdk.sdk.major}, {sdk.sdk.minor}",
         )
 
 

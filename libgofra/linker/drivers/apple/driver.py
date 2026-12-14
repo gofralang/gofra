@@ -3,20 +3,16 @@ from pathlib import Path
 from shlex import split
 from typing import TYPE_CHECKING, Literal, assert_never, override
 
-from libgofra.driver.diagnostics import DiagnosticConsumer
+from libgofra.driver.diagnostics import DiagnosticSink
 from libgofra.linker.drivers.base import LinkerDriver
 from libgofra.linker.output_format import LinkerOutputFormat
-from libgofra.targets.apple_sdk import resolve_macos_sdk_version
+from libgofra.platforms.darwin import get_macos_deployment_version, get_syslibroot
 from libgofra.targets.target import Target
 
 from .architectures import apple_linker_architecture_from_target
 from .output_format import (
     AppleLinkerOutputFormat,
     AppleLinkerOutputFormatKindFlag,
-)
-from .syslibroot import (
-    get_syslibroot_path,
-    syslibroot_is_required,
 )
 
 if TYPE_CHECKING:
@@ -54,7 +50,7 @@ class AppleLinkerDriver(LinkerDriver):
         config: "Config",
         output_format: LinkerOutputFormat,
         libraries_search_paths: list[Path],
-        diag: DiagnosticConsumer | None = None,
+        sink: DiagnosticSink,
     ) -> Sequence[str | Path]:
         executable = self._resolve_executable(config)
         assert executable
@@ -63,7 +59,7 @@ class AppleLinkerDriver(LinkerDriver):
             config,
             output_format,
             libraries_search_paths,
-            diag=diag,
+            sink=sink,
         )
 
         return [executable, *objects, "-o", output, *flags]
@@ -73,7 +69,7 @@ class AppleLinkerDriver(LinkerDriver):
         config: "Config",
         output_format: LinkerOutputFormat,
         libraries_search_paths: list[Path],
-        diag: DiagnosticConsumer | None = None,
+        sink: DiagnosticSink,
     ) -> list[str | Path]:
         macho_format = {
             LinkerOutputFormat.LIBRARY: AppleLinkerOutputFormat.SHARED_LIBRARY,
@@ -88,12 +84,11 @@ class AppleLinkerDriver(LinkerDriver):
         libraries = config.linker.libraries.copy()
         if is_system_library_dependant and "System" not in libraries:
             libraries.append("System")
-        syslibroot = (
-            get_syslibroot_path(diag)
-            if syslibroot_is_required(libraries, macho_format)
-            else None
-        )
-        apple_sdk_version = resolve_macos_sdk_version()
+
+        sdk = "macosx"
+        syslibroot = self._get_syslibroot(sdk, libraries, macho_format, sink)
+
+        apple_sdk_version = get_macos_deployment_version(sink=sink)
         architecture = apple_linker_architecture_from_target(config.target)
 
         entry = config.linker.entry_point
@@ -137,20 +132,42 @@ class AppleLinkerDriver(LinkerDriver):
         flags.extend(format_kind_flags)
 
         if apple_sdk_version:
-            platform_version = (
-                "macos",
-                apple_sdk_version.min_version,
-                apple_sdk_version.sdk_version,
+            flags.extend(
+                (
+                    "-platform_version",
+                    apple_sdk_version.target,
+                    str(apple_sdk_version.min),
+                    str(apple_sdk_version.sdk),
+                ),
             )
-            platform, min_version, sdk_version = platform_version
-            platform_version_flag = (
-                platform,
-                str(round(min_version, 2)),
-                str(round(sdk_version, 2)),
-            )
-            flags.extend(("-platform_version", *platform_version_flag))
 
         return flags
+
+    def _get_syslibroot(
+        self,
+        sdk: str,
+        libraries: list[str],
+        macho_format: AppleLinkerOutputFormat,
+        sink: DiagnosticSink,
+    ) -> Path | None:
+        return (
+            get_syslibroot(sdk=sdk, sink=sink)
+            if self._syslibroot_is_required(libraries, macho_format)
+            else None
+        )
+
+    def _syslibroot_is_required(
+        self,
+        libraries: Iterable[str],
+        output_format: AppleLinkerOutputFormat,
+    ) -> bool:
+        """Syslibroot is not required for non executables/dylibs and *possibly* while linking with most of the libraries."""
+        if output_format in (
+            AppleLinkerOutputFormat.OBJECT_FILE,
+            AppleLinkerOutputFormat.SHARED_LIBRARY,
+        ):
+            return False
+        return bool(libraries)
 
 
 def _get_output_format_flag(

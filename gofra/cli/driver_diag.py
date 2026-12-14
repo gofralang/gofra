@@ -4,10 +4,10 @@ from pathlib import Path
 from time import perf_counter_ns
 
 from gofra.cli.output import cli_message
-from libgofra.driver.diagnostics import DiagnosticConsumer
+from libgofra.driver.diagnostics import DiagnosticSink
 
 
-class CliDiagnosticConsumer(DiagnosticConsumer):
+class CliDiagnosticSink(DiagnosticSink):
     def __init__(self, *, verbose: bool, show_commands: bool) -> None:
         self._verbose = verbose
         self._show_commands = show_commands

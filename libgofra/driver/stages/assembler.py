@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 from libgofra.assembler import assemble_object_files
 from libgofra.driver.artifact import AssemblyArtifact, ObjectArtifact
-from libgofra.driver.diagnostics import DiagnosticConsumer
+from libgofra.driver.diagnostics import DiagnosticSink
 from libgofra.driver.layout import BuildLayout
 from libgofra.driver.request import CompilationRequest
 
@@ -14,7 +14,7 @@ def driver_run_assembler_stage(
     request: CompilationRequest,
     layout: BuildLayout,
     assembly: AssemblyArtifact,
-    diag: DiagnosticConsumer,
+    sink: DiagnosticSink,
 ) -> ObjectArtifact:
     if not request.output_format.needs_assembler:
         return ObjectArtifact(
@@ -25,13 +25,13 @@ def driver_run_assembler_stage(
 
     modules_objects: dict[Path, Path] = {}
     root_module = assembly.frontend.root
-    with diag.timer("Assembler"):
+    with sink.timer("Assembler"):
         modules_objects[root_module.path] = layout.root_object
 
         for mod in root_module.visit_dependencies(include_self=False):
             modules_objects[mod.path] = layout.module_object(mod)
 
-        diag.info(f"Calling assembler for batch of {len(modules_objects)} artifacts...")
+        sink.info(f"Calling assembler for batch of {len(modules_objects)} artifacts...")
 
         assembly_targets = [
             (assembly.modules_assembly[mod_path], mod_object_path)
@@ -42,7 +42,7 @@ def driver_run_assembler_stage(
             config=request.config,
         )
         for result in results:
-            diag.command(result.raw_command)
+            sink.command(result.raw_command)
 
     return ObjectArtifact(
         assembly=assembly,

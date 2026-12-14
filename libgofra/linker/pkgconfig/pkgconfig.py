@@ -4,13 +4,13 @@ from pathlib import Path
 from shutil import which
 from subprocess import DEVNULL, PIPE, run
 
-from libgofra.driver.diagnostics import DiagnosticConsumer
+from libgofra.driver.diagnostics import DiagnosticSink
 
 
 @lru_cache(maxsize=128)
 def pkgconfig_get_library_search_paths(
     library: str,
-    diag: DiagnosticConsumer | None = None,
+    sink: DiagnosticSink | None = None,
 ) -> list[Path] | None:
     """Get linker library search paths using `pkg-config` (e.g `--libs` yielding -l/-L flags) if it is installed in system."""
     if not which("pkg-config"):
@@ -26,8 +26,8 @@ def pkgconfig_get_library_search_paths(
         stdout=PIPE,
         stderr=DEVNULL,
     )
-    if diag:
-        diag.command(command)
+    if sink:
+        sink.command(command)
 
     linker_flags = process.stdout.split()
     return [
@@ -40,12 +40,12 @@ def resolve_library_search_paths(
     libraries: Iterable[str],
     *,
     resolve_with_pkgconfig: bool,
-    diag: DiagnosticConsumer | None = None,
+    sink: DiagnosticSink | None = None,
 ) -> list[Path]:
     libraries_search_paths = list(explicit_paths)
     if resolve_with_pkgconfig:
         for library in libraries:
-            if paths := pkgconfig_get_library_search_paths(library, diag):
+            if paths := pkgconfig_get_library_search_paths(library, sink):
                 libraries_search_paths += paths
 
     return libraries_search_paths
