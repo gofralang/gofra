@@ -67,6 +67,5 @@ class LLVMMcAssemblerDriver(AssemblerDriver):
 
         if config.assembler.debug_symbols:
             command.append("-g")
-            command.append("-gdwarf-4")
 
         return command

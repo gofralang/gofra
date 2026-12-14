@@ -37,4 +37,5 @@ class LinkerConfig:
         "auto",
         "apple-ld",
         "gnu-ld",
+        "msvc",
     ] = "auto"
