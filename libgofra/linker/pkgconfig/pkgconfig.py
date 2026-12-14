@@ -14,6 +14,7 @@ def pkgconfig_get_library_search_paths(
         # `pkg-config` is not installed / misconfigured in system - cannot use that
         return None
 
+    # TODO(@kirillzhosul): logging
     command = ("pkg-config", "--libs", library)
     process = run(
         command,

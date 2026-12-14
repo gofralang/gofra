@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal, assert_never
+from typing import assert_never
 
 from libgofra.codegen.config import CodegenConfig
 from libgofra.config.model import (
@@ -17,7 +17,6 @@ from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.request import CompilationRequest, DriverOutputFormat
 from libgofra.features.flags import FeatureFlags
 from libgofra.linker.output_format import LinkerOutputFormat
-from libgofra.linker.profile import LinkerProfile
 from libgofra.linter.config import LintConfig
 from libgofra.optimizer.config import OptimizerConfig
 from libgofra.targets.target import Target
@@ -89,8 +88,6 @@ class BuildArguments:
 
     target: Target
 
-    lint_config: LintConfig
-
     build_cache_dir: Path
     delete_build_cache: bool
 
@@ -100,22 +97,14 @@ class BuildArguments:
 
     runtime_array_oob_checks: bool
 
-    linker_profile: LinkerProfile
-    linker_additional_flags: list[str]
-    linker_libraries: list[str]
-    linker_libraries_search_paths: list[Path]
-    linker_backend: Literal["gnu-ld", "apple-ld"] | None
-    linker_resolve_libraries_with_pkgconfig: bool
-    linker_executable: Path | None
-
     debug_symbols: bool
+
+    linter: LintConfig
     optimizer: OptimizerConfig
-
-    codegen_config: CodegenConfig
-
+    codegen: CodegenConfig
     features: FeatureFlags
-
     assembler: AssemblerConfig
+    linker: LinkerConfig
 
     def to_compilation_request(self) -> CompilationRequest:
         return CompilationRequest(
@@ -130,26 +119,18 @@ class BuildArguments:
     def to_config(self) -> Config:
         return Config(
             target=self.target,
-            linter=self.lint_config,
-            codegen=self.codegen_config,
+            linter=self.linter,
+            codegen=self.codegen,
             features=self.features,
             optimizer=self.optimizer,
+            linker=self.linker,
+            assembler=self.assembler,
             build=BuildConfig(
                 entry_point=self.executable_entry_point,
             ),
             runtime=RuntimeConfig(
                 oob_checks=self.runtime_array_oob_checks,
             ),
-            linker=LinkerConfig(
-                profile=self.linker_profile,
-                additional_flags=self.linker_additional_flags,
-                libraries=self.linker_libraries,
-                libraries_search_paths=self.linker_libraries_search_paths,
-                backend=self.linker_backend,
-                resolve_libraries_with_pkgconfig=self.linker_resolve_libraries_with_pkgconfig,
-                executable=self.linker_executable,
-            ),
-            assembler=self.assembler,
             cache=CacheConfig(
                 build_cache_dir=self.build_cache_dir,
                 delete_build_cache=self.delete_build_cache,

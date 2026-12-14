@@ -232,8 +232,6 @@ def compile_case(  # noqa: PLR0913
         "-cd",
         str(cache),
         "-dc",
-        "--linker-profile",
-        "production",
         "-v",
     ]
     for include in include_paths:

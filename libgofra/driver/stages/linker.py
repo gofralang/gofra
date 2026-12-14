@@ -13,14 +13,13 @@ def driver_run_linker_stage(
         return None
 
     with diag.timer("Linker"):
-        linker_process = link_object_files(
+        result = link_object_files(
             config=request.config,
             objects=artifact.modules_objects.values(),
             output=request.output_filepath,
             output_format=request.output_format.to_linker_output_format(),
         )
-        diag.command(linker_process.args)
-        linker_process.check_returncode()
+        diag.command(result.raw_command)
 
     if request.output_format == DriverOutputFormat.EXECUTABLE:
         return ExecutableArtifact(

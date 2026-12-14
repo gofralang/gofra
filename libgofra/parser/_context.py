@@ -76,7 +76,8 @@ class ParserContext:
     # goal of this callback to load specified named import and inject as dependency
     # both scope and parser itself is not responsible for loading near modules
     on_import_request: Callable[[ParserContext, ImportRequest], None] = field(
-        repr=False, kw_only=True
+        repr=False,
+        kw_only=True,
     )
 
     # Resulting operators from parsing

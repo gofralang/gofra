@@ -76,7 +76,6 @@ from .variable_accessor import try_parse_variable_accessor_expr
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
-    from pathlib import Path
 
     from libgofra.config.model import Config
     from libgofra.frontend.modules.loader import ImportRequest

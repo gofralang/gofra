@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, assert_never, cast
+from typing import TYPE_CHECKING, assert_never, cast
 
 from gofra.cli.commands.build.arguments import BuildArguments, BuildOutputFormat
 from gofra.cli.error_handler import cli_gofra_error_handler
@@ -9,7 +9,7 @@ from gofra.cli.output import cli_fatal_abort
 from libgofra.assembler import AssemblerConfig
 from libgofra.codegen.config import CodegenConfig
 from libgofra.features.flags import FeatureFlags
-from libgofra.linker.profile import LinkerProfile
+from libgofra.linker.config import LinkerConfig
 from libgofra.linter.config import LintConfig
 from libgofra.linter.diagnostics import LintLevel
 from libgofra.linter.registry import get_default_registry
@@ -37,17 +37,14 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
     definitions = _process_definitions(args)
     include_paths = _process_include_paths(args)
     output = _process_output_path(source_filepath, args, target)
-    linker_profile = _process_linker_profile(args)
-    linker_libraries_search_paths = _process_linker_libraries_search_paths(args)
-    linker_executable = _process_linker_executable(args)
-    linker_backend = _process_linker_backend(args)
     output_format = _process_output_format(args)
 
     optimizer = _process_optimizer_config(args, output_format)
-    codegen_config = _process_codegen_config(args, optimizer)
+    codegen = _process_codegen_config(args, optimizer)
     lint_config = _process_lint_config(args)
 
     assembler = _process_assembler_config(args)
+    linker = _process_linker_config(args)
     with cli_gofra_error_handler():
         # TODO(@kirillzhosul): remove from there an handler
         features = _features_from_args(args)
@@ -66,27 +63,36 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
         output_file_is_specified=bool(args.output),
         output_format=output_format,
         build_cache_dir=Path(args.cache_dir),
-        target=target,
         definitions=definitions,
         include_paths=include_paths,
-        features=features,
-        linker_profile=linker_profile,
-        optimizer=optimizer,
-        linker_executable=linker_executable,
-        linker_libraries=cast("list[str]", args.linker_libraries),
-        linker_backend=linker_backend,
-        linker_additional_flags=cast("list[str]", args.linker_additional_flags),
-        linker_libraries_search_paths=linker_libraries_search_paths,
-        linker_resolve_libraries_with_pkgconfig=bool(
-            args.linker_resolve_libraries_with_pkgconfig,
-        ),
         cli_debug_user_friendly_errors=bool(args.cli_debug_user_friendly_errors),
-        lint_config=lint_config,
-        codegen_config=codegen_config,
         runtime_array_oob_checks=bool(args.runtime_array_oob_checks),
         call_graph_only=bool(args.call_graph_only),
         executable_entry_point=args.executable_entry_point,
+        target=target,
+        features=features,
+        optimizer=optimizer,
+        linker=linker,
+        codegen=codegen,
+        linter=lint_config,
         assembler=assembler,
+    )
+
+
+def _process_linker_config(args: Namespace) -> LinkerConfig:
+    linker_executable = _process_linker_executable(args)
+    linker_libraries_search_paths = _process_linker_libraries_search_paths(args)
+
+    return LinkerConfig(
+        additional_flags=cast("list[str]", args.linker_additional_flags),
+        libraries=cast("list[str]", args.linker_libraries),
+        libraries_search_paths=linker_libraries_search_paths,
+        driver=args.linker_driver,
+        executable=linker_executable,
+        resolve_libraries_with_pkgconfig=bool(
+            args.linker_resolve_libraries_with_pkgconfig,
+        ),
+        entry_point=None,
     )
 
 
@@ -100,27 +106,8 @@ def _process_assembler_config(args: Namespace) -> AssemblerConfig:
     )
 
 
-def _process_linker_profile(args: Namespace) -> LinkerProfile:
-    """Process linker profile into suitable enum."""
-    return (
-        LinkerProfile.DEBUG
-        if args.linker_profile == "debug"
-        else LinkerProfile.PRODUCTION
-    )
-
-
 def _process_linker_libraries_search_paths(args: Namespace) -> list[Path]:
     return [Path(f) for f in args.linker_libraries_search_paths]
-
-
-def _process_linker_backend(
-    args: Namespace,
-) -> Literal["gnu-ld", "apple-ld"] | None:
-    """Validate and process linker backend as type safe value."""
-    assert args.linker_backend in ("gnu-ld", "apple-ld", None)
-    args.linker_backend = args.linker_backend
-
-    return args.linker_backend
 
 
 def _features_from_args(args: Namespace) -> FeatureFlags:

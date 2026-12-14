@@ -1,24 +1,22 @@
+import os
 from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
 from subprocess import run
 
-from libgofra.linker.apple.output_format import AppleLinkerOutputFormat
+from .output_format import AppleLinkerOutputFormat
 
 # By default system library root is located here (`xcrun -sdk macosx --show-sdk-path`)
 SYSLIBROOT_DEFAULT_PATH = Path("/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk")
 SYSLIBROOT_XCRUN_GET_COMMAND = ("/usr/bin/xcrun", "-sdk", "macosx", "--show-sdk-path")
 
-# We use explicit `-Z` flag so we explicitly propagate these search paths.
-APPLE_LINKER_DEFAULT_LIBRARIES_SEARCH_PATHS = [
-    Path("/usr/lib"),
-    Path("/usr/local/lib"),
-]
-
 
 @lru_cache(maxsize=1)
 def get_syslibroot_path() -> Path:
     """Get `syslibroot` path flag for linker. Do not call `xcrun` multiple times."""
+    if sdkroot := os.environ.get("SDKROOT"):
+        return Path(sdkroot)
+
     if SYSLIBROOT_DEFAULT_PATH.exists():
         return SYSLIBROOT_DEFAULT_PATH
 

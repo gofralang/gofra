@@ -9,7 +9,6 @@ from gofra.cli.output import cli_message
 from gofra.execution import execute_native_binary_executable
 from gofra.testkit.errors import (
     TestkitExpectedExitCodeMustBeIntError,
-    TestkitInternalLinkerError,
 )
 from libgofra.assembler import assemble_object_files
 from libgofra.codegen.generator import codegen_generate_code
@@ -23,7 +22,6 @@ from libgofra.lexer.tokens import TokenType
 from libgofra.linker.config import LinkerConfig
 from libgofra.linker.linker import link_object_files
 from libgofra.linker.output_format import LinkerOutputFormat
-from libgofra.linker.profile import LinkerProfile
 from libgofra.optimizer.config import build_default_optimizer_config_from_level
 from libgofra.optimizer.pipeline import create_optimizer_pipeline
 from libgofra.preprocessor.macros.registry import MacrosRegistry
@@ -78,14 +76,12 @@ def toolchain_assemble_executable(
         config=config,
     )
 
-    linker_process = link_object_files(
+    _ = link_object_files(
         objects=[artifact_object_file],
         output=artifact_path,
         output_format=LinkerOutputFormat.EXECUTABLE,
         config=config,
     )
-    if linker_process.returncode:
-        raise FatalError(TestkitInternalLinkerError())
     return artifact_path
 
 
@@ -101,7 +97,6 @@ def evaluate_test_case(
     config = Config(
         target=build_target,
         linker=LinkerConfig(
-            profile=LinkerProfile.DEBUG,
             libraries_search_paths=[],
             libraries=[],
             additional_flags=[],

@@ -337,15 +337,6 @@ def add_linker_group(parser: ArgumentParser) -> None:
     )
 
     group.add_argument(
-        "--linker-profile",
-        dest="linker_profile",
-        required=False,
-        default="debug",
-        choices=["debug", "production"],
-        help="Configures some underlying linker tools to use that profile. Default to DEBUG",
-    )
-
-    group.add_argument(
         "--linker-flag",
         "-alf",
         dest="linker_additional_flags",
@@ -368,13 +359,13 @@ def add_linker_group(parser: ArgumentParser) -> None:
     )
 
     group.add_argument(
-        "--linker-backend",
+        "--linker-driver",
         type=str,
         required=False,
-        default=None,
-        dest="linker_backend",
-        help="Linker backend to use (e.g linker)",
-        choices=["gnu-ld", "apple-ld"],
+        default="auto",
+        dest="linker_driver",
+        help="Linker driver to use (e.g linker)",
+        choices=["auto", "gnu-ld", "apple-ld"],
     )
 
     group.add_argument(

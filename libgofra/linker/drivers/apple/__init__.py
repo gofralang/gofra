@@ -9,3 +9,7 @@ I do not think it can be used outside of that workflow (even something like Linu
 According to that cross-compilation for Darwin targets is not possible, and must be done from Darwin (MacOS) host machine
 And by that, this linker uses native Darwin (and MacOS, like `xcrun`) possibilities and tools.
 """
+
+from .driver import AppleLinkerDriver
+
+__all__ = ["AppleLinkerDriver"]
