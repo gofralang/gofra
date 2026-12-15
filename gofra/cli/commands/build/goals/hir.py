@@ -9,6 +9,7 @@ from libgofra.diagnostics.fatal import FatalError
 from libgofra.frontend.modules.loader import load_module_graph
 from libgofra.hir.function import Function
 from libgofra.hir.operator import FunctionCallOperand, Operator, OperatorType
+from libgofra.hir.variable import Variable
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.preprocessor.macros.registry import registry_from_raw_definitions
 
@@ -131,6 +132,10 @@ def _emit_ir_operator(
                 func = operator.operand.get_name()
                 return print(f"{shift}{mod}.{func}()")
             return print(f"{shift}{operator.operand}()")
+        case OperatorType.PUSH_VARIABLE_VALUE | OperatorType.PUSH_VARIABLE_ADDRESS:
+            assert isinstance(operator.operand, Variable)
+            return print(f"{shift}{operator.type.name}<{operator.operand.name}>")
+
         case OperatorType.PUSH_FUNCTION_POINTER:
             if isinstance(operator.operand, FunctionCallOperand):
                 mod = operator.operand.module or ""

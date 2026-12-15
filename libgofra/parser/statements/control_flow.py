@@ -288,7 +288,7 @@ def consume_conditional_block_keyword_from_token(
         case Keyword.DO:
             if not context.has_context_stack():
                 raise FatalError(
-                    ParserNoWhileOrForBeforeDoError(do_token=token),
+                    ParserNoWhileOrForBeforeDoError(at=token.location),
                 )
 
             operator_while_idx, context_loop, compiler_loop_metadata = (
@@ -299,7 +299,7 @@ def consume_conditional_block_keyword_from_token(
                 OperatorType.CONDITIONAL_FOR,
             ):
                 raise FatalError(
-                    ParserNoWhileOrForBeforeDoError(do_token=token),
+                    ParserNoWhileOrForBeforeDoError(at=token.location),
                 )
 
             # Code below was used to deal with while only
@@ -311,7 +311,7 @@ def consume_conditional_block_keyword_from_token(
                 # as this prevents UB and not a proper error
                 raise FatalError(
                     ParserNoWhileConditionOperatorsError(
-                        while_token=context_loop.token,
+                        at=context_loop.token.location,
                     ),
                 )
 
@@ -373,7 +373,7 @@ def consume_conditional_block_keyword_from_token(
         case Keyword.END:
             if not context.has_context_stack():
                 raise FatalError(
-                    ParserEndWithoutContextError(end_token=token),
+                    ParserEndWithoutContextError(at=token.location),
                 )
 
             context_operator_idx, context_operator, loop_compiler_metadata = (
@@ -460,11 +460,11 @@ def consume_conditional_block_keyword_from_token(
                     if_body_size = context.current_operator - context_operator_idx - 2
                     if if_body_size == 0:
                         raise FatalError(
-                            ParserEmptyIfBodyError(if_token=context_operator.token),
+                            ParserEmptyIfBodyError(at=context_operator.token.location),
                         )
                 case OperatorType.CONDITIONAL_WHILE:
                     raise FatalError(
-                        ParserEndAfterWhileError(end_token=token),
+                        ParserEndAfterWhileError(at=token.location),
                     )
                 case OperatorType.CONDITIONAL_ELSE:
                     if_idx, if_op, _ = context.pop_context_stack()
@@ -763,11 +763,6 @@ def unwrap_for_operators_syntactical_sugar(
         OperatorType.PUSH_VARIABLE_VALUE,
         token=token,
         operand=qualifier.iterator,
-    )
-    context.push_new_operator(
-        OperatorType.STATIC_TYPE_CAST,
-        token=token,
-        operand=I64Type(),
     )
 
     assert isinstance(qualifier.iterable.type, ArrayType)

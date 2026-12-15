@@ -6,7 +6,7 @@ from enum import Enum, StrEnum
 class Stage(StrEnum):
     EXPERIMENTAL = "experimental"  # may change or disappear
     STABILIZING = "stabilizing"  # works, will become part of the language
-    DEPRECATED = "deprecated"  # will be removed
+    DEPRECATED = "deprecated"  # will be removed # noqa: vulture
 
 
 class Feature(Enum):

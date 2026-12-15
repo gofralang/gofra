@@ -6,7 +6,7 @@ from pathlib import Path
 @dataclass(frozen=True)
 class LinkerResult:
     in_files: Iterable[Path]
-    out_file: Path
+    out_file: Path  # noqa: vulture
 
     raw_command: Sequence[str | Path]
 

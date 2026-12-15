@@ -29,11 +29,11 @@ class ObjectArtifact(Artifact):
 
 @dataclass(frozen=True)
 class ExecutableArtifact(Artifact):
-    executable_path: Path
+    executable_path: Path  # noqa: vulture
     objects: ObjectArtifact
 
 
 @dataclass(frozen=True)
 class LibraryArtifact(Artifact):
-    library_path: Path
+    library_path: Path  # noqa: vulture
     objects: ObjectArtifact

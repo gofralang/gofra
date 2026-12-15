@@ -134,13 +134,9 @@ def _windows_sys_exit_epilogue(
     if not entry_point.has_return_value():
         push_integer_onto_stack(context, 0)
     # TODO(@kirillzhosul): review exit code on Windows
-    _win_resolve_import("kernel32.dll", "ExitProcess")
     function_call(
         context,
         name="ExitProcess",
         type_contract_in=[I64Type()],
         type_contract_out=VoidType(),
     )
-
-
-def _win_resolve_import(dll: str, func: str) -> None: ...

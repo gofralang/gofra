@@ -1,15 +1,8 @@
-from pathlib import Path
-
 import pytest
 
 from libgofra.diagnostics import FatalError
 from libgofra.features.feature import Feature
 from libgofra.features.flags import FeatureFlags
-from libgofra.lexer.tokens import TokenLocation
-
-
-def _loc() -> TokenLocation:
-    return TokenLocation(filepath=Path("t.gof"), line_number=0, col_number=0)
 
 
 def test_defaults_follow_enum() -> None:
@@ -57,20 +50,6 @@ def test_with_enabled_and_disabled_are_immutable() -> None:
     assert Feature.SLICES not in base
     assert Feature.SLICES in changed
     assert Feature.SLICES not in changed.with_disabled(Feature.SLICES)
-
-
-def test_validate_enabled_passes_when_enabled() -> None:
-    FeatureFlags().with_enabled(Feature.SLICES).validate_enabled(Feature.SLICES, _loc())
-
-
-def test_validate_enabled_raises_when_disabled() -> None:
-    with pytest.raises(FatalError) as exc:
-        FeatureFlags().validate_enabled(Feature.SLICES, _loc())
-    d = exc.value.diagnostic
-    assert d.code == "feature-not-enabled"
-    assert "slices" in d.message
-    assert d.help is not None
-    assert "--feature slices" in d.help
 
 
 def test_cli_names_unique() -> None:

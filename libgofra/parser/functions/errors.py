@@ -66,25 +66,6 @@ class ParserExpectedFunctionAfterFunctionModifiersError(DiagnosticSpec):
 
 
 @dataclass(frozen=True, slots=True)
-class ParserExpectedFunctionReturnTypeError(DiagnosticSpec):
-    code = "parser-expected-function-return-type"
-
-    at: TokenLocation
-
-    def message(self) -> str:
-        return "expected function return type"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "return type expected here", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("do you have an unfinished function definition?",)
-
-    def help(self) -> str | None:
-        return "add the return type after the parameter list"
-
-
-@dataclass(frozen=True, slots=True)
 class ParserFunctionNoNameError(DiagnosticSpec):
     code = "parser-function-no-name"
 

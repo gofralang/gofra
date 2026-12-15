@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from subprocess import PIPE, CalledProcessError, TimeoutExpired
 
+from gofra.cli.diagnostics.renderer import render_diagnostic_to_cli
+from gofra.cli.driver_diag import CliDiagnosticSink
 from gofra.cli.is_segmentation_fault import is_segmentation_fault
 from gofra.cli.output import cli_message
 from gofra.execution import execute_native_binary_executable
@@ -22,6 +24,8 @@ from libgofra.lexer.tokens import TokenType
 from libgofra.linker.config import LinkerConfig
 from libgofra.linker.linker import link_object_files
 from libgofra.linker.output_format import LinkerOutputFormat
+from libgofra.linter.registry import get_default_registry
+from libgofra.linter.runner import LintRunner
 from libgofra.optimizer.config import build_default_optimizer_config_from_level
 from libgofra.optimizer.pipeline import create_optimizer_pipeline
 from libgofra.preprocessor.macros.registry import MacrosRegistry
@@ -70,17 +74,20 @@ def toolchain_assemble_executable(
     )  # TODO(@kirillzhosul): no warnings
     if diagnostics.has_errors:
         raise FatalError(diagnostics.errors[0])
-
-    _ = assemble_object_files(
+    for d in diagnostics:
+        render_diagnostic_to_cli(d)
+    assemble_object_files(
         file_pairs=[(artifact_assembly_file, artifact_object_file)],
         config=config,
     )
 
-    _ = link_object_files(
+    # TODO(@kirillzhosul): calls internally to xcrun for each, and no logging conf
+    link_object_files(
         objects=[artifact_object_file],
         output=artifact_path,
         output_format=LinkerOutputFormat.EXECUTABLE,
         config=config,
+        sink=CliDiagnosticSink(verbose=False, show_commands=False),
     )
     return artifact_path
 
@@ -123,6 +130,8 @@ def evaluate_test_case(
         )
         if diagnostics.has_errors:
             raise FatalError(diagnostics.errors[0])  # noqa: TRY301
+        for d in diagnostics:
+            render_diagnostic_to_cli(d)
 
         # TODO(@kirillzhosul): proper on lint warning
         validate_type_safety(
@@ -130,6 +139,13 @@ def evaluate_test_case(
             on_lint_warning=None,
         )
 
+        runner = LintRunner(
+            registry=get_default_registry(),
+            config=config.linter,
+        )
+
+        for d in runner.check(module):
+            print(d)
         opt_level = 1 if args.aggressive_optimizations else 0
         pipeline = create_optimizer_pipeline(
             config=build_default_optimizer_config_from_level(level=opt_level),

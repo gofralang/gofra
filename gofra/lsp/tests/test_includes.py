@@ -67,11 +67,12 @@ def test_hover_of_an_include_path_shows_the_resolved_file(tmp_path: Path) -> Non
     helper = _helper(tmp_path)
     analysis = analyze_document(document)
 
+    assert analysis.module
     result = hover(analysis.module, document, _position())
 
     assert result is not None
-    assert '#include "./gofra_lsp_include_helper.gof"' in result["contents"]["value"]
-    assert str(helper.resolve()) in result["contents"]["value"]
+    assert '#include "./gofra_lsp_include_helper.gof"' in result["contents"]["value"]  # type: ignore  # noqa: PGH003
+    assert str(helper.resolve()) in result["contents"]["value"]  # type: ignore  # noqa: PGH003
 
 
 def test_definition_of_an_include_path_jumps_to_the_resolved_file(
@@ -81,6 +82,7 @@ def test_definition_of_an_include_path_jumps_to_the_resolved_file(
     helper = _helper(tmp_path)
     analysis = analyze_document(document)
 
+    assert analysis.module
     result = definition(analysis.module, document, _position())
 
     assert result is not None
@@ -91,16 +93,18 @@ def test_hover_of_an_unresolvable_include_path_reports_that(tmp_path: Path) -> N
     document = _document(MISSING_INCLUDE_SOURCE, tmp_path)
     analysis = analyze_document(document)
 
+    assert analysis.module
     result = hover(analysis.module, document, _position())
 
     assert result is not None
-    assert "Cannot resolve this include path." in result["contents"]["value"]
+    assert "Cannot resolve this include path." in result["contents"]["value"]  # type: ignore  # noqa: PGH003
 
 
 def test_definition_of_an_unresolvable_include_path_is_empty(tmp_path: Path) -> None:
     document = _document(MISSING_INCLUDE_SOURCE, tmp_path)
     analysis = analyze_document(document)
 
+    assert analysis.module
     result = definition(analysis.module, document, _position())
 
     assert result is None

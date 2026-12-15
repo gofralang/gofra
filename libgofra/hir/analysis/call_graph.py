@@ -30,9 +30,6 @@ class CallSite:
     # HIR operator (FUNCTION_CALL, PUSH_FUNCTION_POINTER)
     instruction: Operator
 
-    # Index of instruction within caller instruction set
-    instruction_idx: int
-
     @property
     def is_direct_call(self) -> bool:
         """True when call is direct call to desired callee."""
@@ -53,7 +50,7 @@ class CallGraphNode:
     incoming_edges: MutableSequence[CallSite] = field()
     outgoing_edges: MutableSequence[CallSite] = field()
 
-    @property
+    @property  # noqa: vulture
     def has_incoming_direct_calls(self) -> bool:
         return any(edge.is_direct_call for edge in self.incoming_edges)
 
@@ -75,7 +72,7 @@ class CallGraphNode:
     def is_root_node(self) -> bool:
         return not self.incoming_edges
 
-    @property
+    @property  # noqa: vulture
     def is_self_recursive(self) -> bool:
         return any(e.callee is self.function for e in self.outgoing_edges)
 
@@ -135,15 +132,10 @@ class CallGraph:
         module: Module,
         caller: Function,
     ) -> Generator[CallSite]:
-        for idx, operator in enumerate(caller.operators):
+        for operator in caller.operators:
             if (callee := self._get_operator_callee_if_call(module, operator)) is None:
                 continue
-            yield CallSite(
-                caller=caller,
-                callee=callee,
-                instruction=operator,
-                instruction_idx=idx,
-            )
+            yield CallSite(caller=caller, callee=callee, instruction=operator)
 
     def _get_operator_callee_if_call(
         self,

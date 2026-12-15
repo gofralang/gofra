@@ -49,10 +49,7 @@ class Target:
 
     # Based on triplet
     architecture: Literal["AMD64", "ARM64", "WASM32"]
-    vendor: Literal["unknown", "apple"]
     operating_system: Literal["Darwin", "Linux", "Windows", "None"]
-
-    cpu_pointer_width: Literal[8]
 
     endianness: Literal["little", "big"]
 
@@ -74,9 +71,7 @@ class Target:
                     status="stable",
                     triplet=triplet,
                     architecture="AMD64",
-                    vendor="apple",
                     operating_system="Darwin",
-                    cpu_pointer_width=8,
                     file_executable_suffix="",
                     file_library_static_suffix=".a",
                     file_library_dynamic_suffix=".dylib",
@@ -88,10 +83,8 @@ class Target:
                 return Target(
                     status="stable",
                     triplet=triplet,
-                    vendor="apple",
                     architecture="ARM64",
                     operating_system="Darwin",
-                    cpu_pointer_width=8,
                     file_executable_suffix="",
                     file_library_static_suffix=".a",
                     file_library_dynamic_suffix=".dylib",
@@ -103,10 +96,8 @@ class Target:
                 return Target(
                     status="experimental",
                     triplet=triplet,
-                    vendor="unknown",
                     architecture="AMD64",
                     operating_system="Windows",
-                    cpu_pointer_width=8,
                     file_executable_suffix=".exe",
                     file_library_static_suffix=".lib",
                     file_library_dynamic_suffix=".dll",
@@ -118,10 +109,8 @@ class Target:
                 return Target(
                     status="experimental",
                     triplet=triplet,
-                    vendor="unknown",
                     architecture="AMD64",
                     operating_system="Linux",
-                    cpu_pointer_width=8,
                     file_executable_suffix="",
                     file_library_static_suffix=".a",
                     file_library_dynamic_suffix=".so",
@@ -133,10 +122,8 @@ class Target:
                 return Target(
                     status="experimental",
                     triplet=triplet,
-                    vendor="unknown",
                     architecture="WASM32",
                     operating_system="None",
-                    cpu_pointer_width=8,
                     file_executable_suffix=".wasm",
                     file_library_static_suffix=".wasm",
                     file_library_dynamic_suffix=".wasm",

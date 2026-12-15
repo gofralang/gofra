@@ -9,10 +9,6 @@ class ImportedName:
     name: str
     alias: str | None = None
 
-    @property
-    def bound_as(self) -> str:
-        return self.alias or self.name
-
 
 @dataclass(frozen=False, slots=False)
 class ImportRequest:

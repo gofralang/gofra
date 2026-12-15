@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from libgofra.diagnostics import DiagnosticSpec, Label, Severity
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 
 
@@ -30,24 +30,6 @@ class ImportNotFound(DiagnosticSpec):
         return (
             "check the module path for typos or add its directory to the include paths"
         )
-
-
-@dataclass(frozen=True, slots=True)
-class DuplicateImport(DiagnosticSpec):
-    code = "duplicate-import"
-    severity = Severity.WARNING
-
-    path: Path
-    at: TokenLocation
-
-    def message(self) -> str:
-        return f"module '{self.path}' is already imported"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "repeated import is ignored", primary=True),)
-
-    def help(self) -> str | None:
-        return "remove the redundant import"
 
 
 @dataclass(frozen=True, slots=True)

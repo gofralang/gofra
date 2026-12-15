@@ -53,8 +53,8 @@ class Scope:
     def declare_variable(
         self,
         name: str,
-        variable: Variable,
-    ) -> Variable:
+        variable: Variable[Type],
+    ) -> Variable[Type]:
         assert self._lookup_local(name) is None
 
         self.variables[name] = variable

@@ -12,7 +12,6 @@ class AnsiColor:
     RED = "\033[91m"
     GREEN = "\033[92m"
     RESET = "\033[0m"
-    MAGENTA = "\033[95m"
     YELLOW = "\033[93m"
     CYAN = "\033[96m"
     GRAY = "\033[90m"

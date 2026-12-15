@@ -12,9 +12,6 @@ from typing import IO, Final
 #: Header that holds the length of the message body.
 CONTENT_LENGTH_HEADER: Final = "content-length"
 
-#: Separator between the headers and the body of a message.
-HEADER_SEPARATOR: Final = b"\r\n\r\n"
-
 # Diagnostic severities.
 SEVERITY_ERROR: Final = 1
 SEVERITY_WARNING: Final = 2
@@ -30,22 +27,22 @@ SYMBOL_KIND_CONSTANT: Final = 14
 SYMBOL_KIND_TYPE_PARAMETER: Final = 26
 
 # Completion item kinds.
-COMPLETION_KIND_TEXT: Final = 1
-COMPLETION_KIND_METHOD: Final = 2
+COMPLETION_KIND_TEXT: Final = 1  # noqa: vulture
+COMPLETION_KIND_METHOD: Final = 2  # noqa: vulture
 COMPLETION_KIND_FUNCTION: Final = 3
-COMPLETION_KIND_FIELD: Final = 5
+COMPLETION_KIND_FIELD: Final = 5  # noqa: vulture
 COMPLETION_KIND_VARIABLE: Final = 6
 COMPLETION_KIND_CLASS: Final = 7
-COMPLETION_KIND_MODULE: Final = 9
+COMPLETION_KIND_MODULE: Final = 9  # noqa: vulture
 COMPLETION_KIND_KEYWORD: Final = 14
 COMPLETION_KIND_CONSTANT: Final = 21
 COMPLETION_KIND_STRUCT: Final = 22
 
 # Error codes used in JSON-RPC error responses.
 ERROR_CODE_METHOD_NOT_FOUND: Final = -32601
-ERROR_CODE_INVALID_PARAMS: Final = -32602
-ERROR_CODE_INTERNAL_ERROR: Final = -32603
-ERROR_CODE_REQUEST_FAILED: Final = -32803
+ERROR_CODE_INVALID_PARAMS: Final = -32602  # noqa: vulture
+ERROR_CODE_INTERNAL_ERROR: Final = -32603  # noqa: vulture
+ERROR_CODE_REQUEST_FAILED: Final = -32803  # noqa: vulture
 
 
 def read_message(stream: IO[bytes]) -> dict[str, object] | None:

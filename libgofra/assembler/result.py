@@ -5,7 +5,7 @@ from pathlib import Path
 @dataclass(frozen=True)
 class AssemblyResult:
     in_file: Path
-    out_file: Path
+    out_file: Path  # noqa: vulture
 
     raw_command: list[str | Path]
 

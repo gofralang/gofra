@@ -228,45 +228,6 @@ class ParserEmptyIfBodyError(DiagnosticSpec):
 
 
 @dataclass(frozen=True, slots=True)
-class ParserVariableNameAlreadyDefinedAsVariableError(DiagnosticSpec):
-    code = "parser-variable-name-already-defined-as-variable"
-
-    at: TokenLocation
-    name: str
-
-    def message(self) -> str:
-        return f"variable '{self.name}' is already defined"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "redefinition here", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("variable names must be unique within their scope",)
-
-    def help(self) -> str | None:
-        return "rename the variable, or remove the previous definition"
-
-
-@dataclass(frozen=True, slots=True)
-class ParserTopLevelError(DiagnosticSpec):
-    code = "parser-top-level"
-
-    at: TokenLocation
-
-    def message(self) -> str:
-        return "entry point function cannot be external or inlined"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "entry point defined here", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("the entry point must be a normal (non-extern, non-inline) function",)
-
-    def help(self) -> str | None:
-        return "remove the 'extern' or 'inline' modifier from the entry point"
-
-
-@dataclass(frozen=True, slots=True)
 class ParserAddressOfTargetError(DiagnosticSpec):
     code = "parser-address-of-target"
 

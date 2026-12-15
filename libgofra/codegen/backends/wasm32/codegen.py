@@ -7,6 +7,7 @@ from collections.abc import (
 )
 from typing import IO, Literal, assert_never
 
+from libgofra.codegen.backends.base import CodeGeneratorBackend
 from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.backends.wasm32.memory import (
     wasm_pack_integer_to_memory,
@@ -58,11 +59,7 @@ from libgofra.types.primitive.integers import I64Type
 MUTABLE_CONST_NON_DATA_SYMBOLS = True
 
 
-class WASM32CodegenBackend:
-    target: Target
-    module: Module
-    _fd: IO[str]
-
+class WASM32CodegenBackend(CodeGeneratorBackend):
     symtable: MutableMapping[str, int]
     _symtable_next_offset: int = 0
 
@@ -86,6 +83,8 @@ class WASM32CodegenBackend:
         diagnostics: Diagnostics,
         config: CodegenConfig,
     ) -> None:
+        super().__init__(target, module, fd, diagnostics, config)
+
         assert target.architecture == "WASM32"
         assert not module.dependencies, "Not implemented"
 
@@ -110,7 +109,6 @@ class WASM32CodegenBackend:
         self.diagnostics = diagnostics
         self.target = target
         self.module = module
-        self._fd = fd
 
         self.symtable = {}
         self._symtable_next_offset = 0
@@ -350,7 +348,7 @@ class WASM32CodegenBackend:
             (CommentNode,) if self.config.no_compiler_comments else None
         )
         s_node = module.build(skipped_sexpr_types=skipped_sexpr_types)
-        self._fd.write(s_node)
+        self.fd.write(s_node)
 
     def build_spilled_stack_vars_slots(self) -> Generator[DataNode]:
         # TODO: Although, stack variables are un-initialized this behavior now is undocumented

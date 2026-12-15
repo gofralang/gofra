@@ -53,6 +53,3 @@ class CompilationRequest:
     config: Config
 
     definitions_location: TokenLocation = field(default_factory=TokenLocation.cli)
-
-    def deps_dir(self, root_artifact_path: Path) -> Path:
-        return root_artifact_path.parent / f"{self.source_filepath.stem}$deps"
