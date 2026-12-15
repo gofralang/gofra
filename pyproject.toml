@@ -34,6 +34,8 @@ exclude = ["gofra/testkit"]
 [tool.poetry.group.dev.dependencies]
 ruff = "^0.16.1"
 pytest = "^9.0.1"
+vulture = "^2.16"
+pyright = "^1.1.414"
 
 [tool.ruff.lint]
 select = ["ALL"]
