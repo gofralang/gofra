@@ -8,12 +8,26 @@ from libgofra.hir.variable import Variable, VariableScopeClass, VariableStorageC
 from libgofra.lexer.keywords import Keyword
 from libgofra.lexer.tokens import Token, TokenLocation, TokenType
 from libgofra.parser._context import ParserContext
+from libgofra.parser.errors.else_without_context import ElseWithoutContextError
+from libgofra.parser.errors.else_without_if import ElseWithoutIfError
+from libgofra.parser.errors.expected_in_keyword import ExpectedInKeywordError
+from libgofra.parser.errors.for_iterator_is_not_identifier import (
+    ForIteratorIsNotIdentifierError,
+)
+from libgofra.parser.errors.for_range_bound_invalid_type import (
+    ForRangeBoundHasInvalidTypeError,
+)
+from libgofra.parser.errors.invalid_for_range_qualifier import (
+    InvalidForRangeQualifierError,
+)
+from libgofra.parser.errors.iterable_is_not_array import IterableIsNotArrayError
 from libgofra.parser.exceptions import (
     ParserEmptyIfBodyError,
     ParserEndAfterWhileError,
     ParserEndWithoutContextError,
     ParserNoWhileConditionOperatorsError,
     ParserNoWhileOrForBeforeDoError,
+    ParserUnknownIdentifierError,
 )
 from libgofra.types._base import Type
 from libgofra.types.composite.array import ArrayType
@@ -37,67 +51,6 @@ class RangeQualifierRange:
 
 
 type RangeQualifier = RangeQualifierForeach | RangeQualifierRange
-
-
-@dataclass(frozen=True, slots=True)
-class ElseWithoutContextError(DiagnosticSpec):
-    code = "else-without-context"
-
-    at: TokenLocation
-
-    def message(self) -> str:
-        return "'else' without an enclosing conditional context"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "'else' used here", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("'else' must follow an 'if' block",)
-
-    def help(self) -> str | None:
-        return "add a preceding 'if' block, or remove the 'else'"
-
-
-@dataclass(frozen=True, slots=True)
-class ElseWithoutIfError(DiagnosticSpec):
-    code = "else-without-if"
-
-    at: TokenLocation
-
-    def message(self) -> str:
-        return "'else' without an 'if'"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "'else' used here", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("'else' can only follow an 'if' block",)
-
-    def help(self) -> str | None:
-        return "place the 'else' immediately after an 'if' block"
-
-
-@dataclass(frozen=True, slots=True)
-class ForIteratorIsNotIdentifierError(DiagnosticSpec):
-    code = "for-iterator-is-not-identifier"
-
-    token_type_name: str
-    at: TokenLocation
-
-    def message(self) -> str:
-        return (
-            f"'for' loop expected an identifier as the iterator, "
-            f"got '{self.token_type_name}'"
-        )
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "not an identifier", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("the 'for' loop iterator must be an identifier",)
-
-    def help(self) -> str | None:
-        return "use an identifier as the 'for' loop iterator"
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,112 +78,6 @@ class ForIteratorConflictsWithNonI64VariableError(DiagnosticSpec):
 
 
 @dataclass(frozen=True, slots=True)
-class ExpectedInKeywordError(DiagnosticSpec):
-    code = "expected-in-keyword"
-
-    token_type_name: str
-    at: TokenLocation
-
-    def message(self) -> str:
-        return f"expected 'in' keyword in 'for' block, got '{self.token_type_name}'"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "'in' expected here", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("'for' loops are written as `for <name> in <range>`",)
-
-    def help(self) -> str | None:
-        return "add the 'in' keyword after the iterator name"
-
-
-@dataclass(frozen=True, slots=True)
-class UnknownVariableInForLoopError(DiagnosticSpec):
-    code = "unknown-variable-in-for-loop"
-
-    name: str
-    at: TokenLocation
-
-    def message(self) -> str:
-        return f"unknown variable '{self.name}' in 'for' loop"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, f"unknown variable '{self.name}'", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("the variable must be defined before it can be used",)
-
-    def help(self) -> str | None:
-        return "declare the variable, or check the spelling"
-
-
-@dataclass(frozen=True, slots=True)
-class ForRangeBoundHasInvalidTypeError(DiagnosticSpec):
-    code = "for-range-bound-has-invalid-type"
-
-    name: str
-    at: TokenLocation
-    holder_type_name: str
-
-    def message(self) -> str:
-        return (
-            f"range bound '{self.name}' has type '{self.holder_type_name}', "
-            f"expected i64 or an array"
-        )
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "range bound used here", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("range bounds must be i64 or array types",)
-
-    def help(self) -> str | None:
-        return "use an i64 value or an array as the range bound"
-
-
-@dataclass(frozen=True, slots=True)
-class StackLocatedIterableProhibitedError(DiagnosticSpec):
-    code = "stack-located-iterable-prohibited"
-
-    at: TokenLocation
-
-    def message(self) -> str:
-        return "cannot use a stack-located value as the iterable"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "stack-located iterable used here", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return (
-            "using a stack-located iterable currently leads to segmentation faults",
-        )
-
-    def help(self) -> str | None:
-        return "use a globally-located array as the iterable"
-
-
-@dataclass(frozen=True, slots=True)
-class IterableIsNotArrayError(DiagnosticSpec):
-    code = "iterable-is-not-array"
-
-    name: str
-    at: TokenLocation
-    holder_type_name: str
-
-    def message(self) -> str:
-        return f"'{self.name}' has type '{self.holder_type_name}', expected an array"
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "iterable used here", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("the iterable in a 'for-each' loop must be an array",)
-
-    def help(self) -> str | None:
-        return "use an array as the iterable"
-
-
-@dataclass(frozen=True, slots=True)
 class ConstantIterableProhibitedError(DiagnosticSpec):
     code = "constant-iterable-prohibited"
 
@@ -248,29 +95,6 @@ class ConstantIterableProhibitedError(DiagnosticSpec):
 
     def help(self) -> str | None:
         return "use a non-const array as the iterable"
-
-
-@dataclass(frozen=True, slots=True)
-class InvalidForRangeQualifierError(DiagnosticSpec):
-    code = "invalid-for-range-qualifier"
-
-    token_type_name: str
-    at: TokenLocation
-
-    def message(self) -> str:
-        return (
-            f"'for' loop expects an integer or an identifier as the range "
-            f"qualifier, got '{self.token_type_name}'"
-        )
-
-    def labels(self) -> Sequence[Label]:
-        return (Label(self.at, "invalid range qualifier", primary=True),)
-
-    def notes(self) -> Sequence[str]:
-        return ("the range qualifier must be an integer or an identifier",)
-
-    def help(self) -> str | None:
-        return "use an integer or an identifier as the range qualifier"
 
 
 def consume_conditional_block_keyword_from_token(
@@ -337,15 +161,11 @@ def consume_conditional_block_keyword_from_token(
             )
         case Keyword.ELSE:
             if not context.has_context_stack():
-                raise FatalError(
-                    ElseWithoutContextError(at=token.location),
-                )
+                raise FatalError(ElseWithoutContextError(at=token.location))
 
             if_idx, if_operator, _ = context.context_stack[-1]  # peek
             if if_operator.type != OperatorType.CONDITIONAL_IF:
-                raise FatalError(
-                    ElseWithoutIfError(at=token.location),
-                )
+                raise FatalError(ElseWithoutIfError(at=token.location))
 
             context.push_new_operator(
                 type=OperatorType.CONDITIONAL_ELSE,
@@ -547,8 +367,8 @@ def parse_for_range_qualifier(
             range_from_qualifier = context.scope.lookup(range_from_qualifier_name)
             if not range_from_qualifier:
                 raise FatalError(
-                    UnknownVariableInForLoopError(
-                        name=range_from_qualifier_name,
+                    ParserUnknownIdentifierError(
+                        identifier=range_from_qualifier_name,
                         at=token.location,
                     ),
                 )
@@ -570,16 +390,12 @@ def parse_for_range_qualifier(
 
             if not iterable:
                 raise FatalError(
-                    UnknownVariableInForLoopError(
-                        name=iterable_identifier_name,
+                    ParserUnknownIdentifierError(
+                        identifier=iterable_identifier_name,
                         at=iterable_identifier_tok.location,
                     ),
                 )
             assert isinstance(iterable, Variable)
-            if iterable.storage_class == VariableStorageClass.STACK:
-                raise FatalError(
-                    StackLocatedIterableProhibitedError(at=token.location),
-                )
             if not isinstance(iterable.type, ArrayType):
                 raise FatalError(
                     IterableIsNotArrayError(
@@ -646,8 +462,8 @@ def parse_for_range_qualifier(
         range_to_qualifier = context.scope.lookup(range_to_qualifier_name)
         if not range_to_qualifier:
             raise FatalError(
-                UnknownVariableInForLoopError(
-                    name=range_to_qualifier_name,
+                ParserUnknownIdentifierError(
+                    identifier=range_to_qualifier_name,
                     at=token.location,
                 ),
             )
