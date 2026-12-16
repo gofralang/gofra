@@ -653,7 +653,7 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                     f"Function '{current_function.name}' cannot return without recursion. This will lead to infinite recursion loop. Recursive call at {operator.location}",
                 )
 
-            if function.attrs.no_return:
+            if function.attrs.no_return:  # noqa: SIM102
                 if operators[idx:]:
                     emit_unreachable_code_after_no_return_call_warning(
                         on_lint_warning,
@@ -662,10 +662,16 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                         unreachable_at=operators[idx].location,
                         callee=function,
                     )
-                return EmulatedTypeBlock(
-                    scope.types,
-                    reason="no-return-func-call",
-                )
+
+                # Previously, there was short-circuit
+                # but after some changes - we cannot ensure
+                # that underlying stages will receive fully type checked HIR
+                # so we still continue type checking these blocks
+                #
+                # return EmulatedTypeBlock(
+                #    scope.types,
+                #    reason="no-return-func-call",# noqa: ERA001
+                # )# noqa: ERA001
             if function.has_return_value():
                 scope.push_types(function.return_type)
 
