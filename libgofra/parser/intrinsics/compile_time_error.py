@@ -11,7 +11,7 @@ def parse_compile_time_error_rintrinsic(context: ParserContext, token: Token) ->
     context.expect_token(TokenType.STRING)
     message_tok = context.next_token()
     assert isinstance(message_tok.value, str)
-    if context.scope.is_global is None:
+    if context.scope.is_global:
         # If global scope - emit right now
         raise FatalError(
             UserDefinedCompileTimeError(

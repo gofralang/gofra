@@ -11,7 +11,8 @@ from libgofra.hir.operator import (
     OperatorType,
     StructAccessor,
 )
-from libgofra.lexer import Token
+from libgofra.lexer import Keyword, Token
+from libgofra.lexer.tokens import TokenType
 from libgofra.parser.errors.general_expect_token import ExpectedTokenByParserError
 from libgofra.parser.errors.top_level_expected_no_operators import (
     TopLevelExpectedNoOperatorsError,
@@ -30,7 +31,6 @@ if TYPE_CHECKING:
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
     from libgofra.hir.variable import Variable
-    from libgofra.lexer.tokens import TokenType
     from libgofra.parser.scope import Scope
     from libgofra.parser.statements.control_flow import RangeQualifier
     from libgofra.types._base import Type
@@ -174,6 +174,8 @@ class ParserContext:
         )
 
         for top_level_operator in self.operators:
+            if top_level_operator.type == OperatorType.COMPILE_TIME_ERROR:
+                continue
             self.report(TopLevelExpectedNoOperatorsError(top_level_operator))
         self.operators = []
 
