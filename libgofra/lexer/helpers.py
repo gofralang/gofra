@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from libgofra.lexer.errors.invalid_escape_sequence import InvalidEscapeSequenceError
+from libgofra.diagnostics.fatal import FatalError
+from libgofra.lexer.errors import InvalidEscapeSequenceError
 
 if TYPE_CHECKING:
     from libgofra.lexer.tokens import TokenLocation
@@ -73,7 +74,7 @@ def unescape_text_literal(text: str, *, at: TokenLocation) -> str:
             continue
 
         if idx + 1 >= length:
-            raise InvalidEscapeSequenceError(at=at, sequence=ESCAPE_SYMBOL)
+            raise FatalError(InvalidEscapeSequenceError(at=at, sequence=ESCAPE_SYMBOL))
 
         escaped = text[idx + 1]
 
@@ -86,9 +87,11 @@ def unescape_text_literal(text: str, *, at: TokenLocation) -> str:
             expected = {"x": 2, "u": 4, "U": 8}[escaped]
             digits = text[idx + 2 : idx + 2 + expected]
             if len(digits) != expected or not all(d in HEX_DIGITS for d in digits):
-                raise InvalidEscapeSequenceError(
-                    at=at,
-                    sequence=text[idx : idx + 2 + expected],
+                raise FatalError(
+                    InvalidEscapeSequenceError(
+                        at=at,
+                        sequence=text[idx : idx + 2 + expected],
+                    ),
                 )
             result.append(chr(int(digits, 16)))
             idx += 2 + expected
@@ -104,6 +107,8 @@ def unescape_text_literal(text: str, *, at: TokenLocation) -> str:
             idx = cursor
             continue
 
-        raise InvalidEscapeSequenceError(at=at, sequence=text[idx : idx + 2])
+        raise FatalError(
+            InvalidEscapeSequenceError(at=at, sequence=text[idx : idx + 2]),
+        )
 
     return "".join(result)

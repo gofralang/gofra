@@ -32,14 +32,6 @@ class TokenLocation:
         assert self.filepath is not None
         return f"'{self.filepath}:{self.line_number + 1}:{self.col_number + 1}'"
 
-    def shift_col_number(self, by: int) -> TokenLocation:
-        return TokenLocation(
-            line_number=self.line_number,
-            col_number=self.col_number + by,
-            filepath=self.filepath,
-            source=self.source,
-        )
-
     @classmethod
     def cli(cls, line_number: int = 0, col_number: int = 0) -> TokenLocation:
         """Create a location for command-line originated tokens."""

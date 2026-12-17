@@ -1,4 +1,3 @@
-import contextlib
 import sys
 from argparse import REMAINDER, ArgumentParser, Namespace, _SubParsersAction
 from dataclasses import dataclass
@@ -8,8 +7,8 @@ from gofra.cli.commands.build import groups
 from gofra.cli.commands.build.arguments import BuildArguments, BuildOutputFormat
 from gofra.cli.commands.build.goals.compile import cli_perform_compile_goal
 from gofra.cli.commands.build.parser import parse_cli_arguments
-from gofra.cli.driver_diag import CliDiagnosticConsumer
-from gofra.cli.errors.error_handler import cli_gofra_error_handler
+from gofra.cli.driver_diag import CliDiagnosticSink
+from gofra.cli.error_handler import cli_gofra_error_handler
 from gofra.cli.is_segmentation_fault import is_segmentation_fault
 from gofra.cli.output import cli_fatal_abort, cli_message
 from gofra.execution import execute_native_binary_executable
@@ -66,6 +65,8 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
     groups.add_logging_group(parser)
     groups.add_lint_group(parser)
 
+    groups.add_features_group(parser)
+
     groups.add_debug_group(parser)
     groups.add_preprocessor_group(parser)
     groups.add_cache_group(parser)
@@ -77,15 +78,18 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
     return parser
 
 
-def execute(args: RunArguments) -> NoReturn:
+def execute(args: RunArguments) -> NoReturn:  # noqa: RET503
     wrapper = cli_gofra_error_handler(
         debug_user_friendly_errors=args.parent.cli_debug_user_friendly_errors,
     )
 
     with wrapper:
         # Wrap goal into error handler as in unwraps errors into user-friendly ones (except internal ones as bugs)
-        with contextlib.suppress(SystemExit):
+        try:
             cli_perform_compile_goal(args.parent)
+        except SystemExit as e:
+            if e.code != 0:
+                return sys.exit(e.code)
         _execute_after_compilation(args)
 
 
@@ -129,7 +133,7 @@ def _execute_after_compilation(args: RunArguments) -> NoReturn:
         verbose=args.parent.verbose,
     )
 
-    d_diag = CliDiagnosticConsumer(
+    d_diag = CliDiagnosticSink(
         verbose=args.parent.verbose,
         show_commands=args.parent.show_commands,
     )

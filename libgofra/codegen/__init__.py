@@ -3,6 +3,6 @@
 Provides different backends for OSxARCH pair
 """
 
-from .generator import generate_code_for_assembler
+from .generator import codegen_generate_code
 
-__all__ = ["generate_code_for_assembler"]
+__all__ = ["codegen_generate_code"]

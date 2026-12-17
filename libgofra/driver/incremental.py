@@ -11,7 +11,7 @@ def _is_file_modified_after(a: Path, b: Path) -> bool:
     return b_mat >= a_mat
 
 
-def is_module_needs_rebuild(
+def is_module_needs_rebuild(  # noqa: vulture
     mod: Module,
     rebuild_artifact: Path,
 ) -> bool:

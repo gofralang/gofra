@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from libgofra.codegen.backends.aarch64.primitive_instructions import (
     push_register_onto_stack,
 )
+from libgofra.codegen.backends.aarch64.registers import X0
 from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.common.frame import build_local_variables_frame_offsets
 from libgofra.hir.variable import Variable
@@ -79,4 +80,4 @@ def push_local_variable_address_from_frame_offset(
 
     writer.instruction("mov X0, X29")
     writer.instruction(f"sub X0, X0, #{current_offset}")
-    push_register_onto_stack(writer, register="X0")
+    push_register_onto_stack(writer, register=X0)

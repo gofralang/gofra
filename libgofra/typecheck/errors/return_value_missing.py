@@ -1,21 +1,36 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.hir.function import Function
 
 
-class ReturnValueMissingTypecheckError(GofraError):
-    def __init__(
-        self,
-        owner: Function,
-    ) -> None:
-        super().__init__()
-        self.owner = owner
+@dataclass(frozen=True, slots=True)
+class ReturnValueMissingTypecheckError(DiagnosticSpec):
+    code = "return-value-missing"
 
-    def __repr__(self) -> str:
-        return f"""Return value missing
+    owner: Function
 
-Function '{self.owner.name}' defined at {self.owner.defined_at} 
-return value type is '{self.owner.return_type}' but it is missing at the end (empty stack)
+    def message(self) -> str:
+        return f"return value of type '{self.owner.return_type}' is missing"
 
-Did you forgot to push return value?
+    def labels(self) -> Sequence[Label]:
+        return (
+            Label(
+                self.owner.defined_at,
+                "function defined here",
+                primary=True,
+            ),
+        )
 
-[return-value-missing]"""
+    def notes(self) -> Sequence[str]:
+        return (
+            (
+                f"function '{self.owner.name}' returns '{self.owner.return_type}', "
+                f"but the stack is empty at the end"
+            ),
+            "did you forget to push the return value?",
+        )
+
+    def help(self) -> str | None:
+        return "push a value of the return type onto the stack before returning"

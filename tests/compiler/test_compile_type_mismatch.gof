@@ -1,4 +1,4 @@
-#define TESTKIT_EXPECT_COMPILE_ERROR "Expected [IntegerType] but got bool"
+#define TESTKIT_EXPECT_COMPILE_ERROR "typecheck-invalid-operator-argument-type"
 
 func int main[]
     true 1 + drop

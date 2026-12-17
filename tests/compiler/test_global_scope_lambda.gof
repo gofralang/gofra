@@ -1,4 +1,4 @@
-#define TESTKIT_EXPECT_COMPILE_ERROR "Local-level keyword used in global scope!"
+#define TESTKIT_EXPECT_COMPILE_ERROR "keyword-in-wrong-scope"
 
 lambda func void main[]
 end

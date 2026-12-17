@@ -1,12 +1,13 @@
 """Assembler drivers (e.g direct assemblers)."""
 
-from ._driver_protocol import AssemblerDriverProtocol
-from ._get_assembler_driver import get_all_drivers, try_get_assembler_driver
+from ._base import AssemblerDriver
 from .clang import ClangAssemblerDriver
+from .llvm_mc import LLVMMcAssemblerDriver
+from .wabt import WabtAssemblerDriver
 
 __all__ = [
-    "AssemblerDriverProtocol",
+    "AssemblerDriver",
     "ClangAssemblerDriver",
-    "get_all_drivers",
-    "try_get_assembler_driver",
+    "LLVMMcAssemblerDriver",
+    "WabtAssemblerDriver",
 ]

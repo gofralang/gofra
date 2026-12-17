@@ -1,31 +1,35 @@
 import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from subprocess import PIPE, CalledProcessError, TimeoutExpired
 
+from gofra.cli.diagnostics.renderer import render_diagnostic_to_cli
+from gofra.cli.driver_diag import CliDiagnosticSink
 from gofra.cli.is_segmentation_fault import is_segmentation_fault
-from gofra.cli.output import cli_linter_warning, cli_message
+from gofra.cli.output import cli_message
 from gofra.execution import execute_native_binary_executable
 from gofra.testkit.errors import (
     TestkitExpectedExitCodeMustBeIntError,
-    TestkitInternalAssemblerError,
-    TestkitInternalLinkerError,
 )
-from libgofra.assembler.assembler import (
-    assemble_object_file,
-)
-from libgofra.codegen.generator import generate_code_for_assembler
+from libgofra.assembler import assemble_object_files
+from libgofra.codegen.generator import codegen_generate_code
+from libgofra.config.model import CacheConfig, Config
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.permissions import apply_file_executable_permissions
-from libgofra.driver.stages.frontend import load_module_graph
-from libgofra.exceptions import GofraError
+from libgofra.features.flags import FeatureFlags
+from libgofra.frontend.modules.loader import load_module_graph
 from libgofra.hir.module import Module
 from libgofra.lexer.tokens import TokenType
-from libgofra.linker.entry_point import LINKER_EXPECTED_ENTRY_POINT
+from libgofra.linker.config import LinkerConfig
 from libgofra.linker.linker import link_object_files
 from libgofra.linker.output_format import LinkerOutputFormat
-from libgofra.linker.profile import LinkerProfile
+from libgofra.linter.registry import get_default_registry
+from libgofra.linter.runner import LintRunner
 from libgofra.optimizer.config import build_default_optimizer_config_from_level
 from libgofra.optimizer.pipeline import create_optimizer_pipeline
 from libgofra.preprocessor.macros.registry import MacrosRegistry
+from libgofra.semantic.semantic import perform_semantic_validation
 from libgofra.targets import Target
 from libgofra.typecheck.typechecker import validate_type_safety
 
@@ -33,51 +37,58 @@ from .cli.arguments import CLIArguments
 from .test import GofraTestkitIOMismatchError, Test, TestStatus
 
 
+@dataclass(frozen=True, slots=True)
+class InternalTestkitError(DiagnosticSpec):
+    code = "testkit-internal-error"
+
+    reason: str
+
+    def message(self) -> str:
+        return f"internal error when evaluating test case: {self.reason}"
+
+    def labels(self) -> Sequence[Label]:
+        return ()
+
+    def notes(self) -> Sequence[str]:
+        return ("this is an internal testkit failure, not a test failure",)
+
+    def help(self) -> str | None:
+        return "please report this as a bug in the testkit"
+
+
 def toolchain_assemble_executable(
     path: Path,
     module: Module,
-    args: CLIArguments,
-    build_target: Target,
     cache_directory: Path,
+    config: Config,
 ) -> Path:
     artifact_path = cache_directory / f"{path.with_suffix('').name}"
     artifact_object_file = artifact_path.with_suffix(".o")
     artifact_assembly_file = artifact_path.with_suffix(".s")
 
-    generate_code_for_assembler(
+    diagnostics = codegen_generate_code(
         artifact_assembly_file,
         module,
-        build_target,
-        config=None,
-        on_warning=lambda text: cli_message(
-            "WARNING",
-            text=text,
-            verbose=args.verbose,
-        ),
+        target=config.target,
+        config=config.codegen,
+    )  # TODO(@kirillzhosul): no warnings
+    if diagnostics.has_errors:
+        raise FatalError(diagnostics.errors[0])
+    for d in diagnostics:
+        render_diagnostic_to_cli(d)
+    assemble_object_files(
+        file_pairs=[(artifact_assembly_file, artifact_object_file)],
+        config=config,
     )
-    assembler_proc = assemble_object_file(
-        in_assembly_file=artifact_assembly_file,
-        out_object_file=artifact_object_file,
-        debug_information=True,
-        target=build_target,
-    )  # Possibly here assembler / linker may be not an external command
-    if assembler_proc.returncode:
-        raise TestkitInternalAssemblerError
 
-    linker_process = link_object_files(
+    # TODO(@kirillzhosul): calls internally to xcrun for each, and no logging conf
+    link_object_files(
         objects=[artifact_object_file],
-        target=build_target,
         output=artifact_path,
-        libraries=[],
         output_format=LinkerOutputFormat.EXECUTABLE,
-        additional_flags=[],
-        libraries_search_paths=[],
-        profile=LinkerProfile.DEBUG,
-        cache_directory=cache_directory,
-        executable_entry_point_symbol=LINKER_EXPECTED_ENTRY_POINT,
+        config=config,
+        sink=CliDiagnosticSink(verbose=False, show_commands=False),
     )
-    if linker_process.returncode:
-        raise TestkitInternalLinkerError
     return artifact_path
 
 
@@ -89,21 +100,52 @@ def evaluate_test_case(
     immutable_macros: MacrosRegistry,
 ) -> Test:
     macros = immutable_macros.copy()
+
+    config = Config(
+        target=build_target,
+        linker=LinkerConfig(
+            libraries_search_paths=[],
+            libraries=[],
+            additional_flags=[],
+        ),
+        features=FeatureFlags(),  # TODO(@kirillzhosul): Unable to propagate to testkit
+        cache=CacheConfig(build_cache_dir=cache_directory),
+    )
     try:
-        module, _ = load_module_graph(
+        module, diagnostics = load_module_graph(
             path,
-            tolerant_mode=False,
             include_paths=args.include_paths,
             macros=macros,
+            config=config,
         )
+        if diagnostics.has_errors:
+            raise FatalError(diagnostics.errors[0])  # noqa: TRY301
+
         assert not module.dependencies, "not implemented"
-        validate_type_safety(
+
+        diagnostics = perform_semantic_validation(
             module,
-            strict_expect_entry_point=True,
-            on_lint_warning=cli_linter_warning,
+            is_executable=True,
             entry_point_name="main",
         )
+        if diagnostics.has_errors:
+            raise FatalError(diagnostics.errors[0])  # noqa: TRY301
+        for d in diagnostics:
+            render_diagnostic_to_cli(d)
 
+        # TODO(@kirillzhosul): proper on lint warning
+        validate_type_safety(
+            module,
+            on_lint_warning=None,
+        )
+
+        runner = LintRunner(
+            registry=get_default_registry(),
+            config=config.linter,
+        )
+
+        for d in runner.check(module):
+            print(d)
         opt_level = 1 if args.aggressive_optimizations else 0
         pipeline = create_optimizer_pipeline(
             config=build_default_optimizer_config_from_level(level=opt_level),
@@ -114,14 +156,13 @@ def evaluate_test_case(
         artifact_path = toolchain_assemble_executable(
             path,
             module,
-            args,
-            build_target,
             cache_directory,
+            config,
         )
-    except GofraError as e:
+    except FatalError as e:
         expected_compile_error = _extract_expected_compile_error(macros)
         if expected_compile_error:
-            if expected_compile_error in repr(e):
+            if expected_compile_error in repr(e.diagnostic):
                 # Got expected error
                 return Test(
                     target=build_target,
@@ -150,7 +191,7 @@ def evaluate_test_case(
             target=build_target,
             status=TestStatus.TOOLCHAIN_ERROR,
             path=path,
-            error=GofraError(f"Internal error when evaluating test case: {e}"),
+            error=FatalError(InternalTestkitError(reason=str(e))),
         )
 
     if args.build_only_no_execute:
@@ -163,7 +204,7 @@ def evaluate_test_case(
 
     expected_compile_error = _extract_expected_compile_error(macros)
     if expected_compile_error:
-        # Error while not expected
+        # No error while expected
         return Test(
             target=build_target,
             status=TestStatus.EXPECTED_TOOLCHAIN_ERROR,
@@ -185,9 +226,11 @@ def evaluate_test_case(
         )
 
     if expected_exit_code_macro is not None and not isinstance(expected_exit_code, int):
-        raise TestkitExpectedExitCodeMustBeIntError(
-            at=expected_exit_code_macro.tokens[0].location,
-            token=expected_exit_code_macro.tokens[0],
+        raise FatalError(
+            TestkitExpectedExitCodeMustBeIntError(
+                at=expected_exit_code_macro.tokens[0].location,
+                token=expected_exit_code_macro.tokens[0],
+            ),
         )
 
     assert isinstance(expected_exit_code, int), "Expected exit code must be an integer"
@@ -227,9 +270,11 @@ def evaluate_test_case(
                 target=build_target,
                 status=TestStatus.IO_MISMATCH_ERROR,
                 path=path,
-                error=GofraTestkitIOMismatchError(
-                    actual_stdout=actual_stdout,
-                    expected_stdout=expected_stdout,
+                error=FatalError(
+                    GofraTestkitIOMismatchError(
+                        actual_stdout=actual_stdout,
+                        expected_stdout=expected_stdout,
+                    ),
                 ),
             )
     except TimeoutExpired as e:

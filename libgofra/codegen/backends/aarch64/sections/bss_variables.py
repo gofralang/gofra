@@ -33,5 +33,8 @@ def write_uninitialized_data_section(
             writer.directive("align", symbol.alignment)
             aligned_by = symbol.alignment
 
+        if symbol.is_public:
+            writer.directive("globl", symbol.label)
+
         writer.label(symbol.label)
         writer.sym_sect_directive("space", symbol.size)

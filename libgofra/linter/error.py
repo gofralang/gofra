@@ -1,13 +1,29 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.linter.diagnostics import LintDiagnostic
 
 
-class LinterRuleDeniedError(GofraError):
-    def __init__(self, diagnostic: LintDiagnostic) -> None:
-        self.diagnostic = diagnostic
+@dataclass(frozen=True, slots=True)
+class LinterRuleDenied(DiagnosticSpec):
+    diagnostic: LintDiagnostic
 
-    def __repr__(self) -> str:
+    @property
+    def code(self) -> str:  # type: ignore[override]
+        return self.diagnostic.rule_id
+
+    def message(self) -> str:
         return (
-            f"Lint rule `{self.diagnostic.rule_id}` denied:\n\n"
-            f"{self.diagnostic.message}\n\n[{self.diagnostic.rule_id}]\n{self.generic_error_name}"
+            f"lint rule '{self.diagnostic.rule_id}' denied: {self.diagnostic.message}"
         )
+
+    def labels(self) -> Sequence[Label]:
+        if self.diagnostic.at is None:
+            return ()
+        return (
+            Label(self.diagnostic.at, "denied by lint configuration", primary=True),
+        )
+
+    def help(self) -> str | None:
+        return f"fix the code or lower the level of rule '{self.diagnostic.rule_id}' in the linter config"

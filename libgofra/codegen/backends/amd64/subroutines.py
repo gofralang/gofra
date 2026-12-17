@@ -8,7 +8,9 @@ from libgofra.codegen.backends.amd64.frame import (
     preserve_callee_frame,
     restore_callee_frame,
 )
+from libgofra.codegen.backends.amd64.registers import RAX
 from libgofra.codegen.common.frame import build_local_variables_frame_offsets
+from libgofra.codegen.registers import RegisterClass
 from libgofra.types._base import Type
 from libgofra.types.primitive.floats import F32Type
 from libgofra.types.primitive.integers import I64Type
@@ -67,12 +69,12 @@ def function_begin_with_prologue(  # noqa: PLR0913
         for param, source in zip(parameters, sources, strict=False):
             if source is None:
                 continue
-            if source.startswith("xmm"):
+            if source.cls is RegisterClass.FP:
                 if isinstance(param, F32Type):
                     context.write(f"movd %{source}, %eax")
                 else:
                     context.write(f"movq %{source}, %rax")
-                push_register_onto_stack(context, "rax")
+                push_register_onto_stack(context, RAX)
             else:
                 push_register_onto_stack(context, source)
 
@@ -98,7 +100,7 @@ def function_end_with_epilogue(
         assert return_type.size_in_bytes <= 8, return_type
         pop_cells_from_stack_into_registers(
             context,
-            abi.retval_primitive_64bit_register,
+            abi.retval_primitive_register,
         )
         if getattr(return_type, "is_fp", False):
             context.write("movq %rax, %xmm0")

@@ -4,8 +4,9 @@ import sys
 from typing import TYPE_CHECKING, NoReturn
 
 from gofra.cli.commands.build.arguments import BuildOutputFormat
-from gofra.cli.driver_diag import CliDiagnosticConsumer
-from gofra.cli.output import cli_message
+from gofra.cli.diagnostics.renderer import render_diagnostic_to_cli
+from gofra.cli.driver_diag import CliDiagnosticSink
+from gofra.cli.output import cli_fatal_abort, cli_message
 from libgofra.driver.artifact import (
     Artifact,
     AssemblyArtifact,
@@ -30,17 +31,24 @@ def cli_perform_compile_goal(args: BuildArguments) -> NoReturn:
     # Actually this can be skipped if we identify that some modules does not needs rebuild
     # We may skip this part also if identify that final build artifact is not needs rebuild
     # e.g if dependant object files is already linked against this artifact (modify time, hash)
-    diag = CliDiagnosticConsumer(
+    sink = CliDiagnosticSink(
         verbose=args.verbose,
         show_commands=args.show_commands,
     )
 
     driver = Driver(
         request=args.to_compilation_request(),
-        diag=diag,
+        sink=sink,
     )
     artifact = driver.run()
 
+    if artifact.diagnostics:
+        for d in artifact.diagnostics:
+            render_diagnostic_to_cli(d)
+        if artifact.diagnostics.has_errors:
+            return cli_fatal_abort(
+                f"aborting due to {len(artifact.diagnostics.errors)} error(s)",
+            )
     if isinstance(artifact, ExecutableArtifact):
         apply_file_executable_permissions(args.output_filepath)
 

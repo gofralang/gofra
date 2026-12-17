@@ -1,8 +1,8 @@
 from collections import deque
 from copy import copy
 
+from libgofra.hir.analysis.call_graph import CallGraph
 from libgofra.hir.module import Module
-from libgofra.optimizer.helpers.call_graph import CallGraph
 
 DCE_TRACE_KILLS = False
 
@@ -18,7 +18,7 @@ def optimize_dead_code_elimination(
     Removes unused function from final program.
     TODO(@kirillzhosul): Does not optimize dead code.
     """
-    if allow_aggressive_dce_from_entry_point:
+    if allow_aggressive_dce_from_entry_point and module.entry_point_ref:
         _dfs_dce_aggressive_on_main(module)
         return
     _bfs_dce_primitive(module, max_iterations)

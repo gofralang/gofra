@@ -1,4 +1,4 @@
-#define TESTKIT_EXPECT_COMPILE_ERROR "Not enough function arguments"
+#define TESTKIT_EXPECT_COMPILE_ERROR "missing-function-arguments"
 
 func int foo[int a, int b]
     a b + return

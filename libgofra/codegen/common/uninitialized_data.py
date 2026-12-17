@@ -26,6 +26,7 @@ class UninitializedDataSymbol:
     label: str
     size: int
     alignment: int
+    is_public: bool
 
 
 def plan_uninitialized_data_symbols(
@@ -57,6 +58,7 @@ def plan_uninitialized_data_symbols(
             UninitializedDataSymbol(
                 label=mangle_hir_symbol_name(variable),
                 size=size,
+                is_public=variable.is_public,
                 alignment=variable.type.alignment,
             ),
         )

@@ -1,64 +1,43 @@
-from collections.abc import Iterable, MutableSequence
+from collections.abc import Iterable
 from pathlib import Path
-from subprocess import PIPE, CompletedProcess, run
 
-from libgofra.exceptions import GofraError
-from libgofra.linker.command_composer import (
-    LinkerCommandComposer,
-    get_linker_command_composer_backend,
-)
+from libgofra.config.model import Config
+from libgofra.diagnostics import FatalError
+from libgofra.driver.diagnostics import DiagnosticSink
+from libgofra.linker.errors.linker_failure import LinkerFailure
 from libgofra.linker.output_format import LinkerOutputFormat
-from libgofra.linker.profile import LinkerProfile
-from libgofra.targets.target import Target
+from libgofra.linker.pkgconfig.pkgconfig import resolve_library_search_paths
+from libgofra.linker.result import LinkerResult
+
+from .registry import find_driver_from_config
 
 
-def link_object_files(  # noqa: PLR0913, PLR0917
+def link_object_files(
     objects: Iterable[Path],
     output: Path,
-    target: Target,
     output_format: LinkerOutputFormat,
-    libraries: MutableSequence[str],
-    additional_flags: list[str],
-    libraries_search_paths: list[Path],
-    profile: LinkerProfile,
-    cache_directory: Path | None = None,
     *,
-    executable_entry_point_symbol: str,
-    linker_backend: LinkerCommandComposer | None = None,
-    linker_executable: Path | None = None,
-) -> CompletedProcess[bytes]:
-    """Link given objects into another object (executable / library).
+    config: Config,
+    sink: DiagnosticSink,
+) -> LinkerResult:
+    """Link given objects into another object (executable / library)."""
+    driver = find_driver_from_config(config=config)
+    libraries_search_paths = resolve_library_search_paths(
+        config.linker.libraries_search_paths,
+        config.linker.libraries,
+        resolve_with_pkgconfig=config.linker.resolve_libraries_with_pkgconfig,
+        sink=sink,
+    )
 
-    Runs an new process with linker, returns it for high-level checks.
-    """
-    if target.architecture == "WASM32":
-        msg = "WASM32 target cannot be linked; use object output format"
-        raise GofraError(msg)
-
-    if not linker_backend:
-        linker_backend = get_linker_command_composer_backend(target)
-
-    command = linker_backend(
+    # TODO(@kirillzhosul): logging
+    result = driver.link(
         objects=objects,
-        target=target,
+        config=config,
         output=output,
-        libraries=libraries,
         output_format=output_format,
-        additional_flags=additional_flags,
         libraries_search_paths=libraries_search_paths,
-        executable_entry_point_symbol=executable_entry_point_symbol,
-        profile=profile,
-        linker_executable=linker_executable,
-        cache_directory=cache_directory,
+        sink=sink,
     )
-
-    return run(
-        command,
-        check=False,
-        capture_output=False,
-        stdout=PIPE,
-        shell=False,
-    )
-
-
-# TODO(@kirillzhosul): logging
+    if not result.ok:
+        raise FatalError(LinkerFailure(result))
+    return result

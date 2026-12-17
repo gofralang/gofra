@@ -7,8 +7,6 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
-from gofra.lsp.positions import Position, position_to_index
-
 
 @dataclass(frozen=True, slots=True)
 class Document:
@@ -23,11 +21,6 @@ class Document:
     def lines(self) -> list[str]:
         """Get the lines of the document (without line separators)."""
         return self.text.splitlines()
-
-    def offset_at(self, position: Position) -> int:
-        """Get the index of the given position inside the document text."""
-        lines = self.text.splitlines(keepends=True)
-        return position_to_index(position, lines)
 
 
 @dataclass(slots=True)
@@ -84,3 +77,8 @@ def uri_to_path(uri: str) -> Path:
 
     path = url2pathname(unquote(parsed.path))
     return Path(path)
+
+
+def path_to_uri(path: Path) -> str:
+    """Convert a local filesystem path into a file URI."""
+    return path.resolve().as_uri()

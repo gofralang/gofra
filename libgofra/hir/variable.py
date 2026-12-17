@@ -36,6 +36,9 @@ class Variable[T: Type]:
     # None -> unknown type before inference by typechecker
     type: T
 
+    # If true it is visible to other modules with import
+    is_public: bool = False
+
     # Value which this variables is filled by default
     # None means it has not initialized and must be zero-initialized
     initial_value: "Literal_T | None" = None

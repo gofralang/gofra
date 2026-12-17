@@ -1,8 +1,8 @@
 from typing import TYPE_CHECKING
 
-from libgofra.assembler.assembler import assemble_object_files
+from libgofra.assembler import assemble_object_files
 from libgofra.driver.artifact import AssemblyArtifact, ObjectArtifact
-from libgofra.driver.diagnostics import DiagnosticConsumer
+from libgofra.driver.diagnostics import DiagnosticSink
 from libgofra.driver.layout import BuildLayout
 from libgofra.driver.request import CompilationRequest
 
@@ -14,39 +14,38 @@ def driver_run_assembler_stage(
     request: CompilationRequest,
     layout: BuildLayout,
     assembly: AssemblyArtifact,
-    diag: DiagnosticConsumer,
+    sink: DiagnosticSink,
 ) -> ObjectArtifact:
     if not request.output_format.needs_assembler:
         return ObjectArtifact(
             assembly=assembly,
             modules_objects={},
+            diagnostics=assembly.diagnostics,
         )
 
     modules_objects: dict[Path, Path] = {}
     root_module = assembly.frontend.root
-    with diag.timer("Assembler"):
+    with sink.timer("Assembler"):
         modules_objects[root_module.path] = layout.root_object
 
         for mod in root_module.visit_dependencies(include_self=False):
             modules_objects[mod.path] = layout.module_object(mod)
 
-        diag.info(f"Calling assembler for batch of {len(modules_objects)} artifacts...")
+        sink.info(f"Calling assembler for batch of {len(modules_objects)} artifacts...")
 
         assembly_targets = [
             (assembly.modules_assembly[mod_path], mod_object_path)
             for mod_path, mod_object_path in modules_objects.items()
         ]
-        assembler_processes = assemble_object_files(
+        results = assemble_object_files(
             file_pairs=assembly_targets,
-            target=request.target,
-            extra_flags=request.assembler_flags,
-            debug_information=request.debug_symbols,
+            config=request.config,
         )
-        for process in assembler_processes:
-            process.check_returncode()
-            diag.command(process.args)
+        for result in results:
+            sink.command(result.raw_command)
 
     return ObjectArtifact(
         assembly=assembly,
         modules_objects=modules_objects,
+        diagnostics=assembly.diagnostics,
     )

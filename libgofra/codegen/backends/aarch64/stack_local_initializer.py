@@ -10,6 +10,7 @@ from libgofra.codegen.backends.aarch64.primitive_instructions import (
     pop_cells_from_stack_into_registers,
     push_integer_onto_stack,
 )
+from libgofra.codegen.backends.aarch64.registers import W0, X0, X16, X29, XZR
 from libgofra.codegen.common.frame import build_local_variables_frame_offsets
 from libgofra.codegen.common.initializer import (
     InitializerStorePlan,
@@ -75,7 +76,7 @@ def _apply_initializer_plan(
             static_blob_sym = string_pool.add(store.string_value)
             get_address_of_label(
                 writer,
-                "X0",
+                X0,
                 static_blob_sym,
                 mode=AddressingMode.PAGE,
             )
@@ -104,24 +105,21 @@ def _set_local_numeric_var_immediate(
 ) -> None:
     """Set immediate numeric value for local variable at given offset. Respects memory store instructions."""
     assert 0 < size_in_bytes <= 8, "Too big type to store into"
-    use_w_register = size_in_bytes <= 4
+    bits = 32 if size_in_bytes <= 4 else 64
 
-    if use_w_register:
-        scratch_register = "WZR" if value == 0 else "W0"
-    else:
-        scratch_register = "XZR" if value == 0 else "X0"
+    scratch_register = XZR.view(bits) if value == 0 else X0.view(bits)
 
-    if scratch_register in ("X0", "W0"):
+    if scratch_register in (X0, W0):
         if value.bit_length() <= 16:
             writer.instruction(f"mov {scratch_register}, #{value}")
         else:
             push_integer_onto_stack(writer, value)
-            pop_cells_from_stack_into_registers(writer, "X0")
+            pop_cells_from_stack_into_registers(writer, X0)
 
     if offset <= 256:
         # Near as single instruction
-        writer.instruction(f"stur {scratch_register}, [X29, -{offset}]")
+        writer.instruction(f"stur {scratch_register}, [{X29}, -{offset}]")
     else:
-        writer.instruction("mov X16, X29")
-        writer.instruction(f"sub X16, X16, #{offset}")
-        writer.instruction(f"str {scratch_register}, [X16]")
+        writer.instruction(f"mov {X16}, {X29}")
+        writer.instruction(f"sub {X16}, {X16}, #{offset}")
+        writer.instruction(f"str {scratch_register}, [{X16}]")

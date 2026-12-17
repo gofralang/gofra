@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from libgofra.codegen.backends.aarch64.primitive_instructions import (
+from libgofra.codegen.backends.aarch64.registers import X0
+
+from .primitive_instructions import (
     pop_cells_from_stack_into_registers,
     push_register_onto_stack,
     store_integer_into_register,
@@ -59,9 +61,6 @@ def ipc_aarch64_syscall(
     if store_retval_onto_stack:
         # TODO(@kirillzhosul): Research refactoring with using calling-convention system (e.g for system calls (syscall/cffi/fast-call convention))
 
-        writer.instruction("cneg x0, x0, cs")
+        writer.instruction(f"cneg {X0}, {X0}, cs")
 
-        push_register_onto_stack(
-            writer,
-            abi.retval_primitive_64bit_register,
-        )
+        push_register_onto_stack(writer, abi.retval_primitive_register)

@@ -1,7 +1,5 @@
 from dataclasses import dataclass, field
 
-from libgofra.linker.entry_point import LINKER_EXPECTED_ENTRY_POINT
-
 
 @dataclass
 class CodegenConfig:
@@ -30,7 +28,7 @@ class CodegenConfig:
 
     # If module specifies an entry point ref
     # define system one with this name
-    system_entry_point_name: str = field(default=LINKER_EXPECTED_ENTRY_POINT)
+    system_entry_point_name: str = field(default="_start")
 
     # If specified, and function does not require proper frame (e.g is leaf) - omit setup
     # False means even if frame pointer is unused - do setup
@@ -39,3 +37,7 @@ class CodegenConfig:
     # Perform WIP ISA optimizer on machine code
     # currently only works on AARCH64
     peephole_isa_optimizer: bool = field(default=False)
+
+    # If true, by default will write to .tmp file
+    # and swap after codegen has been finished
+    temporary_file_swap: bool = field(default=True)

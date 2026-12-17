@@ -2,21 +2,20 @@
 
 from __future__ import annotations
 
-from typing import IO, TYPE_CHECKING, assert_never
+from typing import IO, TYPE_CHECKING, assert_never, override
 
-from libgofra.codegen.abi import (
-    AMD64ABI,
-    DarwinAMD64ABI,
-    LinuxAMD64ABI,
-    WindowsAMD64ABI,
-)
+from libgofra.codegen.abi import AMD64ABI
+from libgofra.codegen.abi.getter import get_amd64_abi
 from libgofra.codegen.backends.amd64.executable_entry_point import (
     amd64_program_entry_point,
 )
+from libgofra.codegen.backends.amd64.registers import R10, RAX, RBX
+from libgofra.codegen.backends.base import CodeGeneratorBackend
 from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.common.frame import is_native_function_has_frame
-from libgofra.codegen.common.string_pool import StringPool
+from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.sections._factory import SectionType
+from libgofra.diagnostics import Diagnostics, InternalCompilerError
 from libgofra.hir.function import Visibility
 from libgofra.hir.operator import (
     FunctionCallOperand,
@@ -24,7 +23,7 @@ from libgofra.hir.operator import (
     OperatorType,
     TypecastMeta,
 )
-from libgofra.hir.variable import VariableStorageClass
+from libgofra.hir.variable import Variable, VariableStorageClass
 from libgofra.types import CharType, Type
 from libgofra.types.composite.function import FunctionType
 from libgofra.types.primitive.floats import F32Type
@@ -53,7 +52,7 @@ from .subroutines import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
 
     from libgofra.codegen.config import CodegenConfig
     from libgofra.hir.function import Function
@@ -61,7 +60,7 @@ if TYPE_CHECKING:
     from libgofra.targets.target import Target
 
 
-class AMD64CodegenBackend:
+class AMD64CodegenBackend(CodeGeneratorBackend[AMD64ABI]):
     target: Target
     module: Module
 
@@ -70,22 +69,20 @@ class AMD64CodegenBackend:
         target: Target,
         module: Module,
         fd: IO[str],
-        on_warning: Callable[[str], None],
+        diagnostics: Diagnostics,
         config: CodegenConfig,
     ) -> None:
+        super().__init__(target, module, fd, diagnostics, config)
+
         assert target.operating_system in ("Linux", "Darwin", "Windows")
 
-        abi = get_target_abi(target)
-
-        self.target = target
-        self.module = module
         self.context = AMD64CodegenContext(
-            on_warning=on_warning,
+            diagnostics=diagnostics,
             fd=fd,
             target=self.target,
-            abi=abi,
+            abi=self.abi,
             config=config,  # TODO: DWARF CFI / Alignment
-            string_pool=StringPool(scope=getattr(module, "as_name", None)),
+            string_pool=self.string_pool,
         )
 
     def emit(self) -> None:
@@ -101,15 +98,9 @@ class AMD64CodegenBackend:
             )
         amd64_data_section(self.context, self.module)
 
-
-def get_target_abi(target: Target) -> AMD64ABI:
-    return (
-        LinuxAMD64ABI()
-        if target.operating_system == "Linux"
-        else WindowsAMD64ABI()
-        if target.operating_system == "Windows"
-        else DarwinAMD64ABI()
-    )
+    @override
+    def _resolve_abi(self, target: Target) -> AMD64ABI:
+        return get_amd64_abi(target)
 
 
 def amd64_instruction_set(
@@ -132,24 +123,22 @@ def amd64_instruction_set(
 def _push_variable_address(
     context: AMD64CodegenContext,
     owner_function: Function,
-    variable: str,
+    variable: Variable,
 ) -> None:
-    if variable in owner_function.variables:
-        # Local variable
-        hir_local_variable = owner_function.variables[variable]
-        assert hir_local_variable.is_function_scope
-        if hir_local_variable.storage_class != VariableStorageClass.STACK:
+    if variable.is_function_scope:
+        if variable.storage_class != VariableStorageClass.STACK:
             msg = "Non stack local variables storage class is not implemented yet"
             raise NotImplementedError(msg)
         push_local_variable_address_from_frame_offset(
             context,
             owner_function.variables,
-            variable,
+            variable.name,
         )
         return
 
     # Global variable access
-    push_static_address_onto_stack(context, variable)
+    label = mangle_hir_symbol_name(variable)
+    push_static_address_onto_stack(context, label)
 
 
 def amd64_operator_instructions(
@@ -161,7 +150,7 @@ def amd64_operator_instructions(
 ) -> None:
     match operator.type:
         case OperatorType.PUSH_VARIABLE_ADDRESS:
-            assert isinstance(operator.operand, str)
+            assert isinstance(operator.operand, Variable)
             _push_variable_address(context, owner_function, variable=operator.operand)
         case OperatorType.PUSH_INTEGER:
             assert isinstance(operator.operand, int)
@@ -229,7 +218,7 @@ def amd64_operator_instructions(
             assert isinstance(operator.tc_meta, TypecastMeta)
 
             meta = operator.tc_meta
-            pop_cells_from_stack_into_registers(context, "rax")
+            pop_cells_from_stack_into_registers(context, RAX)
             if meta.kind == TypecastMeta.Kind.REINTERPRET:
                 pass
             elif meta.kind == TypecastMeta.Kind.INT_TO_FLOAT:
@@ -280,17 +269,17 @@ def amd64_operator_instructions(
                     context.write("andl $-1, %eax")
                     if signed:
                         context.write("cltq")
-            push_register_onto_stack(context, "rax")
+            push_register_onto_stack(context, RAX)
         case OperatorType.STACK_DROP:
             drop_cells_from_stack(context, cells_count=1)
         case OperatorType.STACK_COPY:
-            pop_cells_from_stack_into_registers(context, "rax")
-            push_register_onto_stack(context, "rax")
-            push_register_onto_stack(context, "rax")
+            pop_cells_from_stack_into_registers(context, RAX)
+            push_register_onto_stack(context, RAX)
+            push_register_onto_stack(context, RAX)
         case OperatorType.STACK_SWAP:
-            pop_cells_from_stack_into_registers(context, "rax", "rbx")
-            push_register_onto_stack(context, "rax")
-            push_register_onto_stack(context, "rbx")
+            pop_cells_from_stack_into_registers(context, RAX, RBX)
+            push_register_onto_stack(context, RAX)
+            push_register_onto_stack(context, RBX)
         case (
             OperatorType.ARITHMETIC_PLUS
             | OperatorType.ARITHMETIC_MINUS
@@ -340,7 +329,7 @@ def amd64_operator_instructions(
                 zero_extend=isinstance(operator.tc_meta, F32Type),
             )
         case OperatorType.PUSH_VARIABLE_VALUE:
-            assert isinstance(operator.operand, str)
+            assert isinstance(operator.operand, Variable)
             assert operator.tc_meta
             assert isinstance(operator.tc_meta, Type)
             _push_variable_address(context, owner_function, variable=operator.operand)
@@ -351,11 +340,19 @@ def amd64_operator_instructions(
             )
         case OperatorType.LOAD_PARAM_ARGUMENT:
             assert isinstance(operator.operand, str)
-            _push_variable_address(context, owner_function, variable=operator.operand)
+            _push_variable_address(
+                context,
+                owner_function,
+                variable=_find_variable_in_scopes(
+                    owner_function,
+                    module=program,
+                    name=operator.operand,
+                ),
+            )
             # swap
-            pop_cells_from_stack_into_registers(context, "rax", "rbx")
-            push_register_onto_stack(context, "rax")
-            push_register_onto_stack(context, "rbx")
+            pop_cells_from_stack_into_registers(context, RAX, RBX)
+            push_register_onto_stack(context, RAX)
+            push_register_onto_stack(context, RBX)
             store_into_memory_from_stack_arguments(context, size_in_bytes=8)
         case OperatorType.MEMORY_VARIABLE_WRITE:
             assert operator.tc_meta
@@ -373,10 +370,10 @@ def amd64_operator_instructions(
                 # only relatable as operation is pointer is not already at first structure field
                 pop_cells_from_stack_into_registers(
                     context,
-                    "rax",
+                    RAX,
                 )  # struct pointer (*struct)
                 context.write(f"addq ${field_offset}, %rax")
-                push_register_onto_stack(context, "rax")
+                push_register_onto_stack(context, RAX)
         case OperatorType.PUSH_FLOAT:
             assert isinstance(operator.operand, float)
             push_float_onto_stack(context, operator.operand)
@@ -393,11 +390,11 @@ def amd64_operator_instructions(
             )
             assert function is not None
             context.write(f"leaq {function.name}(%rip), %rax")
-            push_register_onto_stack(context, "rax")
+            push_register_onto_stack(context, RAX)
         case OperatorType.FUNCTION_CALL_FROM_STACK_POINTER:
             assert isinstance(operator.operand, FunctionType)
             call_like = operator.operand
-            ptr_reg = "r10"
+            ptr_reg = R10
             pop_cells_from_stack_into_registers(context, ptr_reg)
             function_call_from_pointer(
                 context,
@@ -456,3 +453,19 @@ def amd64_data_section(
         static_strings=context.string_pool,
         static_variables=program.variables,
     )
+
+
+def _find_variable_in_scopes(
+    function: Function,
+    module: Module,
+    name: str,
+) -> Variable[Type]:
+    if name in function.variables:
+        return function.variables[name]
+    if name in module.variables:
+        return module.variables[name]
+    msg = (
+        f"unresolved variable '{name}' in function '{function.name}' "
+        f"(module '{module.path}'): resolution must be done before codegen"
+    )
+    raise InternalCompilerError(msg)

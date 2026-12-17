@@ -11,18 +11,18 @@ type OPTIMIZER_LEVEL = Literal[0, 1]
 class OptimizerConfig:
     """Configuration for optimizer passes."""
 
-    level: OPTIMIZER_LEVEL
+    level: OPTIMIZER_LEVEL = 0
 
     # Feature flags
-    do_function_inlining: bool
-    do_dead_code_elimination: bool
-    do_constant_folding: bool
-    do_algebraic_simplification: bool
-    do_strength_reduction: bool
+    do_function_inlining: bool = False
+    do_dead_code_elimination: bool = False
+    do_constant_folding: bool = False
+    do_algebraic_simplification: bool = False
+    do_strength_reduction: bool = False
 
     # Codegen-specific
-    codegen_omit_unused_frame_pointer: bool
-    codegen_peephole_isa_optimizer: bool
+    codegen_omit_unused_frame_pointer: bool = False
+    codegen_peephole_isa_optimizer: bool = False
 
     # Specific options
     dead_code_aggressive_from_entry_point: bool = False

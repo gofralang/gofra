@@ -1,19 +1,36 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.types import Type
 
 
-class IndexWithZeroStrideError(GofraError):
-    def __init__(self, t: Type, underlying_type: Type, at: TokenLocation) -> None:
-        self.t = t
-        self.underlying_type = underlying_type
-        self.at = at
+@dataclass(frozen=True, slots=True)
+class IndexWithZeroStrideError(DiagnosticSpec):
+    code = "index-with-zero-stride"
 
-    def __repr__(self) -> str:
-        return f"""Index with zero stride at {self.at}!
+    t: Type
+    underlying_type: Type
+    at: TokenLocation
 
-Tried to index type `{self.t}` which resolves to underlying type `{self.underlying_type}` (which has size {self.underlying_type.size_in_bytes})
+    def message(self) -> str:
+        return f"cannot index type '{self.t}': element size is zero"
 
-It is impossible to index such type!
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "indexing here", primary=True),)
 
-{self.generic_error_name}"""
+    def notes(self) -> Sequence[str]:
+        notes = []
+        if str(self.t) != str(self.underlying_type):
+            notes.append(
+                f"'{self.t}' resolves to underlying type '{self.underlying_type}'",
+            )
+        notes.append(
+            f"underlying type '{self.underlying_type}' has size "
+            f"{self.underlying_type.size_in_bytes} bytes, so every index maps to the same address",
+        )
+        return tuple(notes)
+
+    def help(self) -> str | None:
+        return "index a type with non-zero size, or avoid indexing this value"

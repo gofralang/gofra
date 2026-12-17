@@ -5,6 +5,7 @@
 // TODO: Move back string length helpers, as they currently broken due to probably memory reading pollution (e.g read only single char byte instead of CPU WORD
 // TODO: idk how to express that but we possibly may introduce swapping variable address with an other address, or this may be fixed with named arguments
 
+#include "types.gof"
 
 // TODO: Probably this may be inlined into compiler and language itself: 
 // https://github.com/gofralang/gofra/issues/27

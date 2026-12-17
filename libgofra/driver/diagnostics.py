@@ -5,22 +5,23 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
+    from pathlib import Path
 
 
-class DiagnosticConsumer(Protocol):
+class DiagnosticSink(Protocol):
     """Sink for compiler messages, timings, and subprocess commands."""
 
     def info(self, text: str) -> None: ...
 
     def warning(self, text: str) -> None: ...
 
-    def command(self, argv: Sequence[str]) -> None: ...
+    def command(self, argv: Sequence[str | Path]) -> None: ...
 
     @contextmanager
     def timer(self, label: str) -> Generator[None]: ...
 
 
-class NullDiagnosticConsumer:
+class NullDiagnosticSink(DiagnosticSink):
     """Silent consumer, for tests and dry runs."""
 
     def info(self, text: str) -> None:
@@ -29,7 +30,7 @@ class NullDiagnosticConsumer:
     def warning(self, text: str) -> None:
         _ = text
 
-    def command(self, argv: Sequence[str]) -> None:
+    def command(self, argv: Sequence[str | Path]) -> None:
         _ = argv
 
     @contextmanager

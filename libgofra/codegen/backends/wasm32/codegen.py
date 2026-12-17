@@ -1,5 +1,4 @@
 from collections.abc import (
-    Callable,
     Generator,
     Mapping,
     MutableMapping,
@@ -8,6 +7,7 @@ from collections.abc import (
 )
 from typing import IO, Literal, assert_never
 
+from libgofra.codegen.backends.base import CodeGeneratorBackend
 from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.backends.wasm32.memory import (
     wasm_pack_integer_to_memory,
@@ -40,6 +40,7 @@ from libgofra.codegen.common.initializer import (
     parse_initializer,
 )
 from libgofra.codegen.config import CodegenConfig
+from libgofra.diagnostics import Diagnostic, Diagnostics, Severity
 from libgofra.hir.function import Function
 from libgofra.hir.module import Module
 from libgofra.hir.operator import (
@@ -58,12 +59,7 @@ from libgofra.types.primitive.integers import I64Type
 MUTABLE_CONST_NON_DATA_SYMBOLS = True
 
 
-class WASM32CodegenBackend:
-    target: Target
-    module: Module
-    _fd: IO[str]
-    on_warning: Callable[[str], None]
-
+class WASM32CodegenBackend(CodeGeneratorBackend):
     symtable: MutableMapping[str, int]
     _symtable_next_offset: int = 0
 
@@ -77,29 +73,42 @@ class WASM32CodegenBackend:
     wasm_import_module: str = "env"
     requested_inlined_intrinsics: set[Literal["swap", "swap_i64i32", "copy"]]
 
+    diagnostics: Diagnostics
+
     def __init__(
         self,
         target: Target,
         module: Module,
         fd: IO[str],
-        on_warning: Callable[[str], None],
+        diagnostics: Diagnostics,
         config: CodegenConfig,
     ) -> None:
+        super().__init__(target, module, fd, diagnostics, config)
+
         assert target.architecture == "WASM32"
         assert not module.dependencies, "Not implemented"
 
         if config.dwarf_emit_cfi:
-            on_warning("DWARF CFI is not applicable to WASM codegen, omitting!")
-
-        if config.align_functions_bytes is not None:
-            on_warning(
-                "Overriding functions alignment is not applicable to WASM codegen, omitting!",
+            diagnostics.report(
+                Diagnostic(
+                    code="wasm-no-dwarf-cfi",
+                    severity=Severity.WARNING,
+                    message="DWARF CFI is not applicable to WASM codegen, omitting!",
+                ),
             )
 
+        if config.align_functions_bytes is not None:
+            diagnostics.report(
+                Diagnostic(
+                    code="wasm-no-functions-alignment",
+                    severity=Severity.WARNING,
+                    message="Overriding functions alignment is not applicable to WASM codegen, omitting!",
+                ),
+            )
+
+        self.diagnostics = diagnostics
         self.target = target
         self.module = module
-        self._fd = fd
-        self.on_warning = on_warning
 
         self.symtable = {}
         self._symtable_next_offset = 0
@@ -108,8 +117,12 @@ class WASM32CodegenBackend:
         self.requested_inlined_intrinsics = set()
         self.config = config
 
-        self.on_warning(
-            "WASM target is WIP, it has possible interference with how base (x64, ARM) codegen work!",
+        self.diagnostics.report(
+            Diagnostic(
+                code="wasm-wip-target",
+                severity=Severity.WARNING,
+                message="WASM target is WIP, it has possible interference with how base (x64, ARM) codegen work!",
+            ),
         )
 
     def build_memory_pages_node(self) -> ImportNode | MemoryNode:
@@ -215,14 +228,22 @@ class WASM32CodegenBackend:
         )
 
         stores = parse_initializer(var.initial_value, var.type)
-        if len(stores) == 1 and stores[0].kind == "int" and stores[0].int_value is not None:
+        if (
+            len(stores) == 1
+            and stores[0].kind == "int"
+            and stores[0].int_value is not None
+        ):
             return GlobalSymbolNode(
                 var.name,
                 store_type=wasm_type_from_primitive(var.type),
                 initializer=I64ConstNode(stores[0].int_value),
                 is_mutable=var.is_constant,
             )
-        if len(stores) == 1 and stores[0].kind == "string_ptr" and stores[0].string_value is not None:
+        if (
+            len(stores) == 1
+            and stores[0].kind == "string_ptr"
+            and stores[0].string_value is not None
+        ):
             string_raw = stores[0].string_value
             self._strings_to_load[self._symtable_next_offset] = (
                 string_raw,
@@ -327,7 +348,7 @@ class WASM32CodegenBackend:
             (CommentNode,) if self.config.no_compiler_comments else None
         )
         s_node = module.build(skipped_sexpr_types=skipped_sexpr_types)
-        self._fd.write(s_node)
+        self.fd.write(s_node)
 
     def build_spilled_stack_vars_slots(self) -> Generator[DataNode]:
         # TODO: Although, stack variables are un-initialized this behavior now is undocumented
@@ -380,9 +401,14 @@ class WASM32CodegenBackend:
             self._symtable_next_offset += var.size_in_bytes
 
             if var.initial_value:
-                self.on_warning(
-                    f"Local variable {var.name} at {var.defined_at} is spilled for WASM codegen, but has initial value! This may lead to read after polluting with other function call, consider manual initializer logic",
+                self.diagnostics.report(
+                    Diagnostic(
+                        code="wasm-local-variable-spilled",
+                        severity=Severity.WARNING,
+                        message=f"Local variable {var.name} at {var.defined_at} is spilled for WASM codegen, but has initial value! This may lead to read after polluting with other function call, consider manual initializer logic",
+                    ),
                 )
+
         return spilled_mem_vars
 
     def _function_prologue_load_params(
@@ -575,33 +601,33 @@ class WASM32CodegenBackend:
                     return
                 return
             case OperatorType.PUSH_VARIABLE_VALUE:
-                assert isinstance(op.operand, str)
-                if op.operand not in owner_function.variables:
-                    sym_var = self.module.variables[op.operand]
+                assert isinstance(op.operand, Variable)
+                if op.operand.name not in owner_function.variables:
+                    sym_var = self.module.variables[op.operand.name]
                     if sym_var.is_constant:
                         yield InstructionNode(f"global.get ${op.operand}")
                         return
                     else:
-                        offset = self.symtable[op.operand]
+                        offset = self.symtable[op.operand.name]
                         sym_t = wasm_type_from_primitive(sym_var.type)
                         yield InstructionNode(f"i32.const {offset}")
                         yield InstructionNode(f"{sym_t}.load")
                         yield CommentNode(f"Symbol={op.operand}")
                         return
                 else:
-                    spilled_sym_offset = _mem_spilled_stack_vars[op.operand]
-                    sym_var = owner_function.variables[op.operand]
+                    spilled_sym_offset = _mem_spilled_stack_vars[op.operand.name]
+                    sym_var = owner_function.variables[op.operand.name]
                     sym_t = wasm_type_from_primitive(sym_var.type)
                     yield InstructionNode(f"i32.const {spilled_sym_offset}")
                     yield InstructionNode(f"{sym_t}.load")
                     yield CommentNode(f"Symbol={op.operand} (spilled local)")
                     return
             case OperatorType.PUSH_VARIABLE_ADDRESS:
-                assert isinstance(op.operand, str)
-                if op.operand in _mem_spilled_stack_vars:
-                    offset = _mem_spilled_stack_vars[op.operand]
-                elif op.operand in self.symtable:
-                    offset = self.symtable[op.operand]
+                assert isinstance(op.operand, Variable)
+                if op.operand.name in _mem_spilled_stack_vars:
+                    offset = _mem_spilled_stack_vars[op.operand.name]
+                elif op.operand.name in self.symtable:
+                    offset = self.symtable[op.operand.name]
                 else:
                     raise ValueError(op.operand)
                 yield InstructionNode("i64.const", f"{offset}")

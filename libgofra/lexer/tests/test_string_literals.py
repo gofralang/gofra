@@ -1,7 +1,7 @@
 import pytest
 
+from libgofra.diagnostics import FatalError
 from libgofra.lexer._state import LexerState
-from libgofra.lexer.errors.unclosed_string_quote import UnclosedStringQuoteError
 from libgofra.lexer.literals.string import tokenize_string_literal
 from libgofra.lexer.tokens import Token, TokenType
 
@@ -22,16 +22,18 @@ def test_string_literal_tokenize_unclosed() -> None:
     state = LexerState(source="toolchain")
     state.set_line(0, '"string')
 
-    with pytest.raises(UnclosedStringQuoteError):
+    with pytest.raises(FatalError) as exc_info:
         tokenize_string_literal(state)
+    assert exc_info.value.diagnostic.code == "unclosed-string-quote"
 
 
 def test_string_literal_tokenize_unclosed_eol() -> None:
     state = LexerState(source="toolchain")
     state.set_line(0, '"')
 
-    with pytest.raises(UnclosedStringQuoteError):
+    with pytest.raises(FatalError) as exc_info:
         tokenize_string_literal(state)
+    assert exc_info.value.diagnostic.code == "unclosed-string-quote"
 
 
 def test_string_literal_tokenize_empty() -> None:

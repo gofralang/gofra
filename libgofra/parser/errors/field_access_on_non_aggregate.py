@@ -1,24 +1,29 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.types._base import Type
 
 
-class FieldAccessOnNonAggregateTypeError(GofraError):
-    def __init__(
-        self,
-        *,
-        bound_type: Type,
-        at: TokenLocation,
-        field: str | None = None,
-    ) -> None:
-        self.bound_type = bound_type
-        self.at = at
-        self.field = field
+@dataclass(frozen=True, slots=True)
+class FieldAccessOnNonAggregateTypeError(DiagnosticSpec):
+    code = "field-access-on-non-aggregate"
 
-    def __repr__(self) -> str:
-        return f"""Cannot access field on non-aggregate type `{self.bound_type}` at {self.at}
+    bound_type: Type
+    at: TokenLocation
+    field: str | None = None
 
-help: pointers are auto-dereferenced one level;
-      dereference further pointers explicitly
+    def message(self) -> str:
+        if self.field is not None:
+            return f"cannot access field '{self.field}' on non-aggregate type '{self.bound_type}'"
+        return f"cannot access field on non-aggregate type '{self.bound_type}'"
 
-{self.generic_error_name}"""
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, f"type is '{self.bound_type}'", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("pointers are auto-dereferenced by one level only",)
+
+    def help(self) -> str | None:
+        return "dereference nested pointers explicitly before accessing the field"

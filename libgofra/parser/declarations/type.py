@@ -1,3 +1,4 @@
+from libgofra.diagnostics.fatal import FatalError
 from libgofra.lexer.tokens import TokenType
 from libgofra.parser._context import ParserContext
 from libgofra.parser.errors.type_definition_already_exists import (
@@ -22,10 +23,12 @@ def parse_type_declaration(context: ParserContext) -> None:
     typename = name_token.text
 
     if typename == "_":
-        raise WildcardCannotBeUsedAsSymbolNameError(name_token.location)
+        raise FatalError(WildcardCannotBeUsedAsSymbolNameError(name_token.location))
 
     if context.scope.lookup(typename):
-        raise TypeDefinitionAlreadyExistsError(typename, name_token.location)
+        raise FatalError(
+            TypeDefinitionAlreadyExistsError(typename, name_token.location),
+        )
     generic_type_params = consume_generic_type_parameters(context)
     context.scope.declare_type(
         typename,

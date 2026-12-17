@@ -1,18 +1,28 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.types.composite.structure import StructureType
 
 
-class StructureHasNoFieldsError(GofraError):
-    def __init__(self, structure: StructureType, at: TokenLocation) -> None:
-        self.structure = structure
-        self.at = at
+@dataclass(frozen=True, slots=True)
+class StructureHasNoFieldsError(DiagnosticSpec):
+    code = "structure-has-no-fields"
 
-    def __repr__(self) -> str:
-        return f"""Structure {self.structure.name} has no fields.
+    structure: StructureType
+    at: TokenLocation
 
-Structure defined at {self.at}
+    def message(self) -> str:
+        return f"structure '{self.structure.name}' has no fields"
 
-Structures cannot have no fields as this implies their size will be zero!
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "structure defined here without fields", primary=True),)
 
-{self.generic_error_name}"""
+    def notes(self) -> Sequence[str]:
+        return (
+            "a structure without fields would have zero size, which is not allowed",
+        )
+
+    def help(self) -> str | None:
+        return "add at least one field, or remove the structure"

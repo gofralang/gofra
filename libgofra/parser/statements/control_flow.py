@@ -1,18 +1,33 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.hir.operator import OperatorType
 from libgofra.hir.variable import Variable, VariableScopeClass, VariableStorageClass
 from libgofra.lexer.keywords import Keyword
-from libgofra.lexer.tokens import Token, TokenType
+from libgofra.lexer.tokens import Token, TokenLocation, TokenType
 from libgofra.parser._context import ParserContext
+from libgofra.parser.errors.else_without_context import ElseWithoutContextError
+from libgofra.parser.errors.else_without_if import ElseWithoutIfError
+from libgofra.parser.errors.expected_in_keyword import ExpectedInKeywordError
+from libgofra.parser.errors.for_iterator_is_not_identifier import (
+    ForIteratorIsNotIdentifierError,
+)
+from libgofra.parser.errors.for_range_bound_invalid_type import (
+    ForRangeBoundHasInvalidTypeError,
+)
+from libgofra.parser.errors.invalid_for_range_qualifier import (
+    InvalidForRangeQualifierError,
+)
+from libgofra.parser.errors.iterable_is_not_array import IterableIsNotArrayError
 from libgofra.parser.exceptions import (
     ParserEmptyIfBodyError,
     ParserEndAfterWhileError,
     ParserEndWithoutContextError,
     ParserNoWhileConditionOperatorsError,
     ParserNoWhileOrForBeforeDoError,
+    ParserUnknownIdentifierError,
 )
 from libgofra.types._base import Type
 from libgofra.types.composite.array import ArrayType
@@ -38,6 +53,50 @@ class RangeQualifierRange:
 type RangeQualifier = RangeQualifierForeach | RangeQualifierRange
 
 
+@dataclass(frozen=True, slots=True)
+class ForIteratorConflictsWithNonI64VariableError(DiagnosticSpec):
+    code = "for-iterator-conflicts-with-non-i64-variable"
+
+    name: str
+    at: TokenLocation
+    holder_type_name: str
+
+    def message(self) -> str:
+        return (
+            f"'for' loop iterator '{self.name}' conflicts with an existing "
+            f"variable of type '{self.holder_type_name}'"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "iterator name used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("an iterator that reuses an existing variable must be an i64",)
+
+    def help(self) -> str | None:
+        return "use another name for the iterator, or make the variable an i64"
+
+
+@dataclass(frozen=True, slots=True)
+class ConstantIterableProhibitedError(DiagnosticSpec):
+    code = "constant-iterable-prohibited"
+
+    name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return f"cannot use const '{self.name}' as the iterable"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "const iterable used here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("using a const value as the iterable is not supported yet",)
+
+    def help(self) -> str | None:
+        return "use a non-const array as the iterable"
+
+
 def consume_conditional_block_keyword_from_token(
     context: ParserContext,
     token: Token,
@@ -52,7 +111,9 @@ def consume_conditional_block_keyword_from_token(
             )
         case Keyword.DO:
             if not context.has_context_stack():
-                raise ParserNoWhileOrForBeforeDoError(do_token=token)
+                raise FatalError(
+                    ParserNoWhileOrForBeforeDoError(at=token.location),
+                )
 
             operator_while_idx, context_loop, compiler_loop_metadata = (
                 context.pop_context_stack()
@@ -61,7 +122,9 @@ def consume_conditional_block_keyword_from_token(
                 OperatorType.CONDITIONAL_WHILE,
                 OperatorType.CONDITIONAL_FOR,
             ):
-                raise ParserNoWhileOrForBeforeDoError(do_token=token)
+                raise FatalError(
+                    ParserNoWhileOrForBeforeDoError(at=token.location),
+                )
 
             # Code below was used to deal with while only
             # but we introduced `for` and this code is not modified
@@ -70,8 +133,10 @@ def consume_conditional_block_keyword_from_token(
             if loop_condition_len == 0:
                 # TODO(@kirillzhosul): Allow to specify/treat this as an warning or something like that
                 # as this prevents UB and not a proper error
-                raise ParserNoWhileConditionOperatorsError(
-                    while_token=context_loop.token,
+                raise FatalError(
+                    ParserNoWhileConditionOperatorsError(
+                        at=context_loop.token.location,
+                    ),
                 )
 
             context.push_new_operator(
@@ -96,13 +161,11 @@ def consume_conditional_block_keyword_from_token(
             )
         case Keyword.ELSE:
             if not context.has_context_stack():
-                msg = f"Else without context! {token.location}"
-                raise GofraError(msg)
+                raise FatalError(ElseWithoutContextError(at=token.location))
 
             if_idx, if_operator, _ = context.context_stack[-1]  # peek
             if if_operator.type != OperatorType.CONDITIONAL_IF:
-                msg = f"Else without if! {token.location}"
-                raise GofraError(msg)
+                raise FatalError(ElseWithoutIfError(at=token.location))
 
             context.push_new_operator(
                 type=OperatorType.CONDITIONAL_ELSE,
@@ -129,7 +192,9 @@ def consume_conditional_block_keyword_from_token(
             )
         case Keyword.END:
             if not context.has_context_stack():
-                raise ParserEndWithoutContextError(end_token=token)
+                raise FatalError(
+                    ParserEndWithoutContextError(at=token.location),
+                )
 
             context_operator_idx, context_operator, loop_compiler_metadata = (
                 context.pop_context_stack()
@@ -160,7 +225,7 @@ def consume_conditional_block_keyword_from_token(
                         context.push_new_operator(
                             OperatorType.PUSH_VARIABLE_ADDRESS,
                             token=token,
-                            operand=qualifier.iterator.name,
+                            operand=qualifier.iterator,
                         )
                         operators_read_sint64_variable(
                             context,
@@ -182,12 +247,12 @@ def consume_conditional_block_keyword_from_token(
                         context.push_new_operator(
                             OperatorType.PUSH_VARIABLE_ADDRESS,
                             token=token,
-                            operand=qualifier.iterator.name,
+                            operand=qualifier.iterator,
                         )
                         context.push_new_operator(
                             OperatorType.PUSH_VARIABLE_VALUE,
                             token=token,
-                            operand=qualifier.iterator.name,
+                            operand=qualifier.iterator,
                         )
                         context.push_new_operator(
                             OperatorType.PUSH_INTEGER,
@@ -214,9 +279,13 @@ def consume_conditional_block_keyword_from_token(
                 case OperatorType.CONDITIONAL_IF:
                     if_body_size = context.current_operator - context_operator_idx - 2
                     if if_body_size == 0:
-                        raise ParserEmptyIfBodyError(if_token=context_operator.token)
+                        raise FatalError(
+                            ParserEmptyIfBodyError(at=context_operator.token.location),
+                        )
                 case OperatorType.CONDITIONAL_WHILE:
-                    raise ParserEndAfterWhileError(end_token=token)
+                    raise FatalError(
+                        ParserEndAfterWhileError(at=token.location),
+                    )
                 case OperatorType.CONDITIONAL_ELSE:
                     if_idx, if_op, _ = context.pop_context_stack()
 
@@ -242,16 +311,25 @@ def parse_for_range_qualifier(
 ) -> RangeQualifier:
     iterator_identifier = context.next_token()
     if iterator_identifier.type != TokenType.IDENTIFIER:
-        msg = f"For loop expected identifier as iterator after `for` but got {iterator_identifier.type} at {iterator_identifier.location}"
-        raise ValueError(msg)
+        raise FatalError(
+            ForIteratorIsNotIdentifierError(
+                token_type_name=iterator_identifier.type.name,
+                at=iterator_identifier.location,
+            ),
+        )
 
     iterator_varname = iterator_identifier.text
     if holder := context.scope.lookup(iterator_varname):
         if isinstance(holder, Variable) and not isinstance(holder.type, I64Type):
             # TODO(@kirillzhosul): Saying about i64 but may be back-patched
             # TODO(@kirillzhosul): proper name holder error
-            msg = f"For loop iterator {iterator_varname} used at {token.location} has conflict with variable of same name that has type {holder.type}, if you use variable as iterator which is defined, its type must be an I64, otherwise use another name."
-            raise ValueError(msg)
+            raise FatalError(
+                ForIteratorConflictsWithNonI64VariableError(
+                    name=iterator_varname,
+                    at=token.location,
+                    holder_type_name=str(holder.type),
+                ),
+            )
     else:
         context.scope.declare_variable(
             iterator_varname,
@@ -269,8 +347,12 @@ def parse_for_range_qualifier(
     iterator = context.scope.variables[iterator_varname]
     in_token = context.next_token()
     if in_token.type != TokenType.KEYWORD or in_token.value != Keyword.IN:
-        msg = f"Expected `IN` keyword in for block but got {in_token.type} at {in_token.location}"
-        raise ValueError(msg)
+        raise FatalError(
+            ExpectedInKeywordError(
+                token_type_name=in_token.type.name,
+                at=in_token.location,
+            ),
+        )
 
     # Consume range qualifier
 
@@ -284,29 +366,44 @@ def parse_for_range_qualifier(
 
             range_from_qualifier = context.scope.lookup(range_from_qualifier_name)
             if not range_from_qualifier:
-                msg = f"Unknown variable `{range_from_qualifier}` in `for-loop` block."
-                raise ValueError(msg)
+                raise FatalError(
+                    ParserUnknownIdentifierError(
+                        identifier=range_from_qualifier_name,
+                        at=token.location,
+                    ),
+                )
             if isinstance(range_from_qualifier, Variable) and not isinstance(
                 range_from_qualifier.type,
                 (I64Type, ArrayType),
             ):
-                msg = f"Expected `{range_from_qualifier_name}` to be an I64/Array type but got {range_from_qualifier.type} in `for-loop` block at {in_token.location}, as it used as range qualifier bounds."
-                raise ValueError(msg)
+                raise FatalError(
+                    ForRangeBoundHasInvalidTypeError(
+                        name=range_from_qualifier_name,
+                        at=in_token.location,
+                        holder_type_name=str(range_from_qualifier.type),
+                    ),
+                )
         else:
             iterable_identifier_name = iterable_identifier_tok.text
 
             iterable = context.scope.lookup(iterable_identifier_name)
 
             if not iterable:
-                msg = f"Unknown variable `{iterable}` in `for-loop` block used as iterable at {iterable_identifier_tok.location}."
-                raise ValueError(msg)
+                raise FatalError(
+                    ParserUnknownIdentifierError(
+                        identifier=iterable_identifier_name,
+                        at=iterable_identifier_tok.location,
+                    ),
+                )
             assert isinstance(iterable, Variable)
-            if iterable.storage_class == VariableStorageClass.STACK:
-                msg = "Prohibited to use stack located iterable, currently leads to segmentation faults"
-                raise ValueError(msg)
             if not isinstance(iterable.type, ArrayType):
-                msg = f"Expected `{iterable_identifier_name}` to be an Array type but got {iterable.type} in `for-loop` block at {in_token.location}, as it used as range qualifier iterable."
-                raise ValueError(msg)
+                raise FatalError(
+                    IterableIsNotArrayError(
+                        name=iterable_identifier_name,
+                        at=in_token.location,
+                        holder_type_name=str(iterable.type),
+                    ),
+                )
             iterable = cast("Variable[ArrayType]", iterable)
             assert iterable.type.element_type.size_in_bytes == 8, (
                 "Expected iterable that has elements of byte size 8 only"
@@ -331,16 +428,24 @@ def parse_for_range_qualifier(
             )
 
             if iterable.is_constant:
-                msg = f"Cannot use {iterable.name} at {token.location} as iterable as it is defined at const. This is temporary error and will be solved later"
-                raise ValueError(msg)
+                raise FatalError(
+                    ConstantIterableProhibitedError(
+                        name=iterable.name,
+                        at=token.location,
+                    ),
+                )
             return RangeQualifierForeach(
                 iterator=iterator,
                 iterable=iterable,
             )
 
     elif context.peek_token().type != TokenType.INTEGER:
-        msg = f"For loop at {in_token.location} expects integer or identifier as range qualifier but got {context.peek_token().type.name}"
-        raise ValueError(msg)
+        raise FatalError(
+            InvalidForRangeQualifierError(
+                token_type_name=context.peek_token().type.name,
+                at=in_token.location,
+            ),
+        )
 
     step = 1
     # Probably - an range qualifier (`x..n`)
@@ -356,19 +461,32 @@ def parse_for_range_qualifier(
 
         range_to_qualifier = context.scope.lookup(range_to_qualifier_name)
         if not range_to_qualifier:
-            msg = f"Unknown variable `{range_to_qualifier_name}` in `for-loop` block."
-            raise ValueError(msg)
+            raise FatalError(
+                ParserUnknownIdentifierError(
+                    identifier=range_to_qualifier_name,
+                    at=token.location,
+                ),
+            )
         if isinstance(range_to_qualifier, Variable) and not isinstance(
             range_to_qualifier.type,
             (I64Type, ArrayType),
         ):
-            msg = f"Expected `{range_to_qualifier_name}` to be an I64/Array type but got {range_to_qualifier.type} in `for-loop` block at {in_token.location}, as it used as range qualifier bounds."
-            raise ValueError(msg)
+            raise FatalError(
+                ForRangeBoundHasInvalidTypeError(
+                    name=range_to_qualifier_name,
+                    at=in_token.location,
+                    holder_type_name=str(range_to_qualifier.type),
+                ),
+            )
 
         assert isinstance(range_to_qualifier, Variable)
     else:
-        msg = "Either integer or identifier expected, but got here somehow, unreachable"
-        raise ValueError(msg)
+        raise FatalError(
+            InvalidForRangeQualifierError(
+                token_type_name=context.peek_token().type.name,
+                at=context.peek_token().location,
+            ),
+        )
 
     return RangeQualifierRange(
         iterator=iterator,
@@ -436,13 +554,13 @@ def unwrap_for_operators_syntactical_sugar(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_ADDRESS,
         token=token,
-        operand=qualifier.iterator.name,
+        operand=qualifier.iterator,
     )
 
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_ADDRESS,
         token=token,
-        operand=qualifier.iterable.name,
+        operand=qualifier.iterable,
     )
     context.push_new_operator(
         OperatorType.MEMORY_VARIABLE_WRITE,
@@ -460,12 +578,7 @@ def unwrap_for_operators_syntactical_sugar(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_VALUE,
         token=token,
-        operand=qualifier.iterator.name,
-    )
-    context.push_new_operator(
-        OperatorType.STATIC_TYPE_CAST,
-        token=token,
-        operand=I64Type(),
+        operand=qualifier.iterator,
     )
 
     assert isinstance(qualifier.iterable.type, ArrayType)
@@ -473,7 +586,7 @@ def unwrap_for_operators_syntactical_sugar(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_ADDRESS,
         token=token,
-        operand=qualifier.iterable.name,
+        operand=qualifier.iterable,
     )
 
     # *X and *X but first must be already advanced as being an iterator
@@ -510,7 +623,7 @@ def operators_read_sint64_variable(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_VALUE,
         token=token,
-        operand=variable.name,
+        operand=variable,
     )
 
 
@@ -525,7 +638,7 @@ def operators_set_sint64_variable(
     context.push_new_operator(
         OperatorType.PUSH_VARIABLE_ADDRESS,
         token=token,
-        operand=variable.name,
+        operand=variable,
     )
     context.push_new_operator(
         OperatorType.PUSH_INTEGER,

@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import TYPE_CHECKING, NoReturn
 
-from gofra.cli.errors.error_handler import cli_gofra_error_handler
+from gofra.cli.error_handler import cli_gofra_error_handler
 from gofra.cli.output import cli_message
 from libgofra.preprocessor.include.distribution import (
     infer_distribution_library_paths,

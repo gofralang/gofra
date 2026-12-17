@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import IO
 
@@ -6,6 +5,7 @@ from libgofra.codegen.abi import AMD64ABI
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.config import CodegenConfig
 from libgofra.codegen.sections._factory import SectionType, get_os_assembler_section
+from libgofra.diagnostics import Diagnostics
 from libgofra.targets.target import Target
 
 
@@ -20,7 +20,7 @@ class AMD64CodegenContext:
     config: CodegenConfig
 
     fd: IO[str]
-    on_warning: Callable[[str], None]
+    diagnostics: Diagnostics
 
     target: Target
 

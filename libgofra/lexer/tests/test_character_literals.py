@@ -1,11 +1,7 @@
 import pytest
 
+from libgofra.diagnostics import FatalError
 from libgofra.lexer._state import LexerState
-from libgofra.lexer.errors.empty_character_literal import EmptyCharacterLiteralError
-from libgofra.lexer.errors.excessive_character_length import (
-    ExcessiveCharacterLengthError,
-)
-from libgofra.lexer.errors.unclosed_character_quote import UnclosedCharacterQuoteError
 from libgofra.lexer.literals.character import tokenize_character_literal
 from libgofra.lexer.tokens import Token, TokenType
 
@@ -25,22 +21,25 @@ def test_character_literal_tokenize_valid() -> None:
 def test_character_literal_tokenize_unclosed() -> None:
     state = LexerState(source="toolchain")
     state.set_line(0, "'a")
-    with pytest.raises(UnclosedCharacterQuoteError):
+    with pytest.raises(FatalError) as exc_info:
         tokenize_character_literal(state)
+    assert exc_info.value.diagnostic.code == "unclosed-character-quote"
 
 
 def test_character_literal_tokenize_excessive() -> None:
     state = LexerState(source="toolchain")
     state.set_line(0, "'abc'")
-    with pytest.raises(ExcessiveCharacterLengthError):
+    with pytest.raises(FatalError) as exc_info:
         tokenize_character_literal(state)
+    assert exc_info.value.diagnostic.code == "excessive-character-length"
 
 
 def test_character_literal_tokenize_empty() -> None:
     state = LexerState(source="toolchain")
     state.set_line(0, "''")
-    with pytest.raises(EmptyCharacterLiteralError):
+    with pytest.raises(FatalError) as exc_info:
         tokenize_character_literal(state)
+    assert exc_info.value.diagnostic.code == "empty-character-literal"
 
 
 def test_character_literal_tokenize_escaped() -> None:

@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from libgofra.hir.analysis.call_graph import CallGraph
 from libgofra.hir.function import Function, Visibility
 from libgofra.hir.module import Module
 from libgofra.hir.operator import FunctionCallOperand, Operator, OperatorType
@@ -7,7 +8,6 @@ from libgofra.lexer.tokens import Token, TokenLocation, TokenType
 from libgofra.linter.context import LintContext
 from libgofra.linter.diagnostics import LintLevel
 from libgofra.linter.rules.unused_private_function import UnusedPrivateFunctionRule
-from libgofra.optimizer.helpers.call_graph import CallGraph
 from libgofra.types.primitive.void import VoidType
 
 

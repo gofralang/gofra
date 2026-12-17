@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import IO, TYPE_CHECKING
+from typing import IO, TYPE_CHECKING, override
 
-from libgofra.codegen.abi import DarwinAARCH64ABI
+from libgofra.codegen.abi import AARCH64ABI
+from libgofra.codegen.abi.getter import get_aarch64_abi
 from libgofra.codegen.backends.aarch64.executable_entry_point import (
     aarch64_program_entry_point,
 )
@@ -21,36 +22,28 @@ from libgofra.codegen.backends.aarch64.subroutines import (
 )
 from libgofra.codegen.backends.aarch64.writer import (
     AARCH64BufferedWriterImplementation,
-    AARCH64ImmediateWriterImplementation,
     WriterProtocol,
 )
+from libgofra.codegen.backends.base import CodeGeneratorBackend
 from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
-from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.dwarf.dwarf import DWARF
 from libgofra.codegen.sections import SectionType
+from libgofra.diagnostics import Diagnostics, Severity
+from libgofra.diagnostics.model import Diagnostic
+from libgofra.driver.diagnostics import NullDiagnosticSink
 from libgofra.hir.function import Visibility
+from libgofra.platforms.darwin.sdk import get_macos_deployment_version
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from libgofra.codegen.abi import AARCH64ABI
+    from libgofra.codegen.common.string_pool import StringPool
     from libgofra.codegen.config import CodegenConfig
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
     from libgofra.targets.target import Target
 
 
-class AARCH64CodegenBackend:
-    target: Target
-    module: Module
-
-    config: CodegenConfig
-
-    abi: AARCH64ABI
-
-    string_pool: StringPool
-
+class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
     dwarf: DWARF | None = None
 
     def __init__(
@@ -58,39 +51,31 @@ class AARCH64CodegenBackend:
         target: Target,
         module: Module,
         fd: IO[str],
-        on_warning: Callable[[str], None],
+        diagnostics: Diagnostics,
         config: CodegenConfig,
     ) -> None:
-        _ = on_warning
-        self.target = target
-        self.module = module
+        super().__init__(target, module, fd, diagnostics, config)
 
-        self.config = config
-
-        if config.peephole_isa_optimizer or True:  # noqa: SIM222
-            self.writer = AARCH64BufferedWriterImplementation(
-                fd,
-                config,
-                target,
-            )
-        else:
-            self.writer = AARCH64ImmediateWriterImplementation(
-                fd,
-                config,
-                target,
-            )
+        self.writer = AARCH64BufferedWriterImplementation(
+            fd,
+            config,
+            target,
+        )
 
         if config.dwarf_emit_locations or config.dwarf_emit_dies:
             self.dwarf = DWARF(self.writer, unit_path=self.module.path)
 
-        self.abi = DarwinAARCH64ABI()
-        self.string_pool = StringPool(scope=getattr(module, "as_name", None))
+    @override
+    def _resolve_abi(self, target: Target) -> AARCH64ABI:
+        return get_aarch64_abi(target)
 
+    @override
     def emit(self) -> None:
         """AARCH64 code generation backend."""
         # Executable section with instructions only (pure_instructions)
 
         self.writer.section(SectionType.INSTRUCTIONS)
+        self._emit_build_version()
 
         for function in self.module.executable_functions:
             if function == self.module.entry_point_ref:
@@ -125,8 +110,31 @@ class AARCH64CodegenBackend:
             self.dwarf.write_full_dwarf_sections(self.module)
 
         self.writer.directive("subsections_via_symbols")
-        if isinstance(self.writer, AARCH64BufferedWriterImplementation):  # pyright: ignore[reportUnnecessaryIsInstance]
-            self.writer.full_buffer_flush()
+
+        self.writer.full_buffer_flush()
+
+    def _emit_build_version(self) -> None:
+        if self.target.operating_system != "Darwin":
+            return
+
+        sdk = get_macos_deployment_version(
+            sink=NullDiagnosticSink(),  # TODO(@kirillzhosul): silent
+        )
+        if not sdk:
+            self.diagnostics.report(
+                Diagnostic(
+                    code="macos-sdk-resolver",
+                    severity=Severity.WARNING,
+                    message="Cannot resolve MacOS SDK version: build_version directive skipped!",
+                ),
+            )
+
+            return
+
+        self.writer.instruction(
+            f".build_version macos, {sdk.min.major}, {sdk.min.minor} "
+            f"sdk_version {sdk.sdk.major}, {sdk.sdk.minor}",
+        )
 
 
 def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917

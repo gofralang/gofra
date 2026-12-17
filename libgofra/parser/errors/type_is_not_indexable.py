@@ -1,18 +1,29 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.types import ArrayType, PointerType, Type
 
 
-class NotIndexableError(GofraError):
-    def __init__(self, type_: Type, at: TokenLocation) -> None:
-        self.type = type_
-        self.at = at
+@dataclass(frozen=True, slots=True)
+class NotIndexableError(DiagnosticSpec):
+    code = "type-is-not-indexable"
 
-    def __repr__(self) -> str:
-        return f"""Cannot apply index `[..]` to type '{self.type}' at {self.at}.
+    type_: Type
+    at: TokenLocation
 
-Only arrays and pointers allows indexing!
+    def message(self) -> str:
+        return f"cannot apply index `[..]` to type '{self.type_}'"
 
-Consider wrapping in a pointer ({PointerType(self.type)}) or using an array ({ArrayType(self.type, 0)}).
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, f"type is '{self.type_}'", primary=True),)
 
-{self.generic_error_name}"""
+    def notes(self) -> Sequence[str]:
+        return ("only arrays and pointers can be indexed",)
+
+    def help(self) -> str | None:
+        return (
+            f"use a pointer ('{PointerType(self.type_)}') "
+            f"or an array ('{ArrayType(self.type_, 0)}') instead"
+        )

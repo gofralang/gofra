@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from libgofra.hir.operator import OperatorType
+from libgofra.hir.variable import Variable
 
 if TYPE_CHECKING:
     from libgofra.hir.module import Module
@@ -39,8 +40,8 @@ def collect_references(module: Module) -> References:
                 OperatorType.PUSH_VARIABLE_ADDRESS,
                 OperatorType.PUSH_VARIABLE_VALUE,
             ):
-                assert isinstance(op.operand, str)
-                used.add(op.operand)
+                assert isinstance(op.operand, Variable)
+                used.add(op.operand.name)
         local_refs[function.name] = used
 
     # A name is "global" if it appears in module.variables

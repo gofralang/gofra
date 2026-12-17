@@ -4,50 +4,58 @@ The lexer splits source code by character classes (and not by whitespace), so
 `a+b` and `a + b` must produce the very same token stream.
 """
 
+from __future__ import annotations
+
 import pytest
 
-from libgofra.lexer.errors.invalid_number_literal import InvalidNumberLiteralError
-from libgofra.lexer.errors.unknown_preprocessor_directive import (
-    UnknownPreprocessorDirectiveError,
-)
-from libgofra.lexer.errors.unknown_symbol import UnknownSymbolError
+from libgofra.diagnostics import FatalError
 from libgofra.lexer.lexer import tokenize_from_raw
 from libgofra.lexer.tokens import TokenType
 
 
 def test_operators_do_not_require_whitespaces() -> None:
     assert_tokens(
-        "a+b", [("IDENTIFIER", "a"), ("IDENTIFIER", "+"), ("IDENTIFIER", "b")],
+        "a+b",
+        [("IDENTIFIER", "a"), ("IDENTIFIER", "+"), ("IDENTIFIER", "b")],
     )
     assert_tokens(
-        "a + b", [("IDENTIFIER", "a"), ("IDENTIFIER", "+"), ("IDENTIFIER", "b")],
+        "a + b",
+        [("IDENTIFIER", "a"), ("IDENTIFIER", "+"), ("IDENTIFIER", "b")],
     )
 
 
 def test_multi_character_operators_are_munched() -> None:
     assert_tokens(
-        "a==b", [("IDENTIFIER", "a"), ("IDENTIFIER", "=="), ("IDENTIFIER", "b")],
+        "a==b",
+        [("IDENTIFIER", "a"), ("IDENTIFIER", "=="), ("IDENTIFIER", "b")],
     )
     assert_tokens(
-        "a!=b", [("IDENTIFIER", "a"), ("IDENTIFIER", "!="), ("IDENTIFIER", "b")],
+        "a!=b",
+        [("IDENTIFIER", "a"), ("IDENTIFIER", "!="), ("IDENTIFIER", "b")],
     )
     assert_tokens(
-        "a<=b", [("IDENTIFIER", "a"), ("IDENTIFIER", "<="), ("IDENTIFIER", "b")],
+        "a<=b",
+        [("IDENTIFIER", "a"), ("IDENTIFIER", "<="), ("IDENTIFIER", "b")],
     )
     assert_tokens(
-        "a>=b", [("IDENTIFIER", "a"), ("IDENTIFIER", ">="), ("IDENTIFIER", "b")],
+        "a>=b",
+        [("IDENTIFIER", "a"), ("IDENTIFIER", ">="), ("IDENTIFIER", "b")],
     )
     assert_tokens(
-        "a&&b", [("IDENTIFIER", "a"), ("IDENTIFIER", "&&"), ("IDENTIFIER", "b")],
+        "a&&b",
+        [("IDENTIFIER", "a"), ("IDENTIFIER", "&&"), ("IDENTIFIER", "b")],
     )
     assert_tokens(
-        "a||b", [("IDENTIFIER", "a"), ("IDENTIFIER", "||"), ("IDENTIFIER", "b")],
+        "a||b",
+        [("IDENTIFIER", "a"), ("IDENTIFIER", "||"), ("IDENTIFIER", "b")],
     )
     assert_tokens(
-        "a<<b", [("IDENTIFIER", "a"), ("IDENTIFIER", "<<"), ("IDENTIFIER", "b")],
+        "a<<b",
+        [("IDENTIFIER", "a"), ("IDENTIFIER", "<<"), ("IDENTIFIER", "b")],
     )
     assert_tokens(
-        "a>>b", [("IDENTIFIER", "a"), ("IDENTIFIER", ">>"), ("IDENTIFIER", "b")],
+        "a>>b",
+        [("IDENTIFIER", "a"), ("IDENTIFIER", ">>"), ("IDENTIFIER", "b")],
     )
     assert_tokens("x !<", [("IDENTIFIER", "x"), ("IDENTIFIER", "!<")])
     assert_tokens("x ?>", [("IDENTIFIER", "x"), ("IDENTIFIER", "?>")])
@@ -139,26 +147,31 @@ def test_number_with_exponent() -> None:
 
 
 def test_malformed_number_raises_diagnostic() -> None:
-    with pytest.raises(InvalidNumberLiteralError):
+    with pytest.raises(FatalError) as exc_info:
         list(tokenize_from_raw("cli", lines=["0x"]))
+    assert exc_info.value.diagnostic.code == "invalid-number-literal"
 
-    with pytest.raises(InvalidNumberLiteralError):
+    with pytest.raises(FatalError) as exc_info:
         list(tokenize_from_raw("cli", lines=["12abc"]))
+    assert exc_info.value.diagnostic.code == "invalid-number-literal"
 
 
 def test_unknown_symbol_raises_diagnostic() -> None:
-    with pytest.raises(UnknownSymbolError):
+    with pytest.raises(FatalError) as exc_info:
         list(tokenize_from_raw("cli", lines=["a ~ b"]))
+    assert exc_info.value.diagnostic.code == "unknown-symbol"
 
 
 def test_unknown_preprocessor_directive_raises_diagnostic() -> None:
-    with pytest.raises(UnknownPreprocessorDirectiveError):
+    with pytest.raises(FatalError) as exc_info:
         list(tokenize_from_raw("cli", lines=["#nope"]))
+    assert exc_info.value.diagnostic.code == "unknown-preprocessor-directive"
 
 
 def test_preprocessor_directive_is_a_keyword() -> None:
     assert_tokens(
-        "#define X 1", [("KEYWORD", "#define"), ("IDENTIFIER", "X"), ("INTEGER", "1")],
+        "#define X 1",
+        [("KEYWORD", "#define"), ("IDENTIFIER", "X"), ("INTEGER", "1")],
     )
 
 

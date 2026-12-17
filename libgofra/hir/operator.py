@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
+from libgofra.hir.variable import Variable
 from libgofra.lexer.tokens import Token, TokenLocation
 from libgofra.types._base import Type
 from libgofra.types.composite.structure import StructureType
@@ -159,7 +160,16 @@ class TypecastMeta:
 class Operator:
     type: OperatorType
     token: Token
-    operand: int | float | str | Type | StructAccessor | FunctionCallOperand | None
+    operand: (
+        int
+        | float
+        | str
+        | Type
+        | StructAccessor
+        | FunctionCallOperand
+        | Variable[Type]
+        | None
+    )
 
     tc_meta: Type | TypecastMeta | None = None
 
@@ -169,3 +179,10 @@ class Operator:
     def location(self) -> TokenLocation:
         """Location of an token which corresponds to that operator."""
         return self.token.location
+
+    @property
+    def is_call_like(self) -> bool:
+        return self.type in (
+            OperatorType.FUNCTION_CALL,
+            OperatorType.PUSH_FUNCTION_POINTER,
+        )

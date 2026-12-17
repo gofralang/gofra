@@ -1,15 +1,25 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 
 
-class UserDefinedCompileTimeError(GofraError):
-    def __init__(self, at: TokenLocation, message: str) -> None:
-        self.at = at
-        self.message = message
+@dataclass(frozen=True, slots=True)
+class UserDefinedCompileTimeError(DiagnosticSpec):
+    code = "user-defined-compile-time-error"
 
-    def __repr__(self) -> str:
-        return f"""Compilation error with message '{self.message}' at {self.at}
+    at: TokenLocation
+    message_text: str
 
-This was raised from `compile_error` inside source code!
+    def message(self) -> str:
+        return f"compile-time error: '{self.message_text}'"
 
-{self.generic_error_name}"""
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "raised here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("this was raised from `compile_error` inside source code",)
+
+    def help(self) -> str | None:
+        return None

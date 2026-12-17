@@ -1,9 +1,10 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.lexer.keywords import Keyword
-from libgofra.lexer.tokens import Token, TokenType
+from libgofra.lexer.tokens import Token, TokenLocation, TokenType
 from libgofra.parser._context import ParserContext
 from libgofra.parser.definitions._aggregates import (
     parse_aggregate_definition_members,
@@ -25,7 +26,48 @@ if TYPE_CHECKING:
     from libgofra.types._base import Type
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
+class UnexpectedStructureAttributeError(DiagnosticSpec):
+    code = "unexpected-structure-attribute"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "unexpected attribute on structure definition"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "unexpected attribute here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("only `@packed` and `@reorder` attributes are allowed on structures",)
+
+    def help(self) -> str | None:
+        return "remove the attribute, or use a supported structure attribute"
+
+
+@dataclass(frozen=True, slots=True)
+class StructureFieldNameIsNotIdentifierError(DiagnosticSpec):
+    code = "structure-field-name-is-not-identifier"
+
+    token_type_name: str
+    at: TokenLocation
+
+    def message(self) -> str:
+        return (
+            f"expected structure field name as identifier, got '{self.token_type_name}'"
+        )
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "not an identifier", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return ("structure field names must be identifiers",)
+
+    def help(self) -> str | None:
+        return "use an identifier as the structure field name"
+
+
+@dataclass(frozen=True, slots=True)
 class _StructureSpec:
     name: str
     is_packed: bool
@@ -60,7 +102,9 @@ def _parse_structure_spec(context: ParserContext) -> _StructureSpec:
                 assert not attr_reorder, attr_token.location
                 attr_reorder = True
             case _:
-                raise ValueError(attr_token)
+                raise FatalError(
+                    UnexpectedStructureAttributeError(at=attr_token.location),
+                )
 
     context.expect_token(TokenType.IDENTIFIER)
     name_token = context.next_token()
@@ -101,8 +145,12 @@ def _parse_generic_structure_definition(
         field_name_token = token
 
         if field_name_token.type != TokenType.IDENTIFIER:
-            msg = f"Expected structure field name at {field_name_token.location} to be an identifier but got {field_name_token.type.name}"
-            raise ValueError(msg)
+            raise FatalError(
+                StructureFieldNameIsNotIdentifierError(
+                    token_type_name=field_name_token.type.name,
+                    at=field_name_token.location,
+                ),
+            )
         field_name = field_name_token.text
         field_type = parse_generic_type_alias_from_tokenizer(
             context,
@@ -144,17 +192,23 @@ def _parse_concrete_structure_definition(
     for field_name, field_type in ref.natural_fields.items():
         if field_type.size_in_bytes == 0:
             at = context.peek_token().location
-            raise StructureFieldHasZeroError(
-                field_type=field_type,
-                field_name=field_name,
-                at=at,
-                structure=ref,
+            raise FatalError(
+                StructureFieldHasZeroError(
+                    field_type=field_type,
+                    field_name=field_name,
+                    at=at,
+                    structure=ref,
+                ),
             )
 
     if not ref.natural_fields:
         at = context.peek_token().location
-        raise StructureHasNoFieldsError(structure=ref, at=at)
+        raise FatalError(
+            StructureHasNoFieldsError(structure=ref, at=at),
+        )
 
     if ref.size_in_bytes <= 0:
         at = context.peek_token().location
-        raise StructureHasZeroSizeError(structure=ref, at=at)
+        raise FatalError(
+            StructureHasZeroSizeError(structure=ref, at=at),
+        )

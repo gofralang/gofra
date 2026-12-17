@@ -1,16 +1,42 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal, assert_never
+from typing import assert_never
 
 from libgofra.codegen.config import CodegenConfig
+from libgofra.config.model import (
+    AssemblerConfig,
+    BuildConfig,
+    CacheConfig,
+    Config,
+    LinkerConfig,
+    RuntimeConfig,
+)
+from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.request import CompilationRequest, DriverOutputFormat
-from libgofra.exceptions import GofraError
+from libgofra.features.flags import FeatureFlags
 from libgofra.linker.output_format import LinkerOutputFormat
-from libgofra.linker.profile import LinkerProfile
 from libgofra.linter.config import LintConfig
 from libgofra.optimizer.config import OptimizerConfig
 from libgofra.targets.target import Target
+
+
+@dataclass(frozen=True, slots=True)
+class CannotOutputAssemblyFromLinkerError(DiagnosticSpec):
+    code = "cannot-output-assembly-from-linker"
+
+    def message(self) -> str:
+        return "cannot output assembly from the linker"
+
+    def labels(self) -> Sequence[Label]:
+        return ()
+
+    def notes(self) -> Sequence[str]:
+        return ("assembly output must be produced before the linker stage",)
+
+    def help(self) -> str | None:
+        return "use an assembly output format that does not require linkage"
 
 
 class BuildOutputFormat(StrEnum):
@@ -36,8 +62,7 @@ class BuildOutputFormat(StrEnum):
             case BuildOutputFormat.OBJECT:
                 return LinkerOutputFormat.OBJECT
             case BuildOutputFormat.ASSEMBLY:
-                msg = "cannot output assembly from linker!"
-                raise GofraError(msg)
+                raise FatalError(CannotOutputAssemblyFromLinkerError())
             case _:
                 assert_never(self)
 
@@ -63,9 +88,6 @@ class BuildArguments:
 
     target: Target
 
-    display_lint_warnings: bool
-    lint_config: LintConfig
-
     build_cache_dir: Path
     delete_build_cache: bool
 
@@ -75,46 +97,42 @@ class BuildArguments:
 
     runtime_array_oob_checks: bool
 
-    linker_profile: LinkerProfile
-    linker_additional_flags: list[str]
-    linker_libraries: list[str]
-    linker_libraries_search_paths: list[Path]
-    linker_backend: Literal["gnu-ld", "apple-ld"] | None
-    linker_resolve_libraries_with_pkgconfig: bool
-    linker_executable: Path | None
-
     debug_symbols: bool
-    incremental_compilation: bool
+
+    linter: LintConfig
     optimizer: OptimizerConfig
-
-    assembler_flags: list[str]
-
-    codegen_config: CodegenConfig
+    codegen: CodegenConfig
+    features: FeatureFlags
+    assembler: AssemblerConfig
+    linker: LinkerConfig
 
     def to_compilation_request(self) -> CompilationRequest:
         return CompilationRequest(
+            config=self.to_config(),
             source_filepath=self.source_filepath,
             include_paths=self.include_paths,
             definitions=dict(self.definitions),
-            target=self.target,
             output_filepath=self.output_filepath,
             output_format=DriverOutputFormat(self.output_format),
-            executable_entry_point=self.executable_entry_point,
-            runtime_array_oob_checks=self.runtime_array_oob_checks,
-            display_lint_warnings=self.display_lint_warnings,
-            lint_config=self.lint_config,
+        )
+
+    def to_config(self) -> Config:
+        return Config(
+            target=self.target,
+            linter=self.linter,
+            codegen=self.codegen,
+            features=self.features,
             optimizer=self.optimizer,
-            codegen_config=self.codegen_config,
-            debug_symbols=self.debug_symbols,
-            assembler_flags=self.assembler_flags,
-            linker_profile=self.linker_profile,
-            linker_additional_flags=self.linker_additional_flags,
-            linker_libraries=self.linker_libraries,
-            linker_libraries_search_paths=self.linker_libraries_search_paths,
-            linker_backend=self.linker_backend,
-            linker_resolve_libraries_with_pkgconfig=self.linker_resolve_libraries_with_pkgconfig,
-            linker_executable=self.linker_executable,
-            build_cache_dir=self.build_cache_dir,
-            delete_build_cache=self.delete_build_cache,
-            incremental_compilation=self.incremental_compilation,
+            linker=self.linker,
+            assembler=self.assembler,
+            build=BuildConfig(
+                entry_point=self.executable_entry_point,
+            ),
+            runtime=RuntimeConfig(
+                oob_checks=self.runtime_array_oob_checks,
+            ),
+            cache=CacheConfig(
+                build_cache_dir=self.build_cache_dir,
+                delete_build_cache=self.delete_build_cache,
+            ),
         )

@@ -1,17 +1,28 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 
 
-class UnknownPrimitiveTypeError(GofraError):
-    def __init__(self, typename: str, at: TokenLocation) -> None:
-        self.typename = typename
-        self.at = at
+@dataclass(frozen=True, slots=True)
+class UnknownPrimitiveTypeError(DiagnosticSpec):
+    code = "unknown-primitive-type"
 
-    def __repr__(self) -> str:
-        return f"""Unknown type '{self.typename}'!
+    typename: str
+    at: TokenLocation
 
-Expected known primitive type at {self.at} but got unknown '{self.typename}'
-Expected either an primitive type, aliased type, or structure name!
-(Or variable references in some expressions)
+    def message(self) -> str:
+        return f"unknown type '{self.typename}'"
 
-{self.generic_error_name}"""
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, f"unknown type '{self.typename}'", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "expected a known primitive type, an aliased type, or a structure name",
+            "variable references are also accepted in some expressions",
+        )
+
+    def help(self) -> str | None:
+        return "check the spelling, or declare the type before using it"

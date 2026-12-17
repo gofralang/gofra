@@ -15,11 +15,12 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, Literal
 
+from libgofra.diagnostics.fatal import FatalError
 from libgofra.lexer._state import LexerState
-from libgofra.lexer.errors.unknown_preprocessor_directive import (
+from libgofra.lexer.errors import (
     UnknownPreprocessorDirectiveError,
+    UnknownSymbolError,
 )
-from libgofra.lexer.errors.unknown_symbol import UnknownSymbolError
 from libgofra.lexer.keywords import WORD_TO_KEYWORD, WORD_TO_PREPROCESSOR_KEYWORD
 from libgofra.lexer.literals.character import tokenize_character_literal
 from libgofra.lexer.literals.numeric import DECIMAL_DIGITS, scan_number
@@ -120,7 +121,9 @@ def _tokenize_next_token(state: LexerState) -> Token:
 
     symbol = match_symbol_at(line, col)
     if symbol is None:
-        raise UnknownSymbolError(at=state.current_location(), symbol=current)
+        raise FatalError(
+            UnknownSymbolError(at=state.current_location(), symbol=current),
+        )
 
     return _tokenize_symbol(state, symbol)
 
@@ -198,7 +201,9 @@ def _tokenize_preprocessor_directive(state: LexerState) -> Token:
             value=keyword,
         )
 
-    raise UnknownPreprocessorDirectiveError(at=location, directive=directive)
+    raise FatalError(
+        UnknownPreprocessorDirectiveError(at=location, directive=directive),
+    )
 
 
 def _with_adjacency(

@@ -1,32 +1,41 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+from difflib import get_close_matches
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.types.composite import UnionType
 from libgofra.types.composite.structure import StructureType
 
 
-class UnknownFieldAccessorError(GofraError):
-    def __init__(
-        self,
-        field: str,
-        at: TokenLocation,
-        aggregate: StructureType | UnionType,
-    ) -> None:
-        self.field = field
-        self.at = at
-        self.aggregate = aggregate
+@dataclass(frozen=True, slots=True)
+class UnknownFieldAccessorError(DiagnosticSpec):
+    code = "unknown-field-accessor"
 
-    def __repr__(self) -> str:
-        kind = "structure" if isinstance(self.aggregate, StructureType) else "union"
-        known = (
-            ", ".join(self.aggregate.natural_fields)
-            if isinstance(self.aggregate, StructureType)
-            else ", ".join(self.aggregate.members)
-        )
-        return f"""Unknown {kind} field accessor!
+    field: str
+    at: TokenLocation
+    aggregate: StructureType | UnionType
 
-Tried to access '{self.field} at {self.at} but it is not a field of {self.aggregate.name}
+    @property
+    def _kind(self) -> str:
+        return "structure" if isinstance(self.aggregate, StructureType) else "union"
 
-Type: {self.aggregate}
-Known fields: {known}
+    @property
+    def _known_fields(self) -> list[str]:
+        if isinstance(self.aggregate, StructureType):
+            return list(self.aggregate.natural_fields)
+        return list(self.aggregate.members)
 
-{self.generic_error_name}"""
+    def message(self) -> str:
+        return f"{self._kind} '{self.aggregate.name}' has no field '{self.field}'"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "unknown field", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        known = ", ".join(self._known_fields) or "none"
+        return (f"type: {self.aggregate}", f"known fields: {known}")
+
+    def help(self) -> str | None:
+        match = get_close_matches(self.field, self._known_fields, n=1)
+        return f"did you mean '{match[0]}'?" if match else None

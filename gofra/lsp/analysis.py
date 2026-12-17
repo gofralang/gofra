@@ -7,35 +7,43 @@ document content, and by collecting everything they report.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING
 
+from gofra.lsp.includes import include_paths
 from gofra.lsp.positions import Position, Range, location_to_range
-from gofra.lsp.protocol import SEVERITY_ERROR, SEVERITY_WARNING
-from libgofra.driver.stages.frontend import load_module_graph
-from libgofra.exceptions import GofraError
+from gofra.lsp.protocol import (
+    SEVERITY_ERROR,
+    SEVERITY_HINT,
+    SEVERITY_INFORMATION,
+    SEVERITY_WARNING,
+)
+from libgofra.config.model import Config
+from libgofra.diagnostics import InternalCompilerError
+from libgofra.diagnostics.fatal import FatalError
+from libgofra.diagnostics.model import Diagnostic as GofraDiagnostic
+from libgofra.diagnostics.model import Severity
+from libgofra.features.flags import FeatureFlags
+from libgofra.frontend.modules.loader import load_module_graph
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.linter.config import LintConfig
 from libgofra.linter.diagnostics import LintDiagnostic, LintLevel
 from libgofra.linter.registry import get_default_registry
 from libgofra.linter.runner import LintRunner
-from libgofra.preprocessor.include.distribution import infer_distribution_library_paths
 from libgofra.preprocessor.macros.registry import (
     MacrosRegistry,
     registry_from_raw_definitions,
 )
+from libgofra.semantic.semantic import perform_semantic_validation
 from libgofra.targets.infer_host import infer_host_target
 from libgofra.typecheck import validate_type_safety
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-    from pathlib import Path
+    from collections.abc import Callable, Sequence
 
     from gofra.lsp.documents import Document
     from libgofra.hir.module import Module
-
-#: Name of the entry point that is expected in a compiled program.
-ENTRY_POINT_NAME: Final = "main"
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,61 +74,95 @@ class Analysis:
     diagnostics: tuple[Diagnostic, ...]
 
 
-def analyze_document(document: Document) -> Analysis:
+def analyze_document(
+    document: Document,
+    features: FeatureFlags | None = None,
+) -> Analysis:
     """Analyze the given document and collect all found problems."""
     lines = document.text.splitlines(keepends=True)
-    diagnostics: list[Diagnostic] = []
+    lsp_diagnostics: list[Diagnostic] = []
 
+    target = infer_host_target()
+    assert target
+
+    config = Config(
+        target=target,
+        features=features if features is not None else FeatureFlags(),
+    )
     try:
-        module, errors = load_module_graph(
+        module, diagnostics = load_module_graph(
             document.path,
-            _include_paths(document),
-            tolerant_mode=True,
+            include_paths(document),
             macros=_macros(),
             source_lines=lines,
+            config=config,
         )
-        if errors:
-            diagnostics.extend(diagnostic_from_error(error, lines) for error in errors)
-    except GofraError as error:
+        lsp_diagnostics.extend(_to_lsp(d, lines) for d in diagnostics)
+
+        lsp_diagnostics.extend(_safe(_semantic_diagnostics, module, lines, config))
+        lsp_diagnostics.extend(_safe(_lint_diagnostics, module, lines, config))
+        if not diagnostics.has_errors:
+            lsp_diagnostics.extend(_safe(_typecheck_diagnostics, module, lines, config))
+    except FatalError as fatal:
         return Analysis(
             module=None,
-            diagnostics=(diagnostic_from_error(error, lines),),
+            diagnostics=(*lsp_diagnostics, _to_lsp(fatal.diagnostic, lines)),
         )
 
-    diagnostics.extend(_lint_diagnostics(module, lines))
-    diagnostics.extend(_typecheck_diagnostics(module, lines))
-
-    return Analysis(module=module, diagnostics=tuple(diagnostics))
+    return Analysis(module=module, diagnostics=tuple(lsp_diagnostics))
 
 
-def diagnostic_from_error(
-    error: GofraError,
+_SEVERITY = {
+    Severity.ERROR: SEVERITY_ERROR,
+    Severity.WARNING: SEVERITY_WARNING,
+    Severity.INFO: SEVERITY_INFORMATION,
+    Severity.HINT: SEVERITY_HINT,
+}
+
+
+def _safe(
+    stage: Callable[[Module, Sequence[str], Config], list[Diagnostic]],
+    module: Module,
     lines: Sequence[str],
-) -> Diagnostic:
-    """Build a diagnostic out of a compiler error."""
-    location = _error_location(error)
-    message = _error_message(error)
-    code = _error_code(error)
+    config: Config,
+) -> list[Diagnostic]:
+    """Run a stage so that a crash in it never kills the editor session."""
+    try:
+        return list(stage(module, lines, config))
+    except FatalError as fatal:
+        return [_to_lsp(fatal.diagnostic, lines)]
+    except InternalCompilerError:
+        raise
+    except Exception:
+        raise
 
-    if location is None:
-        return Diagnostic(
-            message=message,
-            range=Range(start=_zero_position(), end=_zero_position()),
-            severity=SEVERITY_ERROR,
-            code=code,
-        )
+
+def _to_lsp(d: GofraDiagnostic, lines: Sequence[str]) -> Diagnostic:
+    """Convert a compiler diagnostic into an LSP diagnostic."""
+    primary = next((label for label in d.labels if label.primary), None)
+    if primary is None and d.labels:
+        primary = d.labels[0]
+
+    parts = [d.message, *d.notes]
+    if d.help:
+        parts.append(f"help: {d.help}")
 
     return Diagnostic(
-        message=message,
-        range=location_to_range(location, lines),
-        severity=SEVERITY_ERROR,
-        code=code,
+        message="\n".join(parts),
+        range=location_to_range(primary.span, lines) if primary else _zero_range(),
+        severity=_SEVERITY[d.severity],
+        code=d.code,
     )
+
+
+def _zero_range() -> Range:
+    return Range(start=_zero_position(), end=_zero_position())
 
 
 def _lint_diagnostics(
     module: Module,
     lines: Sequence[str],
+    _: Config,
 ) -> list[Diagnostic]:
     """Collect the diagnostics produced by the linter."""
     runner = LintRunner(
@@ -159,32 +201,32 @@ def _lint_diagnostic_to_diagnostic(
 
 def _typecheck_diagnostics(
     module: Module,
-    lines: Sequence[str],
+    lines: Sequence[str],  # noqa: ARG001
+    _: Config,
 ) -> list[Diagnostic]:
     """Collect the diagnostics produced by the type checker."""
-    try:
-        validate_type_safety(
-            module,
-            strict_expect_entry_point=False,
-            on_lint_warning=None,
-            entry_point_name=ENTRY_POINT_NAME,
-        )
-    except GofraError as error:
-        return [diagnostic_from_error(error, lines)]
+    validate_type_safety(
+        module,
+        on_lint_warning=None,
+    )
 
     return []
 
 
-def _include_paths(document: Document) -> list[Path]:
-    """Get the include paths that are used to resolve the includes of a document."""
-    paths: list[Path] = []
-
-    parent = document.path.parent
-    if str(parent):
-        paths.append(parent)
-
-    paths.extend(infer_distribution_library_paths())
-    return paths
+def _semantic_diagnostics(
+    module: Module,
+    lines: Sequence[str],
+    config: Config,
+) -> list[Diagnostic]:
+    """Collect the diagnostics produced by the semantic analysis."""
+    return [
+        _to_lsp(error, lines)
+        for error in perform_semantic_validation(
+            module,
+            is_executable=False,
+            entry_point_name=config.build.entry_point,
+        )
+    ]
 
 
 def _macros() -> MacrosRegistry:
@@ -195,38 +237,6 @@ def _macros() -> MacrosRegistry:
         location=TokenLocation.cli(),
         definitions={},
     ).inject_propagated_defaults(target=target)
-
-
-def _error_location(error: GofraError) -> TokenLocation | None:
-    """Get the source location that is reported by a compiler error."""
-    at = getattr(error, "at", None)
-    if isinstance(at, TokenLocation):
-        return at
-
-    got = getattr(error, "got", None)
-    location = getattr(got, "location", None)
-    if isinstance(location, TokenLocation):
-        return location
-
-    location = getattr(error, "location", None)
-    if isinstance(location, TokenLocation):
-        return location
-
-    return None
-
-
-def _error_message(error: GofraError) -> str:
-    """Get a human readable message of a compiler error."""
-    lines = [line.strip() for line in repr(error).splitlines() if line.strip()]
-    if not lines:
-        return type(error).__name__
-
-    return lines[0]
-
-
-def _error_code(error: GofraError) -> str:
-    """Get a stable machine readable code of a compiler error."""
-    return error.generic_error_name.strip("[]")
 
 
 def _zero_position() -> Position:

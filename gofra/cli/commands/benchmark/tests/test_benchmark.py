@@ -11,16 +11,14 @@ from gofra.cli.commands.benchmark.report import (
     ReportMetadata,
     render_report,
 )
-from gofra.cli.commands.benchmark.suite import (
-    BenchmarkSuiteError,
-    load_suite,
-)
+from gofra.cli.commands.benchmark.suite import load_suite
 from gofra.cli.commands.benchmark.types import (
     BenchmarkCase,
     CaseMeasurement,
     RuntimeMeasurement,
     TimingStats,
 )
+from libgofra.diagnostics import FatalError
 
 
 def _measurement(name: str, opt_level: int, median: float) -> CaseMeasurement:
@@ -50,8 +48,9 @@ def test_aggregate_samples() -> None:
 
 
 def test_aggregate_samples_rejects_empty() -> None:
-    with pytest.raises(Exception, match="No timing samples"):
+    with pytest.raises(FatalError) as exc_info:
         aggregate_samples([])
+    assert exc_info.value.diagnostic.code == "benchmark-no-timing-samples"
 
 
 def test_parse_stage_timings() -> None:
@@ -100,16 +99,18 @@ repeats = 3
 
 
 def test_load_suite_rejects_missing_manifest(tmp_path: Path) -> None:
-    with pytest.raises(BenchmarkSuiteError, match="does not exist"):
+    with pytest.raises(FatalError) as exc_info:
         load_suite(tmp_path / "missing.toml")
+    assert exc_info.value.diagnostic.code == "benchmark-suite-manifest-not-found"
 
 
 def test_load_suite_rejects_empty_manifest(tmp_path: Path) -> None:
     manifest = tmp_path / "suite.toml"
     manifest.write_text("schema = 1\n")
 
-    with pytest.raises(BenchmarkSuiteError, match="no \\[\\[case\\]\\] entries"):
+    with pytest.raises(FatalError) as exc_info:
         load_suite(manifest)
+    assert exc_info.value.diagnostic.code == "benchmark-suite-has-no-cases"
 
 
 def test_load_suite_rejects_missing_source(tmp_path: Path) -> None:
@@ -122,8 +123,9 @@ source = "missing.gof"
 """,
     )
 
-    with pytest.raises(BenchmarkSuiteError, match="non-existent file"):
+    with pytest.raises(FatalError) as exc_info:
         load_suite(manifest)
+    assert exc_info.value.diagnostic.code == "benchmark-case-references-missing-file"
 
 
 def test_render_json_report() -> None:

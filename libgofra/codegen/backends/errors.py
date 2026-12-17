@@ -1,16 +1,28 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec
 
 
-class FrameTableLocatableError(GofraError):
-    def __init__(self, local_space_size: int, store_pair_max_range: int) -> None:
-        self.local_space_size = local_space_size
-        self.store_pair_max_range = store_pair_max_range
+@dataclass(frozen=True, slots=True)
+class FrameTableNotLocatable(DiagnosticSpec):
+    code = "frame-table-not-locatable"
 
-    def __repr__(self) -> str:
-        return f"""Cannot locate current local variables on a frame or relocate them!
+    local_space_size: int
+    store_pair_max_range: int
 
-Please locate big local variables in global space! Max local frame size: {self.store_pair_max_range}, but currently it is: {self.local_space_size} bytes (aligned)!
+    def message(self) -> str:
+        return (
+            f"local variables do not fit in the stack frame "
+            f"({self.local_space_size} bytes, max {self.store_pair_max_range})"
+        )
 
-This is possibly compiler limitation which is currently not supported by Gofra, please locate big local variables in global space!
+    def notes(self) -> Sequence[str]:
+        return (
+            f"aligned local frame size: {self.local_space_size} bytes",
+            f"maximum supported frame size: {self.store_pair_max_range} bytes",
+            "this is a current limitation of the compiler backend",
+        )
 
-{self.generic_error_name}"""
+    def help(self) -> str | None:
+        return "move big local variables into global space"

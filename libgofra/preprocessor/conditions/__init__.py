@@ -4,13 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from libgofra.diagnostics.fatal import FatalError
 from libgofra.lexer.keywords import PreprocessorKeyword
 from libgofra.lexer.tokens import Token, TokenType
 
-from .exceptions import (
-    PreprocessorConditionalConsumeUntilEndifContextSwitchError,
-    PreprocessorConditionalNoMacroNameError,
-)
+from .errors import ConditionalNoMacroName, UnclosedConditionalBlock
 
 if TYPE_CHECKING:
     from libgofra.preprocessor._state import PreprocessorState
@@ -49,15 +47,13 @@ def _consume_until_endif(from_token: Token, state: PreprocessorState) -> None:
             if blocks == 0:
                 return
         if token.location.filepath != from_token.location.filepath:
-            raise PreprocessorConditionalConsumeUntilEndifContextSwitchError(
-                conditional_token=from_token,
-            )
+            raise FatalError(UnclosedConditionalBlock(conditional_token=from_token))
 
 
 def _consume_macro_from_token(token: Token, state: PreprocessorState) -> Macro | None:
     macro_name = next(state.tokenizer, None)
     if not macro_name:
-        raise PreprocessorConditionalNoMacroNameError(conditional_token=token)
+        raise FatalError(ConditionalNoMacroName(conditional_token=token))
     if macro_name.type != TokenType.IDENTIFIER:
         raise ValueError(macro_name)
     assert isinstance(macro_name.value, str)

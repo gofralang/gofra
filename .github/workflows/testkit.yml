@@ -2,9 +2,10 @@ name: Compiler Testkit
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
+  workflow_dispatch:
 
 jobs:
   test:
@@ -17,19 +18,19 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v4
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Test compiler bootstrap and host
+      - name: Acquire compiler version
         run: |
-          python -m gofra version
+          python -m gofra version -v
 
-      - name: Run tests
+      - name: Run testkit
         # Threads is set to 1 as it affects testing speed, but currently makes display of errors harder as they not linear
         # probably should be fixed at some point
         run: |

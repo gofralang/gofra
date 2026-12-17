@@ -1,4 +1,4 @@
-#define TESTKIT_EXPECT_COMPILE_ERROR "Wildcard `_` cannot be used as identifier here!"
+#define TESTKIT_EXPECT_COMPILE_ERROR "wildcard-cannot-be-used-as-symbol-name"
 
 func void _[]
 end

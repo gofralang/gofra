@@ -25,7 +25,12 @@ from libgofra.codegen.backends.aarch64.primitive_instructions import (
     push_register_onto_stack,
     store_into_memory_from_stack_arguments,
 )
-from libgofra.codegen.backends.aarch64.registers import AARCH64_STACK_ALIGNMENT
+from libgofra.codegen.backends.aarch64.registers import (
+    AARCH64_STACK_ALIGNMENT,
+    X0,
+    X1,
+    X10,
+)
 from libgofra.codegen.backends.aarch64.subroutines import function_return
 from libgofra.codegen.backends.aarch64.svc_syscall import ipc_aarch64_syscall
 from libgofra.codegen.backends.aarch64.writer import WriterProtocol
@@ -33,7 +38,7 @@ from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.dwarf.dwarf import DWARF
-from libgofra.exceptions import GofraError
+from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.function import Function
 from libgofra.hir.module import Module
 from libgofra.hir.operator import (
@@ -48,7 +53,7 @@ from libgofra.types.composite.function import FunctionType
 from libgofra.types.primitive.floats import F32Type
 
 if TYPE_CHECKING:
-    from libgofra.codegen.backends.aarch64.registers import AARCH64_GP_REGISTERS
+    from libgofra.codegen.registers import Register
 
 
 def _push_variable_address(
@@ -81,8 +86,11 @@ def _find_variable_in_scopes(
         return function.variables[name]
     if name in module.variables:
         return module.variables[name]
-    msg = f"unresolved variable: {name}"
-    raise GofraError(msg)
+    msg = (
+        f"unresolved variable '{name}' in function '{function.name}' "
+        f"(module '{module.path}'): resolution must be done before codegen"
+    )
+    raise InternalCompilerError(msg)
 
 
 def aarch64_instruction_set(  # noqa: PLR0913, PLR0917
@@ -128,16 +136,12 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
 
     match operator.type:
         case OperatorType.PUSH_VARIABLE_ADDRESS:
-            assert isinstance(operator.operand, str)
+            assert isinstance(operator.operand, Variable)
 
             _push_variable_address(
                 writer,
                 owner_function,
-                variable=_find_variable_in_scopes(
-                    owner_function,
-                    module=program,
-                    name=operator.operand,
-                ),
+                variable=operator.operand,
             )
         case OperatorType.PUSH_INTEGER:
             assert isinstance(operator.operand, int)
@@ -218,37 +222,37 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
                 return
             match meta.kind:
                 case TypecastMeta.Kind.INT_TO_FLOAT:
-                    pop_cells_from_stack_into_registers(writer, "X0")
+                    pop_cells_from_stack_into_registers(writer, X0)
                     if isinstance(meta.b, F32Type):
                         writer.instruction("scvtf S0, W0")
                         writer.instruction("fmov W0, S0")
                     else:
                         writer.instruction("scvtf D0, X0")
                         writer.instruction("fmov X0, D0")
-                    push_register_onto_stack(writer, "X0")
+                    push_register_onto_stack(writer, X0)
                 case TypecastMeta.Kind.FLOAT_TO_INT:
-                    pop_cells_from_stack_into_registers(writer, "X0")
+                    pop_cells_from_stack_into_registers(writer, X0)
                     if isinstance(meta.a, F32Type):
                         writer.instruction("fmov S0, W0")
                         writer.instruction("fcvtzs X0, S0")
                     else:
                         writer.instruction("fmov D0, X0")
                         writer.instruction("fcvtzs X0, D0")
-                    push_register_onto_stack(writer, "X0")
+                    push_register_onto_stack(writer, X0)
                 case TypecastMeta.Kind.F32_TO_F64:
-                    pop_cells_from_stack_into_registers(writer, "X0")
+                    pop_cells_from_stack_into_registers(writer, X0)
                     writer.instruction("fmov S0, W0")
                     writer.instruction("fcvt D0, S0")
                     writer.instruction("fmov X0, D0")
-                    push_register_onto_stack(writer, "X0")
+                    push_register_onto_stack(writer, X0)
                 case TypecastMeta.Kind.F64_TO_F32:
-                    pop_cells_from_stack_into_registers(writer, "X0")
+                    pop_cells_from_stack_into_registers(writer, X0)
                     writer.instruction("fmov D0, X0")
                     writer.instruction("fcvt S0, D0")
                     writer.instruction("fmov W0, S0")
-                    push_register_onto_stack(writer, "X0")
+                    push_register_onto_stack(writer, X0)
                 case TypecastMeta.Kind.EXTEND:
-                    pop_cells_from_stack_into_registers(writer, "X0")
+                    pop_cells_from_stack_into_registers(writer, X0)
                     size = meta.a.size_in_bytes
                     signed = not isinstance(meta.a, CharType)
                     match (size, signed):
@@ -265,11 +269,14 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
                         case (4, False):
                             writer.instruction("mov W0, W0")
                         case _:
-                            msg = f"Truncate to {size}-byte not supported"
-                            raise GofraError(msg)
-                    push_register_onto_stack(writer, "X0")
+                            msg = (
+                                f"aarch64 codegen: extend to {size}-byte "
+                                f"({'signed' if signed else 'unsigned'}) is not supported"
+                            )
+                            raise InternalCompilerError(msg)
+                    push_register_onto_stack(writer, X0)
                 case TypecastMeta.Kind.TRUNCATE:
-                    pop_cells_from_stack_into_registers(writer, "X0")
+                    pop_cells_from_stack_into_registers(writer, X0)
                     size = meta.b.size_in_bytes
                     signed = not isinstance(meta.b, CharType)
                     match (size, signed):
@@ -286,19 +293,22 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
                         case (4, False):
                             writer.instruction("mov W0, W0")
                         case _:
-                            msg = f"Truncate to {size}-byte not supported"
-                            raise GofraError(msg)
-                    push_register_onto_stack(writer, "X0")
+                            msg = (
+                                f"aarch64 codegen: truncate to {size}-byte "
+                                f"({'signed' if signed else 'unsigned'}) is not supported"
+                            )
+                            raise InternalCompilerError(msg)
+                    push_register_onto_stack(writer, X0)
                 case TypecastMeta.Kind.NORMALIZE_BOOL:
-                    pop_cells_from_stack_into_registers(writer, "X0")
+                    pop_cells_from_stack_into_registers(writer, X0)
                     compare_registers_boolean(
                         writer,
-                        register_a="X0",
+                        register_a=X0,
                         register_b_or_immediate=0,
-                        register="X0",
+                        register=X0,
                         condition="ne",
                     )
-                    push_register_onto_stack(writer, "X0")
+                    push_register_onto_stack(writer, X0)
                 case _:
                     msg = f"{meta.a} -> {meta.b} cast via {meta.kind.name}"
                     raise NotImplementedError(msg)
@@ -309,9 +319,9 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
             writer.instruction(f"str X0, [SP, #-{AARCH64_STACK_ALIGNMENT}]!")
 
         case OperatorType.STACK_SWAP:
-            pop_cells_from_stack_into_registers(writer, "X0", "X1")
-            push_register_onto_stack(writer, "X0")
-            push_register_onto_stack(writer, "X1")
+            pop_cells_from_stack_into_registers(writer, X0, X1)
+            push_register_onto_stack(writer, X0)
+            push_register_onto_stack(writer, X1)
         case (
             OperatorType.ARITHMETIC_MINUS
             | OperatorType.ARITHMETIC_PLUS
@@ -364,18 +374,14 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
             store_size = operator.tc_meta.size_in_bytes
             store_into_memory_from_stack_arguments(writer, size_in_bytes=store_size)
         case OperatorType.PUSH_VARIABLE_VALUE:
-            assert isinstance(operator.operand, str)
+            assert isinstance(operator.operand, Variable)
             assert operator.tc_meta
             assert isinstance(operator.tc_meta, Type)
             # TODO(@kirillzhosul): This was merged from two operations - must be refactored (and also optimized)
             _push_variable_address(
                 writer,
                 owner_function,
-                variable=_find_variable_in_scopes(
-                    owner_function,
-                    module=program,
-                    name=operator.operand,
-                ),
+                variable=operator.operand,
             )
             load_size = operator.tc_meta.size_in_bytes
             load_memory_from_stack_arguments(writer, size_in_bytes=load_size)
@@ -396,9 +402,9 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
             )
 
             # swap stack
-            pop_cells_from_stack_into_registers(writer, "X0", "X1")
-            push_register_onto_stack(writer, "X0")
-            push_register_onto_stack(writer, "X1")
+            pop_cells_from_stack_into_registers(writer, X0, X1)
+            push_register_onto_stack(writer, X0)
+            push_register_onto_stack(writer, X1)
 
             # TODO: must use tc meta
 
@@ -423,16 +429,16 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
                 # only relatable as operation is pointer is not already at first structure field
                 pop_cells_from_stack_into_registers(
                     writer,
-                    "X0",
+                    X0,
                 )  # struct pointer (*struct)
                 writer.instruction(f"add X0, X0, #{field_offset}")
-                push_register_onto_stack(writer, "X0")
+                push_register_onto_stack(writer, X0)
         case OperatorType.COMPILE_TIME_ERROR:
             ...  # Linter / typechecker
         case OperatorType.FUNCTION_CALL_FROM_STACK_POINTER:
             assert isinstance(operator.operand, FunctionType)
             call_like = operator.operand
-            ptr_reg: AARCH64_GP_REGISTERS = "X10"
+            ptr_reg: Register = X10
             pop_cells_from_stack_into_registers(writer, ptr_reg)
             function_abi_call_from_register(
                 writer,
@@ -463,7 +469,7 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
             push_address_of_label_onto_stack(
                 writer,
                 label=label,
-                temp_register="X0",
+                temp_register=X0,
                 mode=addressing_mode,
             )
         case _:

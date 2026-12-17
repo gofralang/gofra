@@ -14,9 +14,10 @@ class Keyword(Enum):
 
     END = auto()
 
+    ATTR_PUBLIC = auto()
+
     ATTR_FUNC_EXTERN = auto()
     ATTR_FUNC_INLINE = auto()
-    ATTR_FUNC_PUBLIC = auto()
     ATTR_FUNC_NO_RETURN = auto()
     ATTR_FUNC_NAKED = auto()
     ATTR_FUNC_NO_MANGLE = auto()
@@ -27,6 +28,7 @@ class Keyword(Enum):
     AS = auto()
 
     MODULE_IMPORT = auto()
+    MODULE_FROM = auto()
 
     FUNCTION = auto()
     FUNCTION_RETURN = auto()
@@ -90,7 +92,7 @@ WORD_TO_KEYWORD: dict[str, Keyword | PreprocessorKeyword] = {
     "func": Keyword.FUNCTION,
     "inline": Keyword.ATTR_FUNC_INLINE,
     "naked": Keyword.ATTR_FUNC_NAKED,
-    "pub": Keyword.ATTR_FUNC_PUBLIC,
+    "pub": Keyword.ATTR_PUBLIC,
     "no_return": Keyword.ATTR_FUNC_NO_RETURN,
     "extern": Keyword.ATTR_FUNC_EXTERN,
     "no_mangle": Keyword.ATTR_FUNC_NO_MANGLE,
@@ -116,6 +118,7 @@ WORD_TO_KEYWORD: dict[str, Keyword | PreprocessorKeyword] = {
     # Statements / operators
     "call": Keyword.FUNCTION_CALL,
     "import": Keyword.MODULE_IMPORT,
+    "from": Keyword.MODULE_FROM,
     "compile_error": Keyword.COMPILE_TIME_ERROR,
     "inline_raw_asm": Keyword.INLINE_RAW_ASM,
     "return": Keyword.FUNCTION_RETURN,

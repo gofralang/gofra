@@ -1,15 +1,29 @@
-from libgofra.exceptions import GofraError
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libgofra.diagnostics import DiagnosticSpec, Label
 from libgofra.lexer.tokens import TokenLocation
 
 
-class WildcardCannotBeUsedAsSymbolNameError(GofraError):
-    def __init__(self, at: TokenLocation) -> None:
-        self.at = at
+@dataclass(frozen=True, slots=True)
+class WildcardCannotBeUsedAsSymbolNameError(DiagnosticSpec):
+    code = "wildcard-cannot-be-used-as-symbol-name"
 
-    def __repr__(self) -> str:
-        return f"""Wildcard `_` cannot be used as identifier here!
+    at: TokenLocation
 
-Tried to use `_` as symbol name at {self.at}, which is prohibited
-It is only allowed as param name (for now) to mark it as never used/usable
+    def message(self) -> str:
+        return "wildcard '_' cannot be used as an identifier here"
 
-{self.generic_error_name}"""
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "'_' used as symbol name", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            (
+                "'_' is only allowed as a parameter name (for now), "
+                "to mark it as never used or usable"
+            ),
+        )
+
+    def help(self) -> str | None:
+        return "use a real identifier, or use '_' only as a parameter name"

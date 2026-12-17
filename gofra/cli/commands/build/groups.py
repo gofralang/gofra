@@ -26,6 +26,27 @@ def add_logging_group(parser: ArgumentParser) -> None:
     )
 
 
+def add_features_group(parser: argparse.ArgumentParser) -> None:
+    group = parser.add_argument_group("feature flags")
+    group.add_argument(
+        "--feature",
+        "-F",
+        action="append",
+        default=[],
+        metavar="NAME",
+        dest="features",
+        help="enable an experimental feature (repeatable, see --list-features)",
+    )
+    group.add_argument(
+        "--no-feature",
+        action="append",
+        default=[],
+        metavar="NAME",
+        dest="no_features",
+        help="disable a feature that is enabled by default (repeatable)",
+    )
+
+
 def add_lint_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with lint options into given parser."""
     group = parser.add_argument_group(
@@ -88,9 +109,18 @@ def add_additional_group(parser: ArgumentParser) -> None:
         "-Af",
         required=False,
         help="Additional flags passed to assembler (`as`)",
+        dest="assembler_additional_flags",
         action="append",
-        nargs="?",
         default=[],
+        metavar="ASM",
+    )
+    group.add_argument(
+        "--assembler-driver",
+        required=False,
+        help="Assembler driver to use (default to 'auto')",
+        dest="assembler_driver",
+        choices=("auto", "wabt", "clang", "llvm-mc"),
+        default="auto",
     )
     group.add_argument(
         "--rt-bounds-checks",
@@ -257,9 +287,9 @@ def add_preprocessor_group(parser: ArgumentParser) -> None:
         required=False,
         help="Define an macro (default value is '1') and propagate to all input source files",
         action="append",
-        nargs="?",
         dest="definitions",
         default=[],
+        metavar="DEFINITIONS",
     )
 
 
@@ -268,16 +298,6 @@ def add_cache_group(parser: ArgumentParser) -> None:
     group = parser.add_argument_group(
         title="Cache",
         description="Build cache and artifacts (incremental compilation)",
-    )
-
-    group.add_argument(
-        "--incremental",
-        dest="incremental_compilation",
-        default=False,
-        action="store_true",
-        required=False,
-        # help="If passed, enables incremental compilation with rebuilding only modified artifacts",  # noqa: ERA001
-        help=argparse.SUPPRESS,
     )
 
     group.add_argument(
@@ -312,17 +332,8 @@ def add_linker_group(parser: ArgumentParser) -> None:
         required=False,
         help="Paths where to search for linker libraries",
         action="append",
-        nargs="?",
         default=[],
-    )
-
-    group.add_argument(
-        "--linker-profile",
-        dest="linker_profile",
-        required=False,
-        default="debug",
-        choices=["debug", "production"],
-        help="Configures some underlying linker tools to use that profile. Default to DEBUG",
+        metavar="LIB",
     )
 
     group.add_argument(
@@ -343,18 +354,18 @@ def add_linker_group(parser: ArgumentParser) -> None:
         required=False,
         help="Libraries against which to link",
         action="append",
-        nargs="?",
         default=[],
+        metavar="LIB",
     )
 
     group.add_argument(
-        "--linker-backend",
+        "--linker-driver",
         type=str,
         required=False,
-        default=None,
-        dest="linker_backend",
-        help="Linker backend to use (e.g linker)",
-        choices=["gnu-ld", "apple-ld"],
+        default="auto",
+        dest="linker_driver",
+        help="Linker driver to use (e.g linker)",
+        choices=["auto", "gnu-ld", "apple-ld"],
     )
 
     group.add_argument(
