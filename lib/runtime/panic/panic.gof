@@ -1,0 +1,7 @@
+// Runtime library for panic system
+// Compiler will insert these calls within runtime features
+
+// TODO(@kirillzhosul): Propagate language panic into *runtime* feature, e.g intrinsic attribute
+
+#include "./emitter.gof"
+#include "./bounds.gof"

@@ -1,0 +1,2 @@
+// Runtime library for Gofra
+#include "./panic"

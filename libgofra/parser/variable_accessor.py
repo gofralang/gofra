@@ -328,8 +328,7 @@ def _lower_index_accessor_expr(
         token,
         operand=accessor.index,
     )
-    if context.config.runtime.oob_checks:
-        assert elements_count
+    if context.config.runtime.oob_checks and elements_count is not None:
         emit_runtime_hir_oob_check(
             context,
             token,
