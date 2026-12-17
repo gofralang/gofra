@@ -111,8 +111,8 @@ def add_additional_group(parser: ArgumentParser) -> None:
         help="Additional flags passed to assembler (`as`)",
         dest="assembler_additional_flags",
         action="append",
-        nargs="?",
         default=[],
+        metavar="ASM",
     )
     group.add_argument(
         "--assembler-driver",
@@ -287,9 +287,9 @@ def add_preprocessor_group(parser: ArgumentParser) -> None:
         required=False,
         help="Define an macro (default value is '1') and propagate to all input source files",
         action="append",
-        nargs="?",
         dest="definitions",
         default=[],
+        metavar="DEFINITIONS",
     )
 
 
@@ -332,8 +332,8 @@ def add_linker_group(parser: ArgumentParser) -> None:
         required=False,
         help="Paths where to search for linker libraries",
         action="append",
-        nargs="?",
         default=[],
+        metavar="LIB",
     )
 
     group.add_argument(
@@ -354,8 +354,8 @@ def add_linker_group(parser: ArgumentParser) -> None:
         required=False,
         help="Libraries against which to link",
         action="append",
-        nargs="?",
         default=[],
+        metavar="LIB",
     )
 
     group.add_argument(
