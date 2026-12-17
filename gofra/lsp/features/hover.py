@@ -93,7 +93,7 @@ def _find_local_symbol(
             name=name,
             kind="parameter",
             detail=f"{parameter.type} {name}",
-            location=None,
+            location=function.defined_at,
         )
 
     return None

@@ -77,3 +77,8 @@ def uri_to_path(uri: str) -> Path:
 
     path = url2pathname(unquote(parsed.path))
     return Path(path)
+
+
+def path_to_uri(path: Path) -> str:
+    """Convert a local filesystem path into a file URI."""
+    return path.resolve().as_uri()
