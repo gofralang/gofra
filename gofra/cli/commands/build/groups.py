@@ -142,27 +142,6 @@ def add_toolchain_debug_group(parser: ArgumentParser) -> None:
         default=True,
         help=argparse.SUPPRESS,
     )
-    parser.add_argument(
-        "-hir",
-        required=False,
-        action="store_true",
-        help=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--call-graph",
-        dest="call_graph_only",
-        required=False,
-        action="store_true",
-        help=argparse.SUPPRESS,
-    )
-
-    parser.add_argument(
-        "--isa-cfg",
-        dest="cfg_only",
-        required=False,
-        action="store_true",
-        help=argparse.SUPPRESS,
-    )
 
 
 def add_codegen_group(parser: ArgumentParser) -> None:
@@ -272,14 +251,6 @@ def add_preprocessor_group(parser: ArgumentParser) -> None:
     group = parser.add_argument_group(
         title="Preprocessor",
         description="Flags for the preprocessor.",
-    )
-    group.add_argument(
-        "--preprocess-only",
-        "--pp",
-        "-P",
-        default=False,
-        action="store_true",
-        help="If passed will emit preprocessed text of an source into stdout",
     )
     group.add_argument(
         "--include",

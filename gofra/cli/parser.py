@@ -4,6 +4,7 @@ from gofra.cli.commands import clean, lsp, run, targets, version
 from gofra.cli.commands.benchmark import command as benchmark
 from gofra.cli.commands.build import command as build
 from gofra.cli.commands.devel import command as devel
+from gofra.cli.commands.dump import dump
 
 
 def build_root_cli_parser(prog: str) -> ArgumentParser:
@@ -24,6 +25,8 @@ def build_root_cli_parser(prog: str) -> ArgumentParser:
     )
 
     version.build_parser(subparsers)
+    dump.build_parser(subparsers)
+
     targets.build_parser(subparsers)
 
     run.build_parser(subparsers)

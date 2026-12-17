@@ -32,12 +32,11 @@ class DotBlockColor(StrEnum):
     LOOP_HEADER = "lightyellow"
 
 
-def cli_perform_cfg_goal(args: BuildArguments) -> NoReturn:
-    assert args.cfg_only, "Cannot perform CFG goal with no CFG set!"
+def cli_dump_cfg(args: BuildArguments) -> NoReturn:
 
     if args.output_file_is_specified:
         return cli_fatal_abort(
-            text="Output file has no effect for call graph only goal, please pipe output via posix pipe (`>`) into desired file!",
+            text="Output file has no effect for control flow graph only goal, please pipe output via posix pipe (`>`) into desired file!",
         )
 
     macros_registry = registry_from_raw_definitions(

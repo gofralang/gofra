@@ -14,12 +14,8 @@ if TYPE_CHECKING:
     from gofra.cli.commands.build.arguments import BuildArguments
 
 
-def cli_perform_preprocess_goal(args: BuildArguments) -> NoReturn:
+def cli_dump_preprocessor(args: BuildArguments) -> NoReturn:
     """Perform preprocess only goal that emits preprocessed tokens into stdout."""
-    assert args.preprocess_only, (
-        "Cannot perform preprocessor goal with no preprocessor flag set!"
-    )
-
     if args.output_file_is_specified:
         return cli_fatal_abort(
             text="Output file has no effect for preprocess only goal, please pipe output via posix pipe (`>`) into desired file!",

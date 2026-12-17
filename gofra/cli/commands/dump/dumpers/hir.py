@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
+from gofra.cli.optimizer_pipeline import cli_process_optimization_pipeline
 from gofra.cli.output import cli_fatal_abort
 from libgofra.diagnostics.fatal import FatalError
 from libgofra.frontend.modules.loader import load_module_graph
@@ -13,8 +14,6 @@ from libgofra.hir.variable import Variable
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.preprocessor.macros.registry import registry_from_raw_definitions
 
-from ._optimization_pipeline import cli_process_optimization_pipeline
-
 if TYPE_CHECKING:
     from gofra.cli.commands.build.arguments import BuildArguments
     from libgofra.hir.module import Module
@@ -23,10 +22,8 @@ FULL_DEPENDENCY_GRAPH_HIR = True
 DISPLAY_FUNCTION_BODY = True
 
 
-def cli_perform_hir_goal(args: BuildArguments) -> NoReturn:
+def cli_dump_hir(args: BuildArguments) -> NoReturn:
     """Perform HIR display only goal that emits HIR operators into stdout."""
-    assert args.hir, "Cannot perform HIR goal with no HIR flag set!"
-
     if args.output_file_is_specified:
         return cli_fatal_abort(
             text="Output file has no effect for HIR only goal, please pipe output via posix pipe (`>`) into desired file!",

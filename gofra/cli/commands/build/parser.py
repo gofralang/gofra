@@ -31,7 +31,6 @@ if TYPE_CHECKING:
 
 def parse_cli_arguments(args: Namespace) -> BuildArguments:
     """Parse CLI arguments from argparse into custom DTO."""
-    _validate_mutually_exclusive_goals(args)
     target = _process_target(args)
     source_filepath = _process_source_filepath(args)
     definitions = _process_definitions(args)
@@ -51,8 +50,6 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
 
     return BuildArguments(
         # Goals.
-        hir=bool(args.hir),
-        preprocess_only=bool(args.preprocess_only),
         # Rest of these are mostly goal-specific
         delete_build_cache=bool(args.delete_cache),
         debug_symbols=bool(args.debug_symbols),
@@ -67,8 +64,6 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
         include_paths=include_paths,
         cli_debug_user_friendly_errors=bool(args.cli_debug_user_friendly_errors),
         runtime_array_oob_checks=bool(args.runtime_array_oob_checks),
-        call_graph_only=bool(args.call_graph_only),
-        cfg_only=bool(args.cfg_only),
         executable_entry_point=args.executable_entry_point,
         target=target,
         features=features,
@@ -135,14 +130,6 @@ def _process_linker_executable(args: Namespace) -> Path | None:
     if executable is not None and not executable.exists():
         return cli_fatal_abort("Specified linker executable does not exists!")
     return executable
-
-
-def _validate_mutually_exclusive_goals(args: Namespace) -> None:
-    """Validate that goal flags is not present as mutually exclusive."""
-    if sum([args.preprocess_only, args.hir]) in (0, 1):
-        return None
-
-    return cli_fatal_abort("Goal flags is mutually exclusive!")
 
 
 def _process_target(args: Namespace) -> Target:

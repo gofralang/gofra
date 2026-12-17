@@ -79,11 +79,6 @@ class BuildArguments:
     include_paths: list[Path]
     definitions: dict[str, str]
 
-    hir: bool
-    preprocess_only: bool
-    call_graph_only: bool
-    cfg_only: bool
-
     verbose: bool
     show_commands: bool
 

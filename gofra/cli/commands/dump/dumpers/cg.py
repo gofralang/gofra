@@ -4,6 +4,7 @@ import sys
 from enum import StrEnum
 from typing import TYPE_CHECKING, Literal, NoReturn
 
+from gofra.cli.optimizer_pipeline import cli_process_optimization_pipeline
 from gofra.cli.output import cli_fatal_abort
 from libgofra.diagnostics import FatalError
 from libgofra.frontend.modules.loader import load_module_graph
@@ -11,19 +12,13 @@ from libgofra.hir.analysis.call_graph import CallGraph, CallGraphNode, CallSite
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.preprocessor.macros.registry import registry_from_raw_definitions
 
-from ._optimization_pipeline import cli_process_optimization_pipeline
-
 if TYPE_CHECKING:
     from gofra.cli.commands.build.arguments import BuildArguments
     from libgofra.hir.function import Function
 
 
-def cli_perform_call_graph_goal(args: BuildArguments) -> NoReturn:
+def cli_dump_cg(args: BuildArguments) -> NoReturn:
     """Perform call graph display only goal that emits call graph graphviz dot format into stdout."""
-    assert args.call_graph_only, (
-        "Cannot perform call graph goal with no call graph flag set!"
-    )
-
     if args.output_file_is_specified:
         return cli_fatal_abort(
             text="Output file has no effect for call graph only goal, please pipe output via posix pipe (`>`) into desired file!",

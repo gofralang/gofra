@@ -9,6 +9,7 @@ from gofra.cli.commands.benchmark.arguments import (
 )
 from gofra.cli.commands.build import command as build
 from gofra.cli.commands.devel import command as devel
+from gofra.cli.commands.dump import dump
 from gofra.executable import cli_get_executable_program, warn_on_improper_installation
 
 from .parser import build_root_cli_parser
@@ -37,6 +38,8 @@ def cli_entry_point() -> None:
             targets.execute(targets.parse_arguments(raw_args))
         case "devel":
             devel.execute(devel.parse_arguments(raw_args))
+        case "dump":
+            dump.execute(dump.parse_arguments(raw_args))
         case "lsp":
             lsp.execute(lsp.parse_arguments(raw_args))
 
