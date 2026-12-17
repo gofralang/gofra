@@ -1,4 +1,3 @@
-from collections.abc import Sequence
 from typing import TYPE_CHECKING, assert_never
 
 from libgofra.codegen.abi import AARCH64ABI
@@ -13,8 +12,6 @@ from libgofra.codegen.backends.aarch64.primitive_instructions import (
     AddressingMode,
     compare_registers_boolean,
     drop_stack_slots,
-    evaluate_conditional_block_on_stack_with_jump,
-    jump_to_label,
     load_memory_from_stack_arguments,
     perform_operation_onto_stack,
     place_software_trap,
@@ -35,6 +32,10 @@ from libgofra.codegen.backends.aarch64.subroutines import function_return
 from libgofra.codegen.backends.aarch64.svc_syscall import ipc_aarch64_syscall
 from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
+from libgofra.codegen.cfg.cfg import CFG
+from libgofra.codegen.cfg.hir_normalizer import CFGNormalizedOperator
+from libgofra.codegen.cfg.terminator import CFGTerminator, CFGTerminatorKind
+from libgofra.codegen.cfg.types import CFGOpIndex
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.dwarf.dwarf import DWARF
@@ -97,7 +98,7 @@ def aarch64_instruction_set(  # noqa: PLR0913, PLR0917
     writer: WriterProtocol,
     abi: AARCH64ABI,
     string_pool: StringPool,
-    operators: Sequence[Operator],
+    cfg: CFG[CFGNormalizedOperator],
     program: Module,
     owner_function: Function,
     dwarf: DWARF | None,
@@ -107,17 +108,60 @@ def aarch64_instruction_set(  # noqa: PLR0913, PLR0917
         f"{owner_function.name} = {owner_function.parameters} -> {owner_function.return_type}",
     )
 
-    for idx, operator in enumerate(operators):
-        aarch64_operator_instructions(
-            writer,
-            abi,
-            string_pool,
-            operator,
-            program,
-            idx,
-            owner_function,
-            dwarf=dwarf,
-        )
+    for block in cfg.blocks:
+        for ins in block.instructions:
+            for label in ins.labels:
+                writer.label(label)
+            aarch64_operator_instructions(
+                writer,
+                abi,
+                string_pool,
+                ins.op,
+                program,
+                owner_function,
+                dwarf=dwarf,
+            )
+
+        if block.terminator is not None:
+            aarch64_emit_cfg_terminator_instruction(
+                abi,
+                writer,
+                block.terminator,
+                owner_function,
+            )
+
+
+def aarch64_emit_cfg_terminator_instruction(
+    abi: AARCH64ABI,
+    writer: WriterProtocol,
+    term: CFGTerminator,
+    owner_function: Function,
+) -> None:
+    def _label_for_target(target: CFGOpIndex) -> str:
+        return CODEGEN_GOFRA_CONTEXT_LABEL % (owner_function.name, target)
+
+    match term.kind:
+        case CFGTerminatorKind.FLT:
+            pass  # Fallthrough
+        case CFGTerminatorKind.RET:
+            function_return(
+                writer,
+                abi,
+                has_preserved_frame=True,
+                return_type=owner_function.return_type,
+            )
+        case CFGTerminatorKind.JMP:
+            assert term.target is not None, "CFG JMP terminator without target"
+            label = _label_for_target(term.target)
+            writer.instruction(f"b {label}")
+        case CFGTerminatorKind.JZ | CFGTerminatorKind.JNZ:
+            assert term.target is not None, "CFG JZ/JNZ terminator without target"
+            pop_cells_from_stack_into_registers(writer, X0)
+            label = _label_for_target(term.target)
+            instr = "cbz" if term.kind == CFGTerminatorKind.JZ else "cbnz"
+            writer.instruction(f"{instr} {X0}, {label}")
+        case _:
+            assert_never(term.kind)
 
 
 def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
@@ -126,7 +170,6 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
     string_pool: StringPool,
     operator: Operator,
     program: Module,
-    idx: int,
     owner_function: Function,
     dwarf: DWARF | None,
 ) -> None:
@@ -135,6 +178,17 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
         dwarf.trace_source_location(operator.location)
 
     match operator.type:
+        case (
+            OperatorType.CONDITIONAL_DO
+            | OperatorType.CONDITIONAL_IF
+            | OperatorType.CONDITIONAL_ELSE
+            | OperatorType.CONDITIONAL_END
+            | OperatorType.CONDITIONAL_WHILE
+            | OperatorType.CONDITIONAL_FOR
+            | OperatorType.FUNCTION_RETURN
+        ):
+            # CFG terminators, not handled here
+            return
         case OperatorType.PUSH_VARIABLE_ADDRESS:
             assert isinstance(operator.operand, Variable)
 
@@ -149,49 +203,11 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
         case OperatorType.PUSH_FLOAT:
             assert isinstance(operator.operand, float)
             push_float_onto_stack(writer, operator.operand)
-        case OperatorType.CONDITIONAL_DO | OperatorType.CONDITIONAL_IF:
-            assert isinstance(operator.jumps_to_operator_idx, int)
-            label = CODEGEN_GOFRA_CONTEXT_LABEL % (
-                owner_function.name,
-                operator.jumps_to_operator_idx,
-            )
-
-            evaluate_conditional_block_on_stack_with_jump(writer, label)
-        case OperatorType.CONDITIONAL_ELSE:
-            assert isinstance(operator.jumps_to_operator_idx, int)
-            label = CODEGEN_GOFRA_CONTEXT_LABEL % (
-                owner_function.name,
-                operator.jumps_to_operator_idx,
-            )
-            jump_to_label(writer, label)
-            label = CODEGEN_GOFRA_CONTEXT_LABEL % (owner_function.name, idx)
-            writer.label(label)
-        case (
-            OperatorType.CONDITIONAL_END
-            | OperatorType.CONDITIONAL_WHILE
-            | OperatorType.CONDITIONAL_FOR
-        ):
-            # This also should be refactored into `assembly` layer
-            label = CODEGEN_GOFRA_CONTEXT_LABEL % (owner_function.name, idx)
-            if isinstance(operator.jumps_to_operator_idx, int):
-                label_to = CODEGEN_GOFRA_CONTEXT_LABEL % (
-                    owner_function.name,
-                    operator.jumps_to_operator_idx,
-                )
-                writer.instruction(f"b {label_to}")
-            writer.label(label)
         case OperatorType.PUSH_STRING:
             assert isinstance(operator.operand, str)
             string_raw = str(operator.token.text[1:-1])
             label = string_pool.add(string_raw)
             push_address_of_label_onto_stack(writer, label)
-        case OperatorType.FUNCTION_RETURN:
-            function_return(
-                writer,
-                abi=abi,
-                has_preserved_frame=True,
-                return_type=owner_function.return_type,
-            )
         case OperatorType.FUNCTION_CALL:
             assert isinstance(operator.operand, FunctionCallOperand)
 

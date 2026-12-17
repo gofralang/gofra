@@ -4,10 +4,10 @@ from typing import TYPE_CHECKING
 
 from libgofra.codegen.cfg.basic_block import CFGBasicBlock
 from libgofra.codegen.cfg.cfg import CFG
+from libgofra.codegen.cfg.hir_normalizer import CFGNormalizedOperator
 from libgofra.codegen.cfg.terminator import CFGTerminator, CFGTerminatorKind
 
 if TYPE_CHECKING:
-    from libgofra.codegen.cfg.hir_normalizer import CFGNormalizedOperator
     from libgofra.codegen.cfg.types import CFGBlockId, CFGOpIndex
 
 
@@ -55,9 +55,9 @@ def _find_leaders(normalized: list[CFGNormalizedOperator]) -> set[CFGOpIndex]:
 def _split_into_blocks(
     normalized: list[CFGNormalizedOperator],
     leaders: set[CFGOpIndex],
-) -> tuple[list[CFGBasicBlock], dict[CFGOpIndex, CFGBlockId]]:
+) -> tuple[list[CFGBasicBlock[CFGNormalizedOperator]], dict[CFGOpIndex, CFGBlockId]]:
     sorted_leaders = sorted(leaders)
-    blocks: list[CFGBasicBlock] = []
+    blocks: list[CFGBasicBlock[CFGNormalizedOperator]] = []
     op_to_block: dict[CFGOpIndex, CFGBlockId] = {}
 
     for block_id, start in enumerate(sorted_leaders):
@@ -73,7 +73,7 @@ def _split_into_blocks(
         if instrs and instrs[-1].terminator is not None:
             terminator = instrs[-1].terminator
 
-        block = CFGBasicBlock(
+        block = CFGBasicBlock[CFGNormalizedOperator](
             id=block_id,
             start=start,
             end=end,

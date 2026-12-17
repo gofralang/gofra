@@ -25,6 +25,8 @@ from libgofra.codegen.backends.aarch64.writer import (
     WriterProtocol,
 )
 from libgofra.codegen.backends.base import CodeGeneratorBackend
+from libgofra.codegen.cfg.builder import build_cfg
+from libgofra.codegen.cfg.hir_normalizer import normalize_hir_operators
 from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.dwarf.dwarf import DWARF
@@ -169,11 +171,13 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
         dwarf_function=function,
     )
 
+    normalized = normalize_hir_operators(list(function.operators), function.name)
+    cfg = build_cfg(normalized)
     aarch64_instruction_set(
         writer,
         abi,
         string_pool,
-        function.operators,
+        cfg,
         module,
         function,
         dwarf=dwarf,

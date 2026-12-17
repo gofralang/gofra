@@ -339,23 +339,6 @@ def perform_operation_onto_stack(
     push_register_onto_stack(writer, X0)
 
 
-def evaluate_conditional_block_on_stack_with_jump(
-    writer: WriterProtocol,
-    jump_over_label: str,
-) -> None:
-    """Evaluate conditional block by popping current value under SP against zero.
-
-    If condition is false (value on stack) then jump out that conditional block to `jump_over_label`
-    """
-    pop_cells_from_stack_into_registers(writer, X0)
-    compare_and_jump_to_label(
-        writer,
-        register=X0,
-        label=jump_over_label,
-        condition="zero",
-    )
-
-
 ###
 # Branching related
 ###
@@ -379,32 +362,6 @@ def jump_to_subroutine(
     """Jump (branch) to subroutine with given label. Does not do PAC."""
     assert label
     writer.instruction(f"bl {label}")
-
-
-def jump_to_label(
-    writer: WriterProtocol,
-    label: str,
-) -> None:
-    """Unconditional jump to label."""
-    assert label
-    writer.instruction(f"b {label}")
-
-
-def compare_and_jump_to_label(
-    writer: WriterProtocol,
-    register: Register,
-    label: str,
-    condition: Literal["zero", "nonzero"],
-) -> None:
-    """Compare that given register is zero and jump to given label if it is."""
-    assert label
-    if condition == "zero":
-        writer.instruction(f"cbz {register}, {label}")
-        return
-
-    assert condition == "nonzero"
-    writer.instruction(f"cbnz {register}, {label}")
-    return
 
 
 def compare_registers_boolean(
