@@ -88,7 +88,12 @@ class AppleLinkerDriver(LinkerDriver):
         sdk = "macosx"
         syslibroot = self._get_syslibroot(sdk, libraries, macho_format, sink)
 
-        apple_sdk_version = get_macos_deployment_version(sink=sink)
+        apple_sdk_version = get_macos_deployment_version(
+            sink=sink,
+            libraries=libraries,
+            libraries_search_paths=libraries_search_paths,
+            use_cache=False,
+        )
         architecture = apple_linker_architecture_from_target(config.target)
 
         entry = config.linker.entry_point

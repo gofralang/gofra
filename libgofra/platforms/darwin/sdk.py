@@ -5,20 +5,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from os import environ
 from subprocess import TimeoutExpired, run
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 
 from libgofra.driver.diagnostics import DiagnosticSink
+from libgofra.platforms.darwin.libresolver import (
+    libresolver_resolve_max_version_from_lib_args,
+)
+
+from ._version import Version
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from libgofra.driver.diagnostics import DiagnosticSink
-
-
-class _Version(NamedTuple):
-    major: int
-    minor: int
-
-    def __str__(self) -> str:
-        return f"{self.major}.{self.minor}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,17 +25,23 @@ class AppleSDKVersion:
     """Resolved Apple SDK version: deployment target and SDK version."""
 
     target: str
-    min: _Version
-    sdk: _Version
+    min: Version
+    sdk: Version
 
 
-_DEFAULT_MACOS_MIN_VERSION = _Version(major=11, minor=0)
+_DEFAULT_MACOS_MIN_VERSION = Version(major=11, minor=0)
 
 # TODO(@kirillzhosul): Cached without context
 _cached_version: AppleSDKVersion | None = None
 
 
-def get_macos_deployment_version(sink: DiagnosticSink) -> AppleSDKVersion | None:
+def get_macos_deployment_version(
+    sink: DiagnosticSink,
+    libraries: list[str] | None = None,
+    libraries_search_paths: list[Path] | None = None,
+    *,
+    use_cache: bool = True,
+) -> AppleSDKVersion | None:
     """Resolve macOS deployment target and SDK version.
 
     SDK version is resolved via `xcrun --sdk macosx --show-sdk-version`.
@@ -45,13 +50,19 @@ def get_macos_deployment_version(sink: DiagnosticSink) -> AppleSDKVersion | None
     """
     global _cached_version  # noqa: PLW0603
 
-    if _cached_version:
+    if use_cache and _cached_version:
         return _cached_version
 
     if not (sdk_version := _get_sdk_version_from_xcrun(sdk="macosx", sink=sink)):
         return None
 
-    if not (min_version := _get_macos_min_sdk_version(sink)):
+    if not (
+        min_version := _get_macos_min_sdk_version(
+            sink,
+            libraries,
+            libraries_search_paths,
+        )
+    ):
         return None
 
     version = AppleSDKVersion(
@@ -95,9 +106,22 @@ def _get_raw_sdk_version_from_xcrun(
     return process.stdout.strip()
 
 
-def _get_macos_min_sdk_version(sink: DiagnosticSink) -> _Version | None:
+def _get_macos_min_sdk_version(
+    sink: DiagnosticSink,
+    libraries: list[str] | None = None,
+    libraries_search_paths: list[Path] | None = None,
+) -> Version | None:
     if version := _get_macos_min_sdk_version_from_environment():
         return version
+
+    if max_lib_versions := libresolver_resolve_max_version_from_lib_args(
+        libraries or [],
+        libraries_search_paths or [],
+    ):
+        sink.info(
+            f"derived MACOSX_DEPLOYMENT_TARGET={max_lib_versions} from linked dylibs",
+        )
+        return max_lib_versions
 
     sink.info(
         f"MACOSX_DEPLOYMENT_TARGET not set, using default {_DEFAULT_MACOS_MIN_VERSION}",
@@ -105,40 +129,15 @@ def _get_macos_min_sdk_version(sink: DiagnosticSink) -> _Version | None:
     return _DEFAULT_MACOS_MIN_VERSION
 
 
-def _get_macos_min_sdk_version_from_environment() -> _Version | None:
+def _get_macos_min_sdk_version_from_environment() -> Version | None:
     deployment_target = environ.get("MACOSX_DEPLOYMENT_TARGET", default=None)
     if deployment_target is None:
         return None
 
-    return _try_parse_sdk_version(deployment_target)
+    return Version.parse(deployment_target)
 
 
-def _get_sdk_version_from_xcrun(sdk: str, sink: DiagnosticSink) -> _Version | None:
+def _get_sdk_version_from_xcrun(sdk: str, sink: DiagnosticSink) -> Version | None:
     if raw := _get_raw_sdk_version_from_xcrun(sdk=sdk, sink=sink):
-        return _try_parse_sdk_version(raw)
+        return Version.parse(raw)
     return None
-
-
-def _try_parse_sdk_version(text: str) -> _Version | None:
-    """Parse `<major>[.<minor>[.<patch>...]]` into `_Version`.
-
-    Accepts leading/trailing whitespace. Extra components after `minor`
-    (patch, build) are ignored. Non-numeric components after the first
-    cause the minor to default to 0 (e.g. `14.5beta` -> `14.0`).
-    Returns `None` if the major component is missing or not numeric.
-    """
-    text = text.strip()
-    if not text:
-        return None
-
-    parts = text.split(".")
-    major_part = parts[0]
-    if not major_part.isdigit():
-        return None
-
-    major = int(major_part)
-    minor = 0
-    if len(parts) > 1 and parts[1].isdigit():
-        minor = int(parts[1])
-
-    return _Version(major=major, minor=minor)
