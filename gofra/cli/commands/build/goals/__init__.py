@@ -5,6 +5,7 @@ from time import perf_counter_ns
 from typing import NoReturn
 
 from gofra.cli.commands.build.arguments import BuildArguments
+from gofra.cli.commands.build.goals.cfg_visualizer import cli_perform_cfg_goal
 from gofra.cli.output import cli_message
 
 from .call_graph_visualizer import cli_perform_call_graph_goal
@@ -25,6 +26,9 @@ def perform_desired_toolchain_goal(args: BuildArguments) -> NoReturn:
 
         if args.call_graph_only:
             return cli_perform_call_graph_goal(args)
+
+        if args.cfg_only:
+            return cli_perform_cfg_goal(args)
 
         return cli_perform_compile_goal(args)
     except SystemExit as e:

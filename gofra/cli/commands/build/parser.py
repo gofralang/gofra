@@ -68,6 +68,7 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
         cli_debug_user_friendly_errors=bool(args.cli_debug_user_friendly_errors),
         runtime_array_oob_checks=bool(args.runtime_array_oob_checks),
         call_graph_only=bool(args.call_graph_only),
+        cfg_only=bool(args.cfg_only),
         executable_entry_point=args.executable_entry_point,
         target=target,
         features=features,

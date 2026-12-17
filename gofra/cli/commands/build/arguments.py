@@ -82,6 +82,7 @@ class BuildArguments:
     hir: bool
     preprocess_only: bool
     call_graph_only: bool
+    cfg_only: bool
 
     verbose: bool
     show_commands: bool
