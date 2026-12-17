@@ -20,6 +20,8 @@ class CFGBasicBlock[InstrT]:
     successors: list[CFGBlockId] = field(default_factory=list)
     predecessors: list[CFGBlockId] = field(default_factory=list)
 
+    is_reachable: bool = True
+
     def is_entry(self) -> bool:
         return self.id == 0
 

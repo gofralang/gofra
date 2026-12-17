@@ -25,6 +25,7 @@ def report_cfg_validation_issues(
     _check_terminators(diagnostics, cfg, function_name)
     _check_fallthrough(diagnostics, cfg, function_name)
     _check_op_to_block(diagnostics, cfg, function_name)
+    _check_reachability(diagnostics, cfg, function_name)
 
 
 def _report(
@@ -168,6 +169,26 @@ def _check_terminators(
                     function_name,
                     block.id,
                     f"{term.kind.name} target {term.target} not in op_to_block",
+                )
+
+
+def _check_reachability(
+    diagnostics: Diagnostics,
+    cfg: CFG[CFGNormalizedOperator],
+    function_name: str,
+) -> None:
+    for block in cfg.blocks:
+        if not block.is_reachable:
+            continue
+        for succ_id in block.successors:
+            if succ_id < 0 or succ_id >= len(cfg.blocks):
+                continue
+            if not cfg.blocks[succ_id].is_reachable:
+                _report(
+                    diagnostics,
+                    function_name,
+                    block.id,
+                    f"reachable block has unreachable successor {succ_id}",
                 )
 
 

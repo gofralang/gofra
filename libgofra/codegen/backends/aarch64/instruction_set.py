@@ -32,12 +32,12 @@ from libgofra.codegen.backends.aarch64.subroutines import function_return
 from libgofra.codegen.backends.aarch64.svc_syscall import ipc_aarch64_syscall
 from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
-from libgofra.codegen.cfg.cfg import CFG
-from libgofra.codegen.cfg.hir_normalizer import CFGNormalizedOperator
+from libgofra.codegen.cfg.lowering import lower_hir_function_to_cfg
 from libgofra.codegen.cfg.terminator import CFGTerminator, CFGTerminatorKind
 from libgofra.codegen.cfg.types import CFGOpIndex
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.common.string_pool import StringPool
+from libgofra.codegen.config import CodegenConfig
 from libgofra.codegen.dwarf.dwarf import DWARF
 from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.function import Function
@@ -94,21 +94,25 @@ def _find_variable_in_scopes(
     raise InternalCompilerError(msg)
 
 
-def aarch64_instruction_set(  # noqa: PLR0913, PLR0917
+def aarch64_function_instruction_set(  # noqa: PLR0913, PLR0917
     writer: WriterProtocol,
     abi: AARCH64ABI,
     string_pool: StringPool,
-    cfg: CFG[CFGNormalizedOperator],
     program: Module,
-    owner_function: Function,
+    function: Function,
     dwarf: DWARF | None,
+    config: CodegenConfig,
 ) -> None:
     """Write executable instructions from given operators."""
+    cfg = lower_hir_function_to_cfg(function, config)
     writer.comment_eol(
-        f"{owner_function.name} = {owner_function.parameters} -> {owner_function.return_type}",
+        f"{function.name} = {function.parameters} -> {function.return_type}",
     )
 
     for block in cfg.blocks:
+        if not block.is_reachable:
+            print(block.instructions[0].op.location)
+            continue
         for ins in block.instructions:
             for label in ins.labels:
                 writer.label(label)
@@ -118,7 +122,7 @@ def aarch64_instruction_set(  # noqa: PLR0913, PLR0917
                 string_pool,
                 ins.op,
                 program,
-                owner_function,
+                function,
                 dwarf=dwarf,
             )
 
@@ -127,7 +131,7 @@ def aarch64_instruction_set(  # noqa: PLR0913, PLR0917
                 abi,
                 writer,
                 block.terminator,
-                owner_function,
+                function,
             )
 
 

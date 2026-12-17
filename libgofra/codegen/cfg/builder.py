@@ -41,9 +41,6 @@ def _find_leaders(normalized: list[CFGNormalizedOperator]) -> set[CFGOpIndex]:
         if n.labels:
             leaders.add(i)
 
-        if n.label_on_next and i + 1 < len(normalized):
-            leaders.add(i + 1)
-
     return leaders
 
 
@@ -93,30 +90,20 @@ def _build_edges(cfg: CFG) -> None:
                 _add_edge(cfg, block.id, next_id)
             continue
 
-        if term.kind == CFGTerminatorKind.JMP:
-            if term.target is not None:
-                target_id = cfg.op_to_block[term.target]
-                _add_edge(cfg, block.id, target_id)
-
-        elif term.kind in (CFGTerminatorKind.JZ, CFGTerminatorKind.JNZ):
-            if term.target is not None:
-                target_id = cfg.op_to_block[term.target]
-                _add_edge(cfg, block.id, target_id)
-            next_id = block.id + 1
-            if next_id < len(cfg.blocks):
-                _add_edge(cfg, block.id, next_id)
-
-        elif term.kind == CFGTerminatorKind.RET:
-            pass
-
-        elif term.kind == CFGTerminatorKind.FLT:
-            next_id = block.id + 1
-            if next_id < len(cfg.blocks):
-                _add_edge(cfg, block.id, next_id)
+        if term and term.target is not None:
+            _add_edge(cfg, block.id, cfg.op_to_block[term.target])
+        if (
+            term is None
+            or term.kind
+            in (
+                CFGTerminatorKind.FLT,
+                CFGTerminatorKind.JZ,
+                CFGTerminatorKind.JNZ,
+            )
+        ) and block.id + 1 < len(cfg.blocks):
+            _add_edge(cfg, block.id, block.id + 1)
 
 
 def _add_edge(cfg: CFG, from_id: CFGBlockId, to_id: CFGBlockId) -> None:
-    if from_id == to_id:
-        return
     cfg.blocks[from_id].add_successor(to_id)
     cfg.blocks[to_id].add_predecessor(from_id)

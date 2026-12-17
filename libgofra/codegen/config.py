@@ -45,3 +45,7 @@ class CodegenConfig:
     # If true, will perform CFG validation
     # useless for optimizations / but ensures that each CFG blocks are valid ones
     cfg_validate_errors: bool = field(default=True)
+
+    # If true, marks unreachable blocks as unreachable,
+    # therefore, skipping emitting them
+    cfg_reachability_analysis: bool = field(default=False)

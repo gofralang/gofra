@@ -9,7 +9,9 @@ from libgofra.codegen.abi.getter import get_aarch64_abi
 from libgofra.codegen.backends.aarch64.executable_entry_point import (
     aarch64_program_entry_point,
 )
-from libgofra.codegen.backends.aarch64.instruction_set import aarch64_instruction_set
+from libgofra.codegen.backends.aarch64.instruction_set import (
+    aarch64_function_instruction_set,
+)
 from libgofra.codegen.backends.aarch64.peephole_isa_optimizer import (
     peephole_isa_optimizer_pass,
 )
@@ -25,14 +27,11 @@ from libgofra.codegen.backends.aarch64.writer import (
     WriterProtocol,
 )
 from libgofra.codegen.backends.base import CodeGeneratorBackend
-from libgofra.codegen.cfg.builder import build_cfg
-from libgofra.codegen.cfg.hir_normalizer import normalize_hir_operators
-from libgofra.codegen.cfg.validate import report_cfg_validation_issues
 from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.dwarf.dwarf import DWARF
 from libgofra.codegen.sections import SectionType
-from libgofra.diagnostics import Diagnostics, FatalError, Severity
+from libgofra.diagnostics import Diagnostics, Severity
 from libgofra.diagnostics.model import Diagnostic
 from libgofra.driver.diagnostics import NullDiagnosticSink
 from libgofra.hir.function import Visibility
@@ -174,22 +173,13 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
         dwarf_function=function,
     )
 
-    normalized = normalize_hir_operators(list(function.operators), function.name)
-    cfg = build_cfg(normalized)
-
-    if config.cfg_validate_errors:
-        errors = Diagnostics()
-        report_cfg_validation_issues(errors, cfg, function_name=function.name)
-        if errors.has_errors:
-            raise FatalError(errors.errors[0])
-
-    aarch64_instruction_set(
+    aarch64_function_instruction_set(
         writer,
         abi,
         string_pool,
-        cfg,
         module,
         function,
+        config=config,
         dwarf=dwarf,
     )
 
