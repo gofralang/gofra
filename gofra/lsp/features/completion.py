@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from typing import TYPE_CHECKING
 
+from gofra.lsp.features.keywords_docs import KEYWORD_DOCS
 from gofra.lsp.features.lookup import collect_symbols, find_enclosing_function
 from gofra.lsp.protocol import (
     COMPLETION_KIND_CLASS,
@@ -29,7 +30,7 @@ def completion(
 ) -> list[dict[str, object]]:
     """Get the completion items that are available at the given position."""
     items: list[dict[str, object]] = [
-        _item(keyword, COMPLETION_KIND_KEYWORD, "keyword")
+        _item(keyword, COMPLETION_KIND_KEYWORD, "keyword", KEYWORD_DOCS.get(keyword))
         for keyword in sorted(WORD_TO_KEYWORD)
         if not keyword.startswith("#")
     ]
@@ -53,13 +54,17 @@ def completion(
     return items
 
 
-def _item(label: str, kind: int, detail: str) -> dict[str, object]:
+def _item(
+    label: str,
+    kind: int,
+    detail: str,
+    documentation: str | None = None,
+) -> dict[str, object]:
     """Build a completion item."""
-    return {
-        "label": label,
-        "kind": kind,
-        "detail": detail,
-    }
+    item = {"label": label, "kind": kind, "detail": detail}
+    if documentation:
+        item["documentation"] = {"kind": "markdown", "value": documentation}
+    return item
 
 
 def _completion_kind(kind: str) -> int:

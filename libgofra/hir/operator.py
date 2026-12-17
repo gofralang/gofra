@@ -167,7 +167,7 @@ class Operator:
         | Type
         | StructAccessor
         | FunctionCallOperand
-        | Variable
+        | Variable[Type]
         | None
     )
 

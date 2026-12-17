@@ -11,8 +11,7 @@ from libgofra.hir.operator import (
     OperatorType,
     StructAccessor,
 )
-from libgofra.lexer import Keyword, Token
-from libgofra.lexer.tokens import TokenType
+from libgofra.lexer import Token
 from libgofra.parser.errors.general_expect_token import ExpectedTokenByParserError
 from libgofra.parser.errors.top_level_expected_no_operators import (
     TopLevelExpectedNoOperatorsError,
@@ -31,6 +30,7 @@ if TYPE_CHECKING:
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
     from libgofra.hir.variable import Variable
+    from libgofra.lexer.tokens import TokenType
     from libgofra.parser.scope import Scope
     from libgofra.parser.statements.control_flow import RangeQualifier
     from libgofra.types._base import Type
@@ -149,7 +149,7 @@ class ParserContext:
         | Type
         | StructAccessor
         | FunctionCallOperand
-        | Variable
+        | Variable[Type]
         | None = None,
         *,
         is_contextual: bool = False,

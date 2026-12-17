@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
+from gofra.lsp.features.keywords_docs import KEYWORD_DOCS
 from gofra.lsp.features.lookup import (
     SymbolInfo,
     collect_symbols,
@@ -26,7 +27,7 @@ MARKUP_KIND_MARKDOWN: Final = "markdown"
 
 
 def hover(
-    module: Module,
+    module: Module | None,
     document: Document,
     position: Position,
 ) -> dict[str, object] | None:
@@ -37,6 +38,13 @@ def hover(
 
     name = identifier_at(document, position)
     if name is None:
+        return None
+
+    keyword_doc = KEYWORD_DOCS.get(name)
+    if keyword_doc is not None:
+        return _markdown_content(keyword_doc)
+
+    if module is None:
         return None
 
     function = find_enclosing_function(module, document, position)
@@ -56,6 +64,10 @@ def hover(
         return _hover_content(f"{expression_type} (expression)", "variable")
 
     return None
+
+
+def _markdown_content(text: str) -> dict[str, object]:
+    return {"contents": {"kind": MARKUP_KIND_MARKDOWN, "value": text}}
 
 
 def _find_local_symbol(

@@ -254,7 +254,7 @@ class LspServer:
     def _hover(self, params: dict[str, object]) -> dict[str, object] | None:
         """Get the hover information of a document."""
         document, analysis = self._document_with_analysis(params)
-        if document is None or analysis is None or analysis.module is None:
+        if document is None or analysis is None:
             return None
 
         position = _position_of(params)
