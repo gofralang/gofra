@@ -1,0 +1,21 @@
+// Emitter for runtime panic
+
+// Program exit code for panic case
+const PANIC_EXIT_CODE = 0xDEAD
+
+
+pub no_return func void __gofra_runtime_panic[*string message]
+  // General helper to throw a *panic*
+  message call __gofra_runtime_panic_impl
+end
+
+
+#ifdef OS_DARWIN
+  no_return func void __gofra_runtime_panic_impl[*string message]
+    2 message.data message.len 4 syscall3 drop // Write
+    PANIC_EXIT_CODE 1 syscall1 drop // Exit
+  end
+#endif
+#ifndef OS_DARWIN
+  compile_error "No __gofra_runtime_panic_impl for current target"
+#endif

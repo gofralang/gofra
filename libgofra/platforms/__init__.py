@@ -1,0 +1,1 @@
+"""Platform dependant general code."""

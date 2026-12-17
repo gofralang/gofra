@@ -1,0 +1,11 @@
+// Runtime library for bounds checks
+// Compiler will insert calls to these with OOB checks enabled (--oob-checks)
+
+#include "./panic.gof"
+
+const OOB_MESSAGE = "Runtime OOB error: tried to access array with out-of-bounds index, step into debugger for help!\n"
+
+pub no_return func void __gofra_runtime_oob_panic[]
+  // Throw a panic caused by OOB error internally
+  OOB_MESSAGE call __gofra_runtime_panic
+end
