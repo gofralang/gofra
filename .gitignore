@@ -12,3 +12,9 @@
 dist
 gofra/_distlib
 libgofra/_build_info.py
+.ruff_cache
+.pytest_cache
+
+
+# Other stuff:
+*.dot

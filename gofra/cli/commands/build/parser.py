@@ -8,6 +8,7 @@ from gofra.cli.error_handler import cli_gofra_error_handler
 from gofra.cli.output import cli_fatal_abort
 from libgofra.assembler import AssemblerConfig
 from libgofra.codegen.config import CodegenConfig
+from libgofra.config.model import CacheConfig
 from libgofra.features.flags import FeatureFlags
 from libgofra.linker.config import LinkerConfig
 from libgofra.linter.config import LintConfig
@@ -44,6 +45,11 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
 
     assembler = _process_assembler_config(args)
     linker = _process_linker_config(args)
+    cache = CacheConfig(
+        build_cache_dir=Path(args.cache_dir),
+        delete_build_cache=bool(args.delete_cache),
+    )
+
     with cli_gofra_error_handler():
         # TODO(@kirillzhosul): remove from there an handler
         features = _features_from_args(args)
@@ -51,20 +57,17 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
     return BuildArguments(
         # Goals.
         # Rest of these are mostly goal-specific
-        delete_build_cache=bool(args.delete_cache),
-        debug_symbols=bool(args.debug_symbols),
         verbose=bool(args.verbose),
         show_commands=bool(args.show_commands),
         source_filepath=source_filepath,
         output_filepath=output,
-        output_file_is_specified=bool(args.output),
         output_format=output_format,
-        build_cache_dir=Path(args.cache_dir),
         definitions=definitions,
         include_paths=include_paths,
         cli_debug_user_friendly_errors=bool(args.cli_debug_user_friendly_errors),
         runtime_array_oob_checks=bool(args.runtime_array_oob_checks),
         executable_entry_point=args.executable_entry_point,
+        cache=cache,
         target=target,
         features=features,
         optimizer=optimizer,

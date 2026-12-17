@@ -74,7 +74,6 @@ class BuildArguments:
     source_filepath: Path
     output_filepath: Path
     output_format: BuildOutputFormat
-    output_file_is_specified: bool  # Internal flag
 
     include_paths: list[Path]
     definitions: dict[str, str]
@@ -84,16 +83,11 @@ class BuildArguments:
 
     target: Target
 
-    build_cache_dir: Path
-    delete_build_cache: bool
-
     executable_entry_point: str
 
     cli_debug_user_friendly_errors: bool
 
     runtime_array_oob_checks: bool
-
-    debug_symbols: bool
 
     linter: LintConfig
     optimizer: OptimizerConfig
@@ -101,6 +95,7 @@ class BuildArguments:
     features: FeatureFlags
     assembler: AssemblerConfig
     linker: LinkerConfig
+    cache: CacheConfig
 
     def to_compilation_request(self) -> CompilationRequest:
         return CompilationRequest(
@@ -121,14 +116,11 @@ class BuildArguments:
             optimizer=self.optimizer,
             linker=self.linker,
             assembler=self.assembler,
+            cache=self.cache,
             build=BuildConfig(
                 entry_point=self.executable_entry_point,
             ),
             runtime=RuntimeConfig(
                 oob_checks=self.runtime_array_oob_checks,
-            ),
-            cache=CacheConfig(
-                build_cache_dir=self.build_cache_dir,
-                delete_build_cache=self.delete_build_cache,
             ),
         )

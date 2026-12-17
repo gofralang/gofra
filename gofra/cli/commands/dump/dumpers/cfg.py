@@ -4,7 +4,6 @@ import sys
 from enum import StrEnum
 from typing import TYPE_CHECKING, Literal, NoReturn
 
-from gofra.cli.output import cli_fatal_abort
 from libgofra.codegen.cfg.builder import build_cfg
 from libgofra.codegen.cfg.hir_normalizer import normalize_hir_operators
 from libgofra.codegen.cfg.terminator import CFGTerminator, CFGTerminatorKind
@@ -33,12 +32,6 @@ class DotBlockColor(StrEnum):
 
 
 def cli_dump_cfg(args: BuildArguments) -> NoReturn:
-
-    if args.output_file_is_specified:
-        return cli_fatal_abort(
-            text="Output file has no effect for control flow graph only goal, please pipe output via posix pipe (`>`) into desired file!",
-        )
-
     macros_registry = registry_from_raw_definitions(
         location=TokenLocation.cli(),
         definitions=args.definitions,

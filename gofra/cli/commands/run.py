@@ -5,7 +5,7 @@ from typing import NoReturn
 
 from gofra.cli.commands.build import groups
 from gofra.cli.commands.build.arguments import BuildArguments, BuildOutputFormat
-from gofra.cli.commands.build.goals.compile import cli_perform_compile_goal
+from gofra.cli.commands.build.command import cli_perform_compile_goal
 from gofra.cli.commands.build.parser import parse_cli_arguments
 from gofra.cli.driver_diag import CliDiagnosticSink
 from gofra.cli.error_handler import cli_gofra_error_handler

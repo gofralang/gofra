@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
 from gofra.cli.optimizer_pipeline import cli_process_optimization_pipeline
-from gofra.cli.output import cli_fatal_abort
 from libgofra.diagnostics.fatal import FatalError
 from libgofra.frontend.modules.loader import load_module_graph
 from libgofra.hir.function import Function
@@ -24,11 +23,6 @@ DISPLAY_FUNCTION_BODY = True
 
 def cli_dump_hir(args: BuildArguments) -> NoReturn:
     """Perform HIR display only goal that emits HIR operators into stdout."""
-    if args.output_file_is_specified:
-        return cli_fatal_abort(
-            text="Output file has no effect for HIR only goal, please pipe output via posix pipe (`>`) into desired file!",
-        )
-
     macros_registry = registry_from_raw_definitions(
         location=TokenLocation.cli(),
         definitions=args.definitions,

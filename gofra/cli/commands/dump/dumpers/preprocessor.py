@@ -3,7 +3,6 @@ from __future__ import annotations
 import sys
 from typing import TYPE_CHECKING, NoReturn
 
-from gofra.cli.output import cli_fatal_abort
 from libgofra.lexer import tokenize_from_raw
 from libgofra.lexer.io import open_source_file_line_stream
 from libgofra.lexer.tokens import TokenLocation
@@ -16,11 +15,6 @@ if TYPE_CHECKING:
 
 def cli_dump_preprocessor(args: BuildArguments) -> NoReturn:
     """Perform preprocess only goal that emits preprocessed tokens into stdout."""
-    if args.output_file_is_specified:
-        return cli_fatal_abort(
-            text="Output file has no effect for preprocess only goal, please pipe output via posix pipe (`>`) into desired file!",
-        )
-
     macros_registry = registry_from_raw_definitions(
         location=TokenLocation.cli(),
         definitions=args.definitions,

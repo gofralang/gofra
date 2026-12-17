@@ -87,7 +87,7 @@ def execute(args: BuildArguments) -> NoReturn:
 
 def cli_perform_compile_goal(args: BuildArguments) -> NoReturn:
     """Process full toolchain onto input source files."""
-    prepare_build_cache_directory(args.build_cache_dir)
+    prepare_build_cache_directory(args.cache.build_cache_dir)
 
     # Actually this can be skipped if we identify that some modules does not needs rebuild
     # We may skip this part also if identify that final build artifact is not needs rebuild
@@ -129,7 +129,7 @@ def cli_perform_compile_goal(args: BuildArguments) -> NoReturn:
 
 
 def _cleanup_cache_gc(artifact: Artifact, args: BuildArguments) -> None:
-    if not args.delete_build_cache:
+    if not args.cache.delete_build_cache:
         return
     paths: set[Path] = set()
     if isinstance(artifact, (ExecutableArtifact, LibraryArtifact)):
