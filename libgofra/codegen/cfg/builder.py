@@ -13,8 +13,6 @@ if TYPE_CHECKING:
 
 def build_cfg(
     normalized: list[CFGNormalizedOperator],
-    *,
-    add_exit_block: bool = True,
 ) -> CFG[CFGNormalizedOperator]:
     leaders = _find_leaders(normalized)
     blocks, op_to_block = _split_into_blocks(normalized, leaders)
@@ -26,9 +24,6 @@ def build_cfg(
     )
 
     _build_edges(cfg)
-
-    if add_exit_block:
-        _add_exit_block(cfg)
 
     return cfg
 
@@ -125,24 +120,3 @@ def _add_edge(cfg: CFG, from_id: CFGBlockId, to_id: CFGBlockId) -> None:
         return
     cfg.blocks[from_id].add_successor(to_id)
     cfg.blocks[to_id].add_predecessor(from_id)
-
-
-def _add_exit_block(cfg: CFG) -> None:
-    exit_id = len(cfg.blocks)
-    exit_block = CFGBasicBlock(
-        id=exit_id,
-        start=-1,
-        end=-1,
-        instructions=[],
-        terminator=None,
-    )
-    cfg.blocks.append(exit_block)
-    cfg.exit = exit_id
-
-    for block in cfg.blocks:
-        if (
-            block.terminator is not None
-            and block.terminator.kind == CFGTerminatorKind.RET
-        ):
-            block.add_successor(exit_id)
-            exit_block.add_predecessor(block.id)

@@ -41,3 +41,7 @@ class CodegenConfig:
     # If true, by default will write to .tmp file
     # and swap after codegen has been finished
     temporary_file_swap: bool = field(default=True)
+
+    # If true, will perform CFG validation
+    # useless for optimizations / but ensures that each CFG blocks are valid ones
+    cfg_validate_errors: bool = field(default=True)
