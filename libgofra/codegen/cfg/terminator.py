@@ -18,4 +18,3 @@ class CFGTerminatorKind(Enum):
 class CFGTerminator:
     kind: CFGTerminatorKind
     target: CFGOpIndex | None = None
-    condition_op: CFGOpIndex | None = None

@@ -406,19 +406,15 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
             load_size = operator.tc_meta.size_in_bytes
             load_memory_from_stack_arguments(writer, size_in_bytes=load_size)
         case OperatorType.LOAD_PARAM_ARGUMENT:
-            assert isinstance(operator.operand, str)
+            assert isinstance(operator.operand, Variable)
 
-            param_ref = owner_function.parameter_map[operator.operand]
+            param_ref = owner_function.parameter_map[operator.operand.name]
 
             # TODO(@kirillzhosul): This was merged from two operations - must be refactored (and also optimized)
             _push_variable_address(
                 writer,
                 owner_function,
-                variable=_find_variable_in_scopes(
-                    owner_function,
-                    module=program,
-                    name=operator.operand,
-                ),
+                variable=operator.operand,
             )
 
             # swap stack

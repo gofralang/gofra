@@ -339,15 +339,11 @@ def amd64_operator_instructions(
                 zero_extend=isinstance(operator.tc_meta, F32Type),
             )
         case OperatorType.LOAD_PARAM_ARGUMENT:
-            assert isinstance(operator.operand, str)
+            assert isinstance(operator.operand, Variable)
             _push_variable_address(
                 context,
                 owner_function,
-                variable=_find_variable_in_scopes(
-                    owner_function,
-                    module=program,
-                    name=operator.operand,
-                ),
+                variable=operator.operand,
             )
             # swap
             pop_cells_from_stack_into_registers(context, RAX, RBX)

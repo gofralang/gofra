@@ -395,7 +395,8 @@ def _inject_function_parameter_load(
         if param.name == "_":
             context.push_new_operator(OperatorType.STACK_DROP, token=token)
             continue
-        scope.variables[param.name] = Variable(
+
+        param_var_ref = Variable(
             module=context.module,
             name=param.name,
             defined_at=token.location,
@@ -405,11 +406,12 @@ def _inject_function_parameter_load(
             type=param.type,
             initial_value=None,  # Default values propagated by caller
         )
+        scope.variables[param.name] = param_var_ref
 
         context.push_new_operator(
             OperatorType.LOAD_PARAM_ARGUMENT,
             token,
-            operand=param.name,
+            operand=param_var_ref,
         )
 
 

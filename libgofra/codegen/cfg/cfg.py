@@ -15,15 +15,6 @@ class CFG[InstrT]:
     def block(self, block_id: CFGBlockId) -> CFGBasicBlock[InstrT]:
         return self.blocks[block_id]
 
-    def block_of_op(self, op_index: CFGOpIndex) -> CFGBlockId:
-        return self.op_to_block[op_index]
-
-    def successors_of(self, block_id: CFGBlockId) -> list[CFGBlockId]:
-        return self.blocks[block_id].successors
-
-    def predecessors_of(self, block_id: CFGBlockId) -> list[CFGBlockId]:
-        return self.blocks[block_id].predecessors
-
     def __iter__(self) -> Iterator[CFGBasicBlock[InstrT]]:
         return iter(self.blocks)
 

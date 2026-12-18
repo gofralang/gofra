@@ -27,6 +27,9 @@ class AArch64Register(Register):
                 return f"{_PREFIX[(self.cls, self.bits)]}{self.index}"
 
 
+GP_POOL = (9, 10, 11, 12, 13, 14, 15)
+FP_POOL = tuple(range(16, 32))
+
 ####
 # Bare AARCH64 related
 ####

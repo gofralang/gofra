@@ -4,6 +4,7 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING, Literal
 
 from libgofra.codegen.common.float_bits import float_to_bits
+from libgofra.codegen.registers import RegisterClass
 from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.operator import OperatorType
 
@@ -15,6 +16,8 @@ from .registers import (
     X0,
     X1,
     X16,
+    XZR,
+    AArch64Register,
 )
 
 if TYPE_CHECKING:
@@ -89,19 +92,22 @@ def push_integer_onto_stack(
 
     Value must be less than 16 bytes (18_446_744_073_709_551_615).
     """
-    assert value <= AARCH64_DOUBLE_WORD_BITS, (
-        "Tried to push integer that exceeding 16 bytes (64 bits register)."
-    )
+    mov_imm_to_reg(writer, reg=X0, value=value)
+    push_register_onto_stack(writer, register=X0)
 
+
+def mov_imm_to_reg(writer: WriterProtocol, reg: AArch64Register, value: int) -> None:
+    assert value <= AARCH64_DOUBLE_WORD_BITS
+
+    assert reg.cls == RegisterClass.GP
     is_negative = value < 0
     value = abs(value)
 
     if value <= AARCH64_HALF_WORD_BITS:
         # We have small immediate value which we may just store without shifts
-        writer.instruction(f"mov X0, #{value}")
+        writer.instruction(f"mov {reg}, #{value}")
         if is_negative:
-            writer.instruction("neg X0, X0")
-        push_register_onto_stack(writer, register=X0)
+            writer.instruction(f"neg {reg}, {reg}")
         return
 
     preserve_bits = False
@@ -113,17 +119,16 @@ def push_integer_onto_stack(
 
         if not preserve_bits:
             # Store upper bits
-            writer.instruction(f"movz X0, #{chunk}, lsl #{shift}")
+            writer.instruction(f"movz {reg}, #{chunk}, lsl #{shift}")
             preserve_bits = True
             continue
 
         # Store lower bits
-        writer.instruction(f"movk X0, #{chunk}, lsl #{shift}")
+        writer.instruction(f"movk {reg}, #{chunk}, lsl #{shift}")
 
     if is_negative:
-        writer.instruction("sub X0, XZR, X0")
-
-    push_register_onto_stack(writer, register=X0)
+        zr = XZR.view(bits=reg.bits)
+        writer.instruction(f"sub {reg}, {zr}, {reg}")
 
 
 def load_memory_from_stack_arguments(

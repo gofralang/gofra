@@ -670,9 +670,9 @@ class WASM32CodegenBackend(CodeGeneratorBackend):
             case OperatorType.LOAD_PARAM_ARGUMENT:
                 # TODO: This instruction is not that bad but using this approach is not supportable well
                 # Migrate to named arguments
-                assert isinstance(op.operand, str)
+                assert isinstance(op.operand, Variable)
                 assert op.operand in _mem_spilled_stack_vars
-                offset = _mem_spilled_stack_vars[op.operand]
+                offset = _mem_spilled_stack_vars[op.operand.name]
 
                 yield InstructionNode(f"i32.const {offset} ")
                 self.requested_inlined_intrinsics.add("swap_i64i32")

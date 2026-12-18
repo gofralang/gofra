@@ -12,6 +12,9 @@ from libgofra.codegen.backends.aarch64.executable_entry_point import (
 from libgofra.codegen.backends.aarch64.instruction_set import (
     aarch64_function_instruction_set,
 )
+from libgofra.codegen.backends.aarch64.lir_instruction_set import (
+    aarch64_function_instruction_set_via_lir,
+)
 from libgofra.codegen.backends.aarch64.peephole_isa_optimizer import (
     peephole_isa_optimizer_pass,
 )
@@ -35,6 +38,7 @@ from libgofra.diagnostics import Diagnostics, Severity
 from libgofra.diagnostics.model import Diagnostic
 from libgofra.driver.diagnostics import NullDiagnosticSink
 from libgofra.hir.function import Visibility
+from libgofra.hir.operator import OperatorType
 from libgofra.platforms.darwin.sdk import get_macos_deployment_version
 
 if TYPE_CHECKING:
@@ -173,15 +177,25 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
         dwarf_function=function,
     )
 
-    aarch64_function_instruction_set(
-        writer,
-        abi,
-        string_pool,
-        module,
-        function,
-        config=config,
-        dwarf=dwarf,
-    )
+    if config.use_lir and lir_supports(function):
+        aarch64_function_instruction_set_via_lir(
+            writer,
+            abi,
+            string_pool,
+            module,
+            function,
+            config=config,
+        )
+    else:
+        aarch64_function_instruction_set(
+            writer,
+            abi,
+            string_pool,
+            module,
+            function,
+            config=config,
+            dwarf=dwarf,
+        )
 
     # TODO(@kirillzhosul): This is included even after explicit return after end
     function_end_with_epilogue(
@@ -193,3 +207,61 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
         dwarf=dwarf,
         is_naked=function.attrs.naked,
     )
+
+
+def lir_supports(function: Function) -> bool:
+    for op in function.operators:
+        match op.type:
+            case (
+                OperatorType.PUSH_INTEGER
+                | OperatorType.PUSH_FLOAT
+                | OperatorType.FUNCTION_RETURN
+                | OperatorType.STACK_DROP
+                | OperatorType.STACK_SWAP
+                | OperatorType.STACK_COPY
+                | OperatorType.STATIC_TYPE_CAST
+                | OperatorType.CONDITIONAL_ELSE
+                | OperatorType.CONDITIONAL_DO
+                | OperatorType.CONDITIONAL_FOR
+                | OperatorType.CONDITIONAL_IF
+                | OperatorType.CONDITIONAL_WHILE
+                | OperatorType.CONDITIONAL_END
+                | OperatorType.COMPARE_EQUALS
+                | OperatorType.COMPARE_GREATER
+                | OperatorType.COMPARE_GREATER_EQUALS
+                | OperatorType.COMPARE_LESS
+                | OperatorType.COMPARE_LESS_EQUALS
+                | OperatorType.COMPARE_NOT_EQUALS
+                | OperatorType.PUSH_VARIABLE_ADDRESS
+                | OperatorType.PUSH_VARIABLE_VALUE
+                | OperatorType.MEMORY_VARIABLE_READ
+                | OperatorType.MEMORY_VARIABLE_WRITE
+                | OperatorType.BITWISE_AND
+                | OperatorType.BITWISE_OR
+                | OperatorType.BITWISE_XOR
+                | OperatorType.SHIFT_LEFT
+                | OperatorType.SHIFT_RIGHT
+                | OperatorType.LOGICAL_AND
+                | OperatorType.LOGICAL_NOT
+                | OperatorType.LOGICAL_OR
+                | OperatorType.ARITHMETIC_PLUS
+                | OperatorType.ARITHMETIC_MINUS
+                | OperatorType.ARITHMETIC_MULTIPLY
+                | OperatorType.ARITHMETIC_DIVIDE
+                | OperatorType.COMPILE_TIME_ERROR
+                | OperatorType.ARITHMETIC_MODULUS
+                | OperatorType.DEBUGGER_BREAKPOINT
+                | OperatorType.INLINE_RAW_ASM
+                | OperatorType.PUSH_STRING
+                | OperatorType.STRUCT_FIELD_OFFSET
+                | OperatorType.LOAD_PARAM_ARGUMENT
+                | OperatorType.SYSCALL
+                #| OperatorType.FUNCTION_CALL
+                #| OperatorType.PUSH_FUNCTION_POINTER
+                #| OperatorType.FUNCTION_CALL_FROM_STACK_POINTER
+            ):
+                continue
+            case _:
+                _ = op.type
+                return False
+    return True

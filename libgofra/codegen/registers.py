@@ -22,3 +22,8 @@ class Register(ABC):
     @abstractmethod
     def __str__(self) -> str:
         raise NotImplementedError
+
+
+class VirtualRegister(Register):
+    def __str__(self) -> str:
+        return f"VReg[{self.index}]"

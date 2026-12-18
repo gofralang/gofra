@@ -22,9 +22,6 @@ class CFGBasicBlock[InstrT]:
 
     is_reachable: bool = True
 
-    def is_entry(self) -> bool:
-        return self.id == 0
-
     def is_exit(self) -> bool:
         return (
             self.terminator is not None
