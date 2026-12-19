@@ -23,8 +23,7 @@ from .builder import LIRBuilder
 from .types import (
     LIRBlock,
     LIRFunction,
-    LIRInstr,
-    LIROp,
+    Ret,
 )
 
 if TYPE_CHECKING:
@@ -116,9 +115,9 @@ def _lower_block(
         # Fallthrough out of function: implicit RET.
         if function.return_type and stack:
             retval = stack.pop()
-            lir_block.terminator = LIRInstr(LIROp.RET, srcs=(retval,))
+            lir_block.terminator = Ret(val=retval)
         else:
-            lir_block.terminator = LIRInstr(LIROp.RET)
+            lir_block.terminator = Ret()
 
     assert len(stack) == 0
     lir_block.instructions = builder.take_instrs()

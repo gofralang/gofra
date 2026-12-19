@@ -79,9 +79,10 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
     def emit(self) -> None:
         """AARCH64 code generation backend."""
         # Executable section with instructions only (pure_instructions)
+        #
+        self._emit_build_version()
 
         self.writer.section(SectionType.INSTRUCTIONS)
-        self._emit_build_version()
 
         for function in self.module.executable_functions:
             if function == self.module.entry_point_ref:
@@ -138,7 +139,7 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
 
             return
 
-        self.writer.instruction(
+        self.writer.raw_instruction(
             f".build_version macos, {sdk.min.major}, {sdk.min.minor} "
             f"sdk_version {sdk.sdk.major}, {sdk.sdk.minor}",
         )

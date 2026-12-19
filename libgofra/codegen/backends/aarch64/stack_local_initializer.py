@@ -81,7 +81,8 @@ def _apply_initializer_plan(
                 mode=AddressingMode.PAGE,
             )
             writer.instruction(
-                f"str X0, [X29, -{base_offset - store.offset}]",
+                "str",
+                f"X0, [X29, -{base_offset - store.offset}]",
             )
         elif store.kind == "padding":
             continue
@@ -111,15 +112,15 @@ def _set_local_numeric_var_immediate(
 
     if scratch_register in (X0, W0):
         if value.bit_length() <= 16:
-            writer.instruction(f"mov {scratch_register}, #{value}")
+            writer.instruction("mov", f"{scratch_register}, #{value}")
         else:
             push_integer_onto_stack(writer, value)
             pop_cells_from_stack_into_registers(writer, X0)
 
     if offset <= 256:
         # Near as single instruction
-        writer.instruction(f"stur {scratch_register}, [{X29}, -{offset}]")
+        writer.instruction("stur", f"{scratch_register}, [{X29}, -{offset}]")
     else:
-        writer.instruction(f"mov {X16}, {X29}")
-        writer.instruction(f"sub {X16}, {X16}, #{offset}")
-        writer.instruction(f"str {scratch_register}, [{X16}]")
+        writer.instruction("mov", f"{X16}, {X29}")
+        writer.instruction("sub", f"{X16}, {X16}, #{offset}")
+        writer.instruction("str", f"{scratch_register}, [{X16}]")

@@ -6,11 +6,48 @@ from libgofra.codegen.sections._factory import SectionType, get_os_assembler_sec
 from libgofra.targets.target import Target
 
 
-@dataclass
-class CISLine:
-    type: Literal["instruction", "label", "comment", "section", "directive"]
-    text: str
+@dataclass(frozen=False, slots=True)
+class AsmInstruction:
+    opcode: str
+    operands: str
     comment: str | None = None
+
+
+@dataclass(frozen=False, slots=True)
+class AsmRawInstruction:
+    text: str
+
+
+@dataclass(frozen=False, slots=True)
+class AsmLabel:
+    name: str
+
+
+@dataclass(frozen=False, slots=True)
+class AsmComment:
+    text: str
+
+
+@dataclass(frozen=False, slots=True)
+class AsmDirective:
+    name: str
+    args: tuple[str | int, ...] = ()
+    comment: str | None = None
+
+
+@dataclass(frozen=False, slots=True)
+class AsmSection:
+    section: SectionType
+
+
+type AsmLine = (
+    AsmInstruction
+    | AsmLabel
+    | AsmComment
+    | AsmDirective
+    | AsmSection
+    | AsmRawInstruction
+)
 
 
 type SYM_SECT_DIRECTIVES = Literal[
@@ -61,7 +98,8 @@ class WriterProtocol(Protocol):
         *args: str | int,
     ) -> None: ...
 
-    def instruction(self, instruction: str) -> None: ...
+    def instruction(self, opcode: str, operands: str) -> None: ...
+    def raw_instruction(self, text: str) -> None: ...
 
     def sym_sect_directive(
         self,
@@ -75,7 +113,7 @@ class WriterProtocol(Protocol):
 
 
 class AARCH64BufferedWriterImplementation(WriterProtocol):
-    buffer: list[CISLine]
+    buffer: list[AsmLine]
     config: CodegenConfig
 
     target: Target
@@ -92,27 +130,25 @@ class AARCH64BufferedWriterImplementation(WriterProtocol):
         self.config = config
 
     def section(self, section: SectionType) -> None:
-        self.buffer.append(
-            CISLine(
-                type="section",
-                text=f".section {get_os_assembler_section(section, self.target)}",
-            ),
-        )
+        self.buffer.append(AsmSection(section=section))
 
     def comment(self, line: str) -> None:
         if self.config.no_compiler_comments:
             return
+        assert isinstance(self.buffer[-1], (AsmDirective, AsmInstruction)), self.buffer[
+            -1
+        ]
         assert self.buffer[-1].comment is None
         self.buffer[-1].comment = line
 
     def comment_eol(self, line: str) -> None:
         if self.config.no_compiler_comments:
             return
-        self.buffer.append(CISLine(type="comment", text=f"// {line}"))
+        self.buffer.append(AsmComment(text=line))
 
     def label(self, label: str) -> None:
         """Emit label to code."""
-        self.buffer.append(CISLine(type="label", text=f"{label}:"))
+        self.buffer.append(AsmLabel(name=label))
 
     def directive(
         self,
@@ -120,11 +156,13 @@ class AARCH64BufferedWriterImplementation(WriterProtocol):
         *args: str | int,
         comment: str | None = None,
     ) -> None:
-        text = " ".join([f".{directive}", ", ".join(map(str, args))])
-        self.buffer.append(CISLine(type="directive", text=text, comment=comment))
+        self.buffer.append(AsmDirective(name=directive, args=args, comment=comment))
 
-    def instruction(self, instruction: str) -> None:
-        self.buffer.append(CISLine(type="instruction", text=instruction))
+    def instruction(self, opcode: str, operands: str) -> None:
+        self.buffer.append(AsmInstruction(opcode=opcode, operands=operands))
+
+    def raw_instruction(self, text: str) -> None:
+        self.buffer.append(AsmRawInstruction(text=text))
 
     def sym_sect_directive(
         self,
@@ -136,7 +174,26 @@ class AARCH64BufferedWriterImplementation(WriterProtocol):
 
     def full_buffer_flush(self) -> None:
         for cis_line in self.buffer:
-            self.fd.write(cis_line.text)
-            if cis_line.comment:
-                self.fd.write(f" ; {cis_line.comment}")
+            match cis_line:
+                case AsmDirective():
+                    text = " ".join(
+                        [f".{cis_line.name}", ", ".join(map(str, cis_line.args))],
+                    )
+                    self.fd.write(text)
+                    if cis_line.comment:
+                        self.fd.write(f" ; {cis_line.comment}")
+                case AsmComment():
+                    self.fd.write(f"// {cis_line.text}")
+                case AsmLabel():
+                    self.fd.write(f"{cis_line.name}:")
+                case AsmInstruction():
+                    self.fd.write(f"{cis_line.opcode} {cis_line.operands}")
+                    if cis_line.comment:
+                        self.fd.write(f" ; {cis_line.comment}")
+                case AsmSection():
+                    text = f".section {get_os_assembler_section(cis_line.section, self.target)}"
+                    self.fd.write(f"{text}")
+                case AsmRawInstruction():
+                    self.fd.write(f"{cis_line.text}")
+
             self.fd.write("\n")

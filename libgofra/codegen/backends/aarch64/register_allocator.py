@@ -6,8 +6,8 @@ from libgofra.codegen.backends.aarch64.registers import (
     GP_POOL,
     AArch64Register,
 )
-from libgofra.codegen.lir.types import LIRBlock, LIRInstr, MemRef
-from libgofra.codegen.registers import Register, RegisterClass, VirtualRegister
+from libgofra.codegen.lir.types import LIRBlock, LIRInstr, instr_dst, instr_uses
+from libgofra.codegen.registers import Register, RegisterClass
 from libgofra.diagnostics import InternalCompilerError
 
 
@@ -19,12 +19,8 @@ class RegisterAssignment:
         return AArch64Register(v.cls, index=self.mapping[v.index], bits=v.bits)
 
 
-def _uses(ins: LIRInstr) -> Generator[VirtualRegister]:
-    for s in ins.srcs:
-        if isinstance(s, MemRef):
-            yield s.base
-        elif isinstance(s, Register):
-            yield s
+def _uses(ins: LIRInstr) -> Generator[Register]:
+    yield from instr_uses(ins)
 
 
 def assign_block_registers(block: LIRBlock) -> RegisterAssignment:
@@ -38,8 +34,9 @@ def assign_block_registers(block: LIRBlock) -> RegisterAssignment:
             last_use[v.index] = i
 
     for i, ins in enumerate(instrs):
-        if ins.dst is not None:
-            last_use.setdefault(ins.dst.index, i)
+        d = instr_dst(ins)
+        if d is not None:
+            last_use.setdefault(d.index, i)
 
     free = {
         RegisterClass.GP: list(GP_POOL),
@@ -58,19 +55,20 @@ def assign_block_registers(block: LIRBlock) -> RegisterAssignment:
             if last_use.get(v.index) == i:
                 release(v)
 
-        if ins.dst is not None:
-            pool = free[ins.dst.cls]
+        d = instr_dst(ins)
+        if d is not None:
+            pool = free[d.cls]
             if not pool:
                 msg = (
                     f"out of registers in block {block.id}: "
                     f"spilling is not implemented (instr {i}: {ins})"
                 )
                 raise InternalCompilerError(msg)
-            mapping[ins.dst.index] = pool.pop(0)
-            cls_of[ins.dst.index] = ins.dst.cls
+            mapping[d.index] = pool.pop(0)
+            cls_of[d.index] = d.cls
 
-        if ins.dst is not None and last_use.get(ins.dst.index) == i:  # noqa: SIM102
-            if ins.dst.index not in used_here:
-                release(ins.dst)
+        if d is not None and last_use.get(d.index) == i:  # noqa: SIM102
+            if d.index not in used_here:
+                release(d)
 
     return RegisterAssignment(mapping)

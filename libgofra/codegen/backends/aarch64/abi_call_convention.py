@@ -102,9 +102,9 @@ def load_return_value_from_stack_into_abi_registers(
         pop_cells_from_stack_into_registers(writer, X0)
         if isinstance(t, F32Type):
             sreg = abi.retval_fp_register.view(32)
-            writer.instruction(f"fmov {sreg}, {W0}")
+            writer.instruction("fmov", f"{sreg}, {W0}")
         else:
-            writer.instruction(f"fmov {abi.retval_fp_register}, {X0}")
+            writer.instruction("fmov", f"{abi.retval_fp_register}, {X0}")
         return None
 
     if t.size_in_bytes <= 0:
@@ -193,9 +193,9 @@ def _load_return_value_from_abi_registers_into_stack(
     if t.is_fp:
         if isinstance(t, F32Type):
             sreg = abi.retval_fp_register.view(32)
-            writer.instruction(f"fmov W0, {sreg}")
+            writer.instruction("fmov", f"W0, {sreg}")
         else:
-            writer.instruction(f"fmov X0, {abi.retval_fp_register}")
+            writer.instruction("fmov", f"X0, {abi.retval_fp_register}")
         return push_register_onto_stack(writer, X0)
 
     if t.size_in_bytes <= 0:
@@ -204,8 +204,8 @@ def _load_return_value_from_abi_registers_into_stack(
     if t.size_in_bytes == 1:
         # TODO: Workaround for booleans, must be resolved?
         # TODO: Must `and w0, w8, #0x1` on load
-        writer.instruction("and X0, X0, #0xFF")  # extend LEA bits
-        writer.instruction(f"str X0, [SP, -{AARCH64_STACK_ALIGNMENT}]!")
+        writer.instruction("and", "X0, X0, #0xFF")  # extend LEA bits
+        writer.instruction("str", f"X0, [SP, -{AARCH64_STACK_ALIGNMENT}]!")
         return None
 
     if t.size_in_bytes <= 4:

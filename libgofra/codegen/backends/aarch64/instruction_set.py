@@ -78,22 +78,6 @@ def _push_variable_address(
     push_address_of_label_onto_stack(writer, label=label)
 
 
-def _find_variable_in_scopes(
-    function: Function,
-    module: Module,
-    name: str,
-) -> Variable[Type]:
-    if name in function.variables:
-        return function.variables[name]
-    if name in module.variables:
-        return module.variables[name]
-    msg = (
-        f"unresolved variable '{name}' in function '{function.name}' "
-        f"(module '{module.path}'): resolution must be done before codegen"
-    )
-    raise InternalCompilerError(msg)
-
-
 def aarch64_function_instruction_set(  # noqa: PLR0913, PLR0917
     writer: WriterProtocol,
     abi: AARCH64ABI,
@@ -157,13 +141,13 @@ def aarch64_emit_cfg_terminator_instruction(
         case CFGTerminatorKind.JMP:
             assert term.target is not None, "CFG JMP terminator without target"
             label = _label_for_target(term.target)
-            writer.instruction(f"b {label}")
+            writer.instruction("b", label)
         case CFGTerminatorKind.JZ | CFGTerminatorKind.JNZ:
             assert term.target is not None, "CFG JZ/JNZ terminator without target"
             pop_cells_from_stack_into_registers(writer, X0)
             label = _label_for_target(term.target)
             instr = "cbz" if term.kind == CFGTerminatorKind.JZ else "cbnz"
-            writer.instruction(f"{instr} {X0}, {label}")
+            writer.instruction(instr, f"{X0}, {label}")
         case _:
             assert_never(term.kind)
 
@@ -244,32 +228,32 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
                 case TypecastMeta.Kind.INT_TO_FLOAT:
                     pop_cells_from_stack_into_registers(writer, X0)
                     if isinstance(meta.b, F32Type):
-                        writer.instruction("scvtf S0, W0")
-                        writer.instruction("fmov W0, S0")
+                        writer.instruction("scvtf", "S0, W0")
+                        writer.instruction("fmov", "W0, S0")
                     else:
-                        writer.instruction("scvtf D0, X0")
-                        writer.instruction("fmov X0, D0")
+                        writer.instruction("scvtf", "D0, X0")
+                        writer.instruction("fmov", "X0, D0")
                     push_register_onto_stack(writer, X0)
                 case TypecastMeta.Kind.FLOAT_TO_INT:
                     pop_cells_from_stack_into_registers(writer, X0)
                     if isinstance(meta.a, F32Type):
-                        writer.instruction("fmov S0, W0")
-                        writer.instruction("fcvtzs X0, S0")
+                        writer.instruction("fmov", "S0, W0")
+                        writer.instruction("fcvtzs", "X0, S0")
                     else:
-                        writer.instruction("fmov D0, X0")
-                        writer.instruction("fcvtzs X0, D0")
+                        writer.instruction("fmov", "D0, X0")
+                        writer.instruction("fcvtzs", "X0, D0")
                     push_register_onto_stack(writer, X0)
                 case TypecastMeta.Kind.F32_TO_F64:
                     pop_cells_from_stack_into_registers(writer, X0)
-                    writer.instruction("fmov S0, W0")
-                    writer.instruction("fcvt D0, S0")
-                    writer.instruction("fmov X0, D0")
+                    writer.instruction("fmov", "S0, W0")
+                    writer.instruction("fcvt", "D0, S0")
+                    writer.instruction("fmov", "X0, D0")
                     push_register_onto_stack(writer, X0)
                 case TypecastMeta.Kind.F64_TO_F32:
                     pop_cells_from_stack_into_registers(writer, X0)
-                    writer.instruction("fmov D0, X0")
-                    writer.instruction("fcvt S0, D0")
-                    writer.instruction("fmov W0, S0")
+                    writer.instruction("fmov", "D0, X0")
+                    writer.instruction("fcvt", "S0, D0")
+                    writer.instruction("fmov", "W0, S0")
                     push_register_onto_stack(writer, X0)
                 case TypecastMeta.Kind.EXTEND:
                     pop_cells_from_stack_into_registers(writer, X0)
@@ -277,17 +261,17 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
                     signed = not isinstance(meta.a, CharType)
                     match (size, signed):
                         case (1, True):
-                            writer.instruction("sxtb X0, W0")
+                            writer.instruction("sxtb", "X0, W0")
                         case (1, False):
-                            writer.instruction("uxtb W0, W0")
+                            writer.instruction("uxtb", "W0, W0")
                         case (2, True):
-                            writer.instruction("sxth X0, W0")
+                            writer.instruction("sxth", "X0, W0")
                         case (2, False):
-                            writer.instruction("uxth W0, W0")
+                            writer.instruction("uxth", "W0, W0")
                         case (4, True):
-                            writer.instruction("sxtw X0, W0")
+                            writer.instruction("sxtw", "X0, W0")
                         case (4, False):
-                            writer.instruction("mov W0, W0")
+                            writer.instruction("mov", "W0, W0")
                         case _:
                             msg = (
                                 f"aarch64 codegen: extend to {size}-byte "
@@ -301,17 +285,17 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
                     signed = not isinstance(meta.b, CharType)
                     match (size, signed):
                         case (1, True):
-                            writer.instruction("sxtb X0, W0")
+                            writer.instruction("sxtb", "X0, W0")
                         case (1, False):
-                            writer.instruction("uxtb W0, W0")
+                            writer.instruction("uxtb", "W0, W0")
                         case (2, True):
-                            writer.instruction("sxth X0, W0")
+                            writer.instruction("sxth", "X0, W0")
                         case (2, False):
-                            writer.instruction("uxth W0, W0")
+                            writer.instruction("uxth", "W0, W0")
                         case (4, True):
-                            writer.instruction("sxtw X0, W0")
+                            writer.instruction("sxtw", "X0, W0")
                         case (4, False):
-                            writer.instruction("mov W0, W0")
+                            writer.instruction("mov", "W0, W0")
                         case _:
                             msg = (
                                 f"aarch64 codegen: truncate to {size}-byte "
@@ -335,8 +319,8 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
         case OperatorType.STACK_DROP:
             drop_stack_slots(writer, slots_count=1)
         case OperatorType.STACK_COPY:
-            writer.instruction("ldr X0, [SP]")
-            writer.instruction(f"str X0, [SP, #-{AARCH64_STACK_ALIGNMENT}]!")
+            writer.instruction("ldr", "X0, [SP]")
+            writer.instruction("str", f"X0, [SP, #-{AARCH64_STACK_ALIGNMENT}]!")
 
         case OperatorType.STACK_SWAP:
             pop_cells_from_stack_into_registers(writer, X0, X1)
@@ -436,7 +420,7 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
         case OperatorType.INLINE_RAW_ASM:
             assert isinstance(operator.operand, str)
             for line in operator.operand.splitlines():
-                writer.instruction(line)
+                writer.raw_instruction(line)
         case OperatorType.STRUCT_FIELD_OFFSET:
             assert isinstance(operator.operand, tuple)
             struct, field = operator.operand
@@ -447,7 +431,7 @@ def aarch64_operator_instructions(  # noqa: PLR0913, PLR0917
                     writer,
                     X0,
                 )  # struct pointer (*struct)
-                writer.instruction(f"add X0, X0, #{field_offset}")
+                writer.instruction("add", f"X0, X0, #{field_offset}")
                 push_register_onto_stack(writer, X0)
         case OperatorType.COMPILE_TIME_ERROR:
             ...  # Linter / typechecker

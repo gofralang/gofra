@@ -15,12 +15,56 @@ from libgofra.codegen.backends.aarch64.register_allocator import (
 from libgofra.codegen.backends.aarch64.registers import (
     X0,
     X16,
+    AArch64Register,
 )
 from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.config import CodegenConfig
 from libgofra.codegen.lir.lowering import lower_hir_to_lir
-from libgofra.codegen.lir.types import LIRBlock, LIRInstr, LIROp, MemRef, Operand
+from libgofra.codegen.lir.types import (
+    Add,
+    And,
+    Breakpoint,
+    Call,
+    CallIndirect,
+    CastExtend,
+    CastF32ToF64,
+    CastF32ToInt,
+    CastF64ToF32,
+    CastF64ToInt,
+    CastIntToF32,
+    CastIntToF64,
+    CastNormalizeBool,
+    CastTruncate,
+    Cmp,
+    CmpOp,
+    Comment,
+    Div,
+    Jmp,
+    Jnz,
+    Jz,
+    LIRBlock,
+    LIRInstr,
+    Load,
+    Mod,
+    MovFrameAddr,
+    MovImm,
+    MovLabelAddr,
+    Mul,
+    Neg,
+    Nop,
+    Not,
+    Or,
+    PopStack,
+    RawAsm,
+    Ret,
+    Shl,
+    Shr,
+    Store,
+    Sub,
+    Syscall,
+    Xor,
+)
 from libgofra.codegen.registers import RegisterClass, VirtualRegister
 from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.function import Function
@@ -81,419 +125,399 @@ def emit_lir_instr(
     owner_function: Function,
     alloc_register: RegisterAssignment,
 ) -> None:
-    op = ins.op
-    writer.comment(str(ins))
-    match op:
-        case LIROp.MOV_IMM:
-            assert ins.dst is not None
-            assert ins.imm is not None
-            assert ins.dst.cls in (RegisterClass.GP, RegisterClass.FP)
+    writer.comment_eol(str(ins))
 
-            dst = alloc_register(ins.dst)
-            if ins.dst.cls == RegisterClass.FP:
-                tmp = SCRATCH_REGISTER
-                mov_imm_to_reg(writer, tmp, ins.imm)
-                writer.instruction(f"fmov {dst}, {tmp.view(dst.bits)}")
-            elif ins.dst.cls == RegisterClass.GP:
-                mov_imm_to_reg(writer, dst, ins.imm)
-
-        case LIROp.RET:
-            if ins.srcs:
-                assert len(ins.srcs) == 1
-                retval = ins.srcs[0]
-                assert isinstance(retval, VirtualRegister)
-                _load_return_value_from_vreg(
-                    writer,
-                    abi,
-                    retval=retval,
-                    return_type=owner_function.return_type,
-                    alloc_register=alloc_register,
-                )
-            restore_callee_frame(writer)
-            writer.instruction("ret")
-
-        case LIROp.CAST_NORMALIZE_BOOL:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 1
-            assert isinstance(ins.srcs[0], VirtualRegister)
-
-            src = alloc_register(ins.srcs[0])
-            dst = alloc_register(ins.dst)
-
-            writer.instruction(f"cmp {src}, #0")
-            writer.instruction(f"cset {dst}, ne")
-
-        case LIROp.NOP:
-            pass
-
-        case LIROp.JMP:
-            assert ins.label is not None
-            writer.instruction(f"b {ins.label}")
-            return
-
-        case LIROp.CAST_INT_TO_F32 | LIROp.CAST_INT_TO_F64:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 1
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            src = alloc_register(ins.srcs[0])
-            dst = alloc_register(ins.dst)
-
-            bits = 64 if ins.op == LIROp.CAST_INT_TO_F64 else 32
-            writer.instruction(f"scvtf {dst.view(bits)}, {src.view(bits)}")
-        case LIROp.CAST_F32_TO_INT:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 1
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            src = alloc_register(ins.srcs[0])
-            dst = alloc_register(ins.dst)
-
-            writer.instruction(f"fcvtzs {dst.view(64)}, {src.view(32)}")
-        case LIROp.CAST_F64_TO_INT:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 1
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            src = alloc_register(ins.srcs[0])
-            dst = alloc_register(ins.dst)
-
-            writer.instruction(f"fcvtzs {dst.view(64)}, {src.view(64)}")
-        case LIROp.MOV_FRAME_ADDR:
-            assert ins.dst is not None
-            assert ins.imm is not None
-            r = alloc_register(ins.dst)
-            writer.instruction(f"mov {r}, #{ins.imm}")
-            writer.instruction(f"sub {r}, X29, {r}")
-
-        case LIROp.CAST_F32_TO_F64:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 1
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            src = alloc_register(ins.srcs[0])
-            dst = alloc_register(ins.dst)
-
-            writer.instruction(f"fcvt {dst.view(64)}, {src.view(32)}")
-        case LIROp.CAST_F64_TO_F32:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 1
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            src = alloc_register(ins.srcs[0])
-            dst = alloc_register(ins.dst)
-
-            writer.instruction(f"fcvt {dst.view(32)}, {src.view(64)}")
-        case LIROp.CAST_EXTEND | LIROp.CAST_TRUNCATE:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 1
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            src = alloc_register(ins.srcs[0])
-            dst = alloc_register(ins.dst)
-
-            assert ins.size is not None
-            assert ins.signed is not None
-            match (ins.size, ins.signed):
-                case (1, True):
-                    writer.instruction(f"sxtb {dst.view(64)}, {src.view(32)}")
-                case (1, False):
-                    writer.instruction(f"uxtb {dst.view(32)}, {src.view(32)}")
-                case (2, True):
-                    writer.instruction(f"sxth {dst.view(64)}, {src.view(32)}")
-                case (2, False):
-                    writer.instruction(f"uxth {dst.view(32)}, {src.view(32)}")
-                case (4, True):
-                    writer.instruction(f"sxtw {dst.view(64)}, {src.view(32)}")
-                case (4, False):
-                    writer.instruction(f"mov {dst.view(32)}, {src.view(32)}")
-                case _:
-                    msg = f"unsupported cast size {ins.size}/{ins.signed}"
-                    raise InternalCompilerError(msg)
-
-        case (
-            LIROp.CMP_EQ
-            | LIROp.CMP_NE
-            | LIROp.CMP_LT
-            | LIROp.CMP_GT
-            | LIROp.CMP_LE
-            | LIROp.CMP_GE
-        ):
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 2
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            assert isinstance(ins.srcs[1], VirtualRegister)
-
-            a = alloc_register(ins.srcs[0])
-            b = alloc_register(ins.srcs[1])
-            dst = alloc_register(ins.dst)
-
-            cond = _CMP[op]
-            if a.cls == RegisterClass.FP:
-                bits = a.bits
-                writer.instruction(f"fcmp {a}, {b}")
-                writer.instruction(f"cset {dst}, {cond}")
-            else:
-                writer.instruction(f"cmp {a}, {b}")
-                writer.instruction(f"cset {dst}, {cond}")
-        case LIROp.JZ | LIROp.JNZ:
-            assert len(ins.srcs) == 1
-            assert ins.label is not None
-            cond = ins.srcs[0]
-            assert isinstance(cond, VirtualRegister)
-            instr = "cbz" if op == LIROp.JZ else "cbnz"
-
-            cond = alloc_register(cond)
-            writer.instruction(f"{instr} {cond}, {ins.label}")
-        case LIROp.MOV_LABEL_ADDR:
-            assert ins.dst is not None
-            assert ins.label is not None
-            dst = alloc_register(ins.dst)
-            writer.instruction(f"adrp {dst}, {ins.label}@PAGE")
-            writer.instruction(f"add {dst}, {dst}, {ins.label}@PAGEOFF")
-        case LIROp.LOAD:
-            assert ins.dst is not None
-            assert len(ins.srcs) == 1
-            mem = ins.srcs[0]
-            assert isinstance(mem, MemRef)
-            assert ins.size
-            size = ins.size
-            base_reg = alloc_register(mem.base)
-            if ins.dst.cls == RegisterClass.FP:
-                dst = alloc_register(ins.dst).view(32 if size == 4 else 64)
-                writer.instruction(f"ldr {dst}, [{base_reg}]")
-            else:
-                dst = alloc_register(ins.dst).view(32 if size in (1, 2, 4) else 64)
-                instr = {1: "ldrb", 2: "ldrh", 4: "ldr", 8: "ldr"}[size]
-                writer.instruction(f"{instr} {dst}, [{base_reg}]")
-        case LIROp.STORE:
-            assert len(ins.srcs) == 2
-            mem, val = ins.srcs[0], ins.srcs[1]
-            assert isinstance(mem, MemRef)
-            assert isinstance(val, VirtualRegister)
-            size = ins.size or 8
-            base_reg = alloc_register(mem.base)
-
-            if val.cls == RegisterClass.FP:
-                val_reg = alloc_register(val).view(32 if size == 4 else 64)
-                writer.instruction(f"str {val_reg}, [{base_reg}]")
-            else:
-                val_reg = alloc_register(val).view(32 if size in (1, 2, 4) else 64)
-                instr = {1: "strb", 2: "strh", 4: "str", 8: "str"}[size]
-                writer.instruction(f"{instr} {val_reg}, [{base_reg}]")
-        case LIROp.ADD | LIROp.SUB | LIROp.MUL | LIROp.DIV:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 2
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            assert isinstance(ins.srcs[1], VirtualRegister)
-
-            a = alloc_register(ins.srcs[0])
-            b = alloc_register(ins.srcs[1])
-            dst = alloc_register(ins.dst)
-
-            if dst.cls == RegisterClass.FP:
-                bits = dst.bits
-                op_name = {
-                    LIROp.ADD: "fadd",
-                    LIROp.SUB: "fsub",
-                    LIROp.MUL: "fmul",
-                    LIROp.DIV: "fdiv",
-                }[op]
-                writer.instruction(f"{op_name} {dst}, {a.view(bits)}, {b.view(bits)}")
-            else:
-                op_name = {
-                    LIROp.ADD: "add",
-                    LIROp.SUB: "sub",
-                    LIROp.MUL: "mul",
-                    LIROp.DIV: "sdiv",
-                }[op]
-                writer.instruction(f"{op_name} {dst}, {a}, {b}")
-        case LIROp.MOD:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 2
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            assert isinstance(ins.srcs[1], VirtualRegister)
-
-            a = alloc_register(ins.srcs[0])
-            b = alloc_register(ins.srcs[1])
-            dst = alloc_register(ins.dst)
-
-            tmp = SCRATCH_REGISTER
-            writer.instruction(f"sdiv {tmp}, {a}, {b}")
-            writer.instruction(f"mul {tmp}, {tmp}, {b}")
-            writer.instruction(f"sub {dst}, {a}, {tmp}")
-        case LIROp.NEG:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 1
-            assert isinstance(ins.srcs[0], VirtualRegister)
-
-            a = alloc_register(ins.srcs[0])
-            dst = alloc_register(ins.dst)
-            writer.instruction(f"neg {dst}, {a}")
-        case LIROp.NOT:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 1
-            assert isinstance(ins.srcs[0], VirtualRegister)
-
-            a = alloc_register(ins.srcs[0])
-            dst = alloc_register(ins.dst)
-            writer.instruction(f"mvn {dst}, {a}")
-        case LIROp.AND:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 2
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            assert isinstance(ins.srcs[1], VirtualRegister)
-
-            a = alloc_register(ins.srcs[0])
-            b = alloc_register(ins.srcs[1])
-            dst = alloc_register(ins.dst)
-            writer.instruction(f"and {dst}, {a}, {b}")
-        case LIROp.OR:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 2
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            assert isinstance(ins.srcs[1], VirtualRegister)
-
-            a = alloc_register(ins.srcs[0])
-            b = alloc_register(ins.srcs[1])
-            dst = alloc_register(ins.dst)
-            writer.instruction(f"orr {dst}, {a}, {b}")
-        case LIROp.XOR:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 2
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            assert isinstance(ins.srcs[1], VirtualRegister)
-
-            a = alloc_register(ins.srcs[0])
-            b = alloc_register(ins.srcs[1])
-            dst = alloc_register(ins.dst)
-            writer.instruction(f"eor {dst}, {a}, {b}")
-        case LIROp.SHL:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 2
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            assert isinstance(ins.srcs[1], VirtualRegister)
-
-            a = alloc_register(ins.srcs[0])
-            b = alloc_register(ins.srcs[1])
-            dst = alloc_register(ins.dst)
-            writer.instruction(f"lsl {dst}, {a}, {b}")
-        case LIROp.SHR:
-            assert isinstance(ins.dst, VirtualRegister)
-            assert len(ins.srcs) == 2
-            assert isinstance(ins.srcs[0], VirtualRegister)
-            assert isinstance(ins.srcs[1], VirtualRegister)
-
-            a = alloc_register(ins.srcs[0])
-            b = alloc_register(ins.srcs[1])
-            dst = alloc_register(ins.dst)
-            writer.instruction(f"lsr {dst}, {a}, {b}")
-        case LIROp.SYSCALL:
-            assert ins.arg_count is not None
-            assert len(ins.srcs) == ins.arg_count + 1, (
-                f"SYSCALL expects {ins.arg_count + 1} srcs (number + args), got {len(ins.srcs)}"
+    match ins:
+        # --- Arithmetic ---
+        case Add(dst=d, a=a, b=b):
+            _emit_arith(
+                writer,
+                "add",
+                "fadd",
+                alloc_register(d),
+                alloc_register(a),
+                alloc_register(b),
             )
-            number = ins.srcs[0]
-            args = ins.srcs[1:]
-            assert isinstance(number, VirtualRegister)
-            num_reg = str(abi.syscall_number_register)
-            writer.instruction(f"mov {num_reg}, {alloc_register(number)}")
-            for arg, target in zip(args, abi.syscall_arguments_registers, strict=False):
-                assert isinstance(arg, VirtualRegister)
-                writer.instruction(f"mov {target}, {alloc_register(arg)}")
-            writer.instruction("svc #0x80")
-            writer.instruction(f"cneg {X0}, {X0}, cs")
-            if ins.dst is not None:
-                writer.instruction(f"mov {alloc_register(ins.dst)}, {X0}")
+        case Sub(dst=d, a=a, b=b):
+            _emit_arith(
+                writer,
+                "sub",
+                "fsub",
+                alloc_register(d),
+                alloc_register(a),
+                alloc_register(b),
+            )
+        case Mul(dst=d, a=a, b=b):
+            _emit_arith(
+                writer,
+                "mul",
+                "fmul",
+                alloc_register(d),
+                alloc_register(a),
+                alloc_register(b),
+            )
+        case Div(dst=d, a=a, b=b):
+            _emit_arith(
+                writer,
+                "sdiv",
+                "fdiv",
+                alloc_register(d),
+                alloc_register(a),
+                alloc_register(b),
+            )
+        case Mod(dst=d, a=a, b=b):
+            _emit_mod(writer, alloc_register(d), alloc_register(a), alloc_register(b))
+        case Neg(dst=d, a=a):
+            writer.instruction("neg", f"{alloc_register(d)}, {alloc_register(a)}")
 
-        case LIROp.BREAKPOINT:
-            code = ins.imm
-            assert code
-            assert 0 < code < 0xFFFF
-            writer.instruction(f"brk #{hex(code)}")
-            return
-        case LIROp.RAW_ASM:
-            assert ins.raw is not None
-            writer.instruction(ins.raw)
-        case LIROp.COMMENT:
-            if ins.comment:
-                writer.comment_eol(ins.comment)
-        case LIROp.POP:
-            assert ins.dst is not None
-            dst = alloc_register(ins.dst)
-            writer.instruction(f"ldr {dst}, [SP], #16")
-        case LIROp.CALL:
-            assert ins.label is not None
-            assert ins.call_param_types is not None
+        # --- Bitwise ---
+        case And(dst=d, a=a, b=b):
+            writer.instruction(
+                "and",
+                f"{alloc_register(d)}, {alloc_register(a)}, {alloc_register(b)}",
+            )
+        case Or(dst=d, a=a, b=b):
+            writer.instruction(
+                "orr",
+                f"{alloc_register(d)}, {alloc_register(a)}, {alloc_register(b)}",
+            )
+        case Xor(dst=d, a=a, b=b):
+            writer.instruction(
+                "eor",
+                f"{alloc_register(d)}, {alloc_register(a)}, {alloc_register(b)}",
+            )
+        case Not(dst=d, a=a):
+            writer.instruction("mvn", f"{alloc_register(d)}, {alloc_register(a)}")
+        case Shl(dst=d, a=a, b=b):
+            writer.instruction(
+                "lsl",
+                f"{alloc_register(d)}, {alloc_register(a)}, {alloc_register(b)}",
+            )
+        case Shr(dst=d, a=a, b=b):
+            writer.instruction(
+                "lsr",
+                f"{alloc_register(d)}, {alloc_register(a)}, {alloc_register(b)}",
+            )
+
+        # --- Comparisons ---
+        case Cmp(op=op, dst=d, a=a, b=b):
+            _emit_cmp(
+                writer,
+                op,
+                alloc_register(d),
+                alloc_register(a),
+                alloc_register(b),
+            )
+
+        # --- Memory ---
+        case Load(dst=d, addr=addr, offset=offset, size=size):
+            _emit_load(writer, alloc_register(d), alloc_register(addr), offset, size)
+        case Store(addr=addr, val=val, offset=offset, size=size):
+            _emit_store(writer, alloc_register(addr), alloc_register(val), offset, size)
+
+        # --- Moves ---
+        case MovImm(dst=d, imm=imm):
+            _emit_mov_imm(writer, alloc_register(d), imm, d.cls, d.bits)
+        case MovLabelAddr(dst=d, label=label):
+            dst = alloc_register(d)
+            writer.instruction("adrp", f"{dst}, {label}@PAGE")
+            writer.instruction("add", f"{dst}, {dst}, {label}@PAGEOFF")
+        case MovFrameAddr(dst=d, offset=offset):
+            r = alloc_register(d)
+            writer.instruction("mov", f"{r}, #{offset}")
+            writer.instruction("sub", f"{r}, X29, {r}")
+
+        # --- Control flow ---
+        case Jmp(label=label):
+            writer.instruction("b", label)
+        case Jz(cond=c, label=label):
+            writer.instruction("cbz", f"{alloc_register(c)}, {label}")
+        case Jnz(cond=c, label=label):
+            writer.instruction("cbnz", f"{alloc_register(c)}, {label}")
+        case Call(
+            target=target,
+            args=args,
+            dst=d,
+            param_types=ptypes,
+            return_type=rtype,
+        ):
             _emit_call(
                 writer,
                 abi,
-                name=ins.label,
-                args=list(ins.srcs),
-                param_types=ins.call_param_types,
-                return_type=ins.call_return_type,
-                retval=ins.dst,
+                name=target,
+                args=list(args),
+                param_types=ptypes,
+                return_type=rtype,
+                retval=d,
                 alloc_register=alloc_register,
             )
-        case LIROp.CALL_INDIRECT:
-            assert len(ins.srcs) >= 1
-            assert ins.call_param_types is not None
-            ptr = ins.srcs[0]
-            args = list(ins.srcs[1:])
-            assert isinstance(ptr, VirtualRegister)
+        case CallIndirect(
+            target=ptr,
+            args=args,
+            dst=d,
+            param_types=ptypes,
+            return_type=rtype,
+        ):
             _emit_call_indirect(
                 writer,
                 abi,
                 ptr=ptr,
-                args=args,
-                param_types=ins.call_param_types,
-                return_type=ins.call_return_type,
-                retval=ins.dst,
+                args=list(args),
+                param_types=ptypes,
+                return_type=rtype,
+                retval=d,
                 alloc_register=alloc_register,
             )
+        case Ret(val=val):
+            if val is not None:
+                _load_return_value_from_vreg(
+                    writer,
+                    abi,
+                    retval=val,
+                    return_type=owner_function.return_type,
+                    alloc_register=alloc_register,
+                )
+            restore_callee_frame(writer)
+            writer.instruction("ret", operands="")
+
+        # --- Casts ---
+        case CastIntToF32(dst=d, a=a):
+            writer.instruction(
+                "scvtf",
+                f"{alloc_register(d).view(32)}, {alloc_register(a).view(32)}",
+            )
+        case CastIntToF64(dst=d, a=a):
+            writer.instruction(
+                "scvtf",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(64)}",
+            )
+        case CastF32ToInt(dst=d, a=a):
+            writer.instruction(
+                "fcvtzs",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(32)}",
+            )
+        case CastF64ToInt(dst=d, a=a):
+            writer.instruction(
+                "fcvtzs",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(64)}",
+            )
+        case CastF32ToF64(dst=d, a=a):
+            writer.instruction(
+                "fcvt",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(32)}",
+            )
+        case CastF64ToF32(dst=d, a=a):
+            writer.instruction(
+                "fcvt",
+                f"{alloc_register(d).view(32)}, {alloc_register(a).view(64)}",
+            )
+        case CastExtend(dst=d, a=a, size=size, signed=signed):
+            _emit_cast_extend(
+                writer,
+                alloc_register(d),
+                alloc_register(a),
+                size,
+                signed=signed,
+            )
+        case CastTruncate(dst=d, a=a, size=size, signed=signed):
+            _emit_cast_truncate(
+                writer,
+                alloc_register(d),
+                alloc_register(a),
+                size,
+                signed=signed,
+            )
+        case CastNormalizeBool(dst=d, a=a):
+            src = alloc_register(a)
+            dst = alloc_register(d)
+            writer.instruction("cmp", f"{src}, #0")
+            writer.instruction("cset", f"{dst}, ne")
+
+        # --- Misc ---
+        case Syscall(dst=d, args=args, arg_count=argc):
+            _emit_syscall(writer, abi, d, args, argc, alloc_register)
+        case Breakpoint(code=code):
+            assert 0 < code < 0xFFFF
+            writer.instruction("brk", f"#{hex(code)}")
+        case RawAsm(text=text):
+            writer.raw_instruction(text)
+        case Comment(text=text):
+            writer.comment_eol(text)
+        case Nop():
+            pass
+        case PopStack(dst=d, size=size):
+            writer.instruction("ldr", f"{alloc_register(d)}, [SP], #16")
         case _:
-            assert_never(op)
+            assert_never(ins)
 
 
-def _emit_call_indirect(  # noqa: PLR0913
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _emit_arith(  # noqa: PLR0913, PLR0917
+    writer: WriterProtocol,
+    gp_op: str,
+    fp_op: str,
+    dst: AArch64Register,
+    a: AArch64Register,
+    b: AArch64Register,
+) -> None:
+    if dst.cls == RegisterClass.FP:
+        bits = dst.bits
+        writer.instruction(fp_op, f"{dst}, {a.view(bits)}, {b.view(bits)}")
+    else:
+        writer.instruction(gp_op, f"{dst}, {a}, {b}")
+
+
+def _emit_mod(
+    writer: WriterProtocol,
+    dst: AArch64Register,
+    a: AArch64Register,
+    b: AArch64Register,
+) -> None:
+    tmp = SCRATCH_REGISTER
+    writer.instruction("sdiv", f"{tmp}, {a}, {b}")
+    writer.instruction("mul", f"{tmp}, {tmp}, {b}")
+    writer.instruction("sub", f"{dst}, {a}, {tmp}")
+
+
+def _emit_cmp(
+    writer: WriterProtocol,
+    op: CmpOp,
+    dst: AArch64Register,
+    a: AArch64Register,
+    b: AArch64Register,
+) -> None:
+    cond = _CMP[op]
+    if a.cls == RegisterClass.FP:
+        writer.instruction("fcmp", f"{a}, {b}")
+    else:
+        writer.instruction("cmp", f"{a}, {b}")
+    writer.instruction("cset", f"{dst}, {cond}")
+
+
+def _emit_load(
+    writer: WriterProtocol,
+    dst: AArch64Register,
+    base: AArch64Register,
+    offset: int,
+    size: int,
+) -> None:
+    addr = f"[{base}" + (f", #{offset}" if offset else "") + "]"
+    if dst.cls == RegisterClass.FP:
+        d = dst.view(32 if size == 4 else 64)
+        writer.instruction("ldr", f"{d}, {addr}")
+        return
+    d = dst.view(32 if size in (1, 2, 4) else 64)
+    instr = {1: "ldrb", 2: "ldrh", 4: "ldr", 8: "ldr"}[size]
+    writer.instruction(instr, f"{d}, {addr}")
+
+
+def _emit_store(
+    writer: WriterProtocol,
+    base: AArch64Register,
+    val: AArch64Register,
+    offset: int,
+    size: int,
+) -> None:
+    addr = f"[{base}" + (f", #{offset}" if offset else "") + "]"
+    if val.cls == RegisterClass.FP:
+        v = val.view(32 if size == 4 else 64)
+        writer.instruction("str", f"{v}, {addr}")
+        return
+    v = val.view(32 if size in (1, 2, 4) else 64)
+    instr = {1: "strb", 2: "strh", 4: "str", 8: "str"}[size]
+    writer.instruction(instr, f"{v}, {addr}")
+
+
+def _emit_mov_imm(
+    writer: WriterProtocol,
+    dst: AArch64Register,
+    imm: int,
+    cls: RegisterClass,
+    bits: int,
+) -> None:
+    if cls == RegisterClass.FP:
+        tmp = SCRATCH_REGISTER
+        mov_imm_to_reg(writer, tmp, imm)
+        writer.instruction("fmov", f"{dst}, {tmp.view(bits)}")
+    elif cls == RegisterClass.GP:
+        mov_imm_to_reg(writer, dst, imm)
+    else:
+        msg = f"unsupported class for MovImm: {cls}"
+        raise InternalCompilerError(msg)
+
+
+def _emit_cast_extend(
+    writer: WriterProtocol,
+    dst: AArch64Register,
+    src: AArch64Register,
+    size: int,
+    *,
+    signed: bool,
+) -> None:
+    match (size, signed):
+        case (1, True):
+            writer.instruction("sxtb", f"{dst.view(64)}, {src.view(32)}")
+        case (1, False):
+            writer.instruction("uxtb", f"{dst.view(32)}, {src.view(32)}")
+        case (2, True):
+            writer.instruction("sxth", f"{dst.view(64)}, {src.view(32)}")
+        case (2, False):
+            writer.instruction("uxth", f"{dst.view(32)}, {src.view(32)}")
+        case (4, True):
+            writer.instruction("sxtw", f"{dst.view(64)}, {src.view(32)}")
+        case (4, False):
+            writer.instruction("mov", f"{dst.view(32)}, {src.view(32)}")
+        case _:
+            msg = f"unsupported cast extend size {size}/{signed}"
+            raise InternalCompilerError(msg)
+
+
+def _emit_cast_truncate(
+    writer: WriterProtocol,
+    dst: AArch64Register,
+    src: AArch64Register,
+    size: int,
+    *,
+    signed: bool,
+) -> None:
+    # Truncation: just move the low bits; sign/zero-extension is a separate Extend.
+    match size:
+        case 1:
+            writer.instruction("uxtb", f"{dst.view(32)}, {src.view(32)}")
+        case 2:
+            writer.instruction("uxth", f"{dst.view(32)}, {src.view(32)}")
+        case 4:
+            writer.instruction("mov", f"{dst.view(32)}, {src.view(32)}")
+        case _:
+            msg = f"unsupported cast truncate size {size}/{signed}"
+            raise InternalCompilerError(msg)
+
+
+def _emit_syscall(  # noqa: PLR0913, PLR0917
     writer: WriterProtocol,
     abi: AARCH64ABI,
-    *,
-    ptr: VirtualRegister,
-    args: list[Operand],
-    param_types: tuple[Type, ...],
-    return_type: Type | None,
-    retval: VirtualRegister | None,
+    dst: VirtualRegister | None,
+    args: tuple[VirtualRegister, ...],
+    arg_count: int,
     alloc_register: RegisterAssignment,
 ) -> None:
-
-    targets = aarch64_abi_argument_target_registers(abi, list(param_types))
-    for arg, target, ptype in zip(args, targets, param_types, strict=True):
-        if target is None:
-            msg = "Stack-passed arguments not implemented"
-            raise InternalCompilerError(msg)
-        assert isinstance(arg, VirtualRegister)
-        bits = 32 if ptype.size_in_bytes <= 4 else 64
-        instr = "fmov" if ptype.is_fp else "mov"
-
-        treg = alloc_register(target)
-        argreg = alloc_register(arg)
-        writer.instruction(f"{instr} {treg.view(bits)}, {argreg.view(bits)}")
-
-    ptrreg = alloc_register(ptr)
-    writer.instruction(f"blr {ptrreg}")
-    if retval is not None and return_type is not None:
-        retval_reg = alloc_register(retval)
-        if return_type.is_fp:
-            bits = 32 if return_type.size_in_bytes <= 4 else 64
-            writer.instruction(
-                f"fmov {retval_reg.view(bits)}, {abi.retval_fp_register.view(bits)}",
-            )
-        elif return_type.size_in_bytes <= 4:
-            writer.instruction(
-                f"mov {retval_reg.view(32)}, {abi.retval_primitive_register.view(32)}",
-            )
-        elif return_type.size_in_bytes <= 8:
-            writer.instruction(
-                f"mov {retval_reg.view(64)}, {abi.retval_primitive_register.view(64)}",
-            )
-        else:
-            msg = f"indirect return not implemented for {return_type}"
-            raise InternalCompilerError(msg)
+    assert len(args) == arg_count + 1, (
+        f"SYSCALL expects {arg_count + 1} srcs (number + args), got {len(args)}"
+    )
+    number = args[0]
+    rest = args[1:]
+    num_reg = str(abi.syscall_number_register)
+    writer.instruction("mov", f"{num_reg}, {alloc_register(number)}")
+    for arg, target in zip(rest, abi.syscall_arguments_registers, strict=False):
+        writer.instruction("mov", f"{target}, {alloc_register(arg)}")
+    writer.instruction("svc", "#0x80")
+    writer.instruction("cneg", f"{X0}, {X0}, cs")
+    if dst is not None:
+        writer.instruction("mov", f"{alloc_register(dst)}, {X0}")
 
 
 def _emit_call(  # noqa: PLR0913
@@ -501,62 +525,105 @@ def _emit_call(  # noqa: PLR0913
     abi: AARCH64ABI,
     *,
     name: str,
-    args: list[Operand],
+    args: list[VirtualRegister],
     param_types: tuple[Type, ...],
     return_type: Type | None,
     retval: VirtualRegister | None,
     alloc_register: RegisterAssignment,
 ) -> None:
-
     targets = aarch64_abi_argument_target_registers(abi, list(param_types))
     assert len(args) == len(param_types) == len(targets), (
         f"ABI arg mismatch: {len(args)} args, {len(param_types)} types, "
         f"{len(targets)} targets"
     )
-    for arg, target, ptype in zip(args, targets, param_types, strict=False):
+    for arg, target, ptype in zip(args, targets, param_types, strict=True):
         if target is None:
             msg = "Stack-passed arguments not implemented"
             raise InternalCompilerError(msg)
-        assert isinstance(arg, VirtualRegister)
         bits = 32 if ptype.size_in_bytes <= 4 else 64
-        if ptype.is_fp:
-            writer.instruction(
-                f"fmov {target.view(bits)}, {alloc_register(arg).view(bits)}",
-            )
-        else:
-            writer.instruction(
-                f"mov {target.view(bits)}, {alloc_register(arg).view(bits)}",
-            )
+        instr = "fmov" if ptype.is_fp else "mov"
+        writer.instruction(
+            instr,
+            f"{target.view(bits)}, {alloc_register(arg).view(bits)}",
+        )
 
-    writer.instruction(f"bl {name}")
+    writer.instruction("bl", name)
 
     if retval is not None and return_type is not None:
-        if return_type.is_fp:
-            if isinstance(return_type, F32Type):
-                sreg = abi.retval_fp_register.view(32)
-                writer.instruction(f"fmov {alloc_register(retval).view(32)}, {sreg}")
-            else:
-                writer.instruction(
-                    f"fmov {alloc_register(retval).view(64)}, {abi.retval_fp_register}",
-                )
-        elif return_type.size_in_bytes <= 4:
-            reg = abi.retval_primitive_register.view(32)
-            writer.instruction(f"mov {alloc_register(retval).view(32)}, {reg}")
-        elif return_type.size_in_bytes <= 8:
-            reg = abi.retval_primitive_register.view(64)
-            writer.instruction(f"mov {alloc_register(retval).view(64)}, {reg}")
-        else:
-            msg = f"Indirect return not implemented for {return_type}"
+        _move_retval_to_vreg(writer, abi, retval, return_type, alloc_register)
+
+
+def _emit_call_indirect(  # noqa: PLR0913
+    writer: WriterProtocol,
+    abi: AARCH64ABI,
+    *,
+    ptr: VirtualRegister,
+    args: list[VirtualRegister],
+    param_types: tuple[Type, ...],
+    return_type: Type | None,
+    retval: VirtualRegister | None,
+    alloc_register: RegisterAssignment,
+) -> None:
+    targets = aarch64_abi_argument_target_registers(abi, list(param_types))
+    assert len(args) == len(param_types) == len(targets), (
+        f"ABI arg mismatch: {len(args)} args, {len(param_types)} types, "
+        f"{len(targets)} targets"
+    )
+    for arg, target, ptype in zip(args, targets, param_types, strict=True):
+        if target is None:
+            msg = "Stack-passed arguments not implemented"
             raise InternalCompilerError(msg)
+        bits = 32 if ptype.size_in_bytes <= 4 else 64
+        instr = "fmov" if ptype.is_fp else "mov"
+        writer.instruction(
+            instr,
+            f"{target.view(bits)}, {alloc_register(arg).view(bits)}",
+        )
+
+    writer.instruction("blr", f"{alloc_register(ptr)}")
+
+    if retval is not None and return_type is not None:
+        _move_retval_to_vreg(writer, abi, retval, return_type, alloc_register)
+
+
+def _move_retval_to_vreg(
+    writer: WriterProtocol,
+    abi: AARCH64ABI,
+    retval: VirtualRegister,
+    return_type: Type,
+    alloc_register: RegisterAssignment,
+) -> None:
+    dst = alloc_register(retval)
+    if return_type.is_fp:
+        bits = 32 if return_type.size_in_bytes <= 4 else 64
+        writer.instruction(
+            "fmov",
+            f"{dst.view(bits)}, {abi.retval_fp_register.view(bits)}",
+        )
+        return
+    if return_type.size_in_bytes <= 4:
+        writer.instruction(
+            "mov",
+            f"{dst.view(32)}, {abi.retval_primitive_register.view(32)}",
+        )
+        return
+    if return_type.size_in_bytes <= 8:
+        writer.instruction(
+            "mov",
+            f"{dst.view(64)}, {abi.retval_primitive_register.view(64)}",
+        )
+        return
+    msg = f"Indirect return not implemented for {return_type}"
+    raise InternalCompilerError(msg)
 
 
 _CMP = {
-    LIROp.CMP_EQ: "eq",
-    LIROp.CMP_NE: "ne",
-    LIROp.CMP_LT: "lt",
-    LIROp.CMP_GT: "gt",
-    LIROp.CMP_LE: "le",
-    LIROp.CMP_GE: "ge",
+    CmpOp.EQ: "eq",
+    CmpOp.NE: "ne",
+    CmpOp.LT: "lt",
+    CmpOp.GT: "gt",
+    CmpOp.LE: "le",
+    CmpOp.GE: "ge",
 }
 
 
@@ -568,16 +635,16 @@ def _load_return_value_from_vreg(
     return_type: Type,
     alloc_register: RegisterAssignment,
 ) -> None:
-
     sreg = alloc_register(retval).view(64)
 
     if return_type.is_fp:
-        treg = abi.retval_fp_register.view(32)
         assert sreg.cls == RegisterClass.FP
         if isinstance(return_type, F32Type):
-            writer.instruction(f"fmov {treg.view(32)}, {sreg.view(32)}")
+            treg = abi.retval_fp_register.view(32)
+            writer.instruction("fmov", f"{treg}, {sreg.view(32)}")
         else:
-            writer.instruction(f"fmov {treg.view(64)}, {sreg.view(64)}")
+            treg = abi.retval_fp_register.view(64)
+            writer.instruction("fmov", f"{treg}, {sreg.view(64)}")
         return
 
     if return_type.size_in_bytes <= 0:
@@ -585,12 +652,12 @@ def _load_return_value_from_vreg(
 
     if return_type.size_in_bytes <= 4:
         treg = abi.retval_primitive_register.view(32)
-        writer.instruction(f"mov {treg}, {sreg.view(32)}")
+        writer.instruction("mov", f"{treg}, {sreg.view(32)}")
         return
 
     if return_type.size_in_bytes <= 8:
         reg = abi.retval_primitive_register.view(64)
-        writer.instruction(f"mov {reg}, {sreg.view(64)}")
+        writer.instruction("mov", f"{reg}, {sreg.view(64)}")
         return
 
     msg = f"Indirect return not implemented for {return_type}"

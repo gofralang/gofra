@@ -42,7 +42,7 @@ def drop_stack_slots(
 
     shift_in_bits = slot_size * slots_count
     assert shift_in_bits % 2 == 0
-    writer.instruction(f"add {SP}, {SP}, #{shift_in_bits}")
+    writer.instruction("add", f"{SP}, {SP}, #{shift_in_bits}")
 
 
 def pop_cells_from_stack_into_registers(
@@ -59,7 +59,8 @@ def pop_cells_from_stack_into_registers(
     # TODO(@kirillzhosul): LDP for pairs
     for register in registers:
         writer.instruction(
-            f"ldr {register}, [{SP}], #{AARCH64_STACK_ALIGNMENT}",
+            "ldr",
+            f"{register}, [{SP}], #{AARCH64_STACK_ALIGNMENT}",
         )
 
 
@@ -68,7 +69,7 @@ def push_register_onto_stack(
     register: Register,
 ) -> None:
     """Store given register onto stack under current stack pointer."""
-    writer.instruction(f"str {register}, [{SP}, -{AARCH64_STACK_ALIGNMENT}]!")
+    writer.instruction("str", f"{register}, [{SP}, -{AARCH64_STACK_ALIGNMENT}]!")
 
 
 def store_integer_into_register(
@@ -77,7 +78,7 @@ def store_integer_into_register(
     value: int,
 ) -> None:
     """Store given value into given register."""
-    writer.instruction(f"mov {register}, #{value}")
+    writer.instruction("mov", f"{register}, #{value}")
 
 
 def push_float_onto_stack(writer: WriterProtocol, value: float) -> None:
@@ -105,9 +106,9 @@ def mov_imm_to_reg(writer: WriterProtocol, reg: AArch64Register, value: int) -> 
 
     if value <= AARCH64_HALF_WORD_BITS:
         # We have small immediate value which we may just store without shifts
-        writer.instruction(f"mov {reg}, #{value}")
+        writer.instruction("mov", f"{reg}, #{value}")
         if is_negative:
-            writer.instruction(f"neg {reg}, {reg}")
+            writer.instruction("neg", f"{reg}, {reg}")
         return
 
     preserve_bits = False
@@ -119,16 +120,16 @@ def mov_imm_to_reg(writer: WriterProtocol, reg: AArch64Register, value: int) -> 
 
         if not preserve_bits:
             # Store upper bits
-            writer.instruction(f"movz {reg}, #{chunk}, lsl #{shift}")
+            writer.instruction("movz", f"{reg}, #{chunk}, lsl #{shift}")
             preserve_bits = True
             continue
 
         # Store lower bits
-        writer.instruction(f"movk {reg}, #{chunk}, lsl #{shift}")
+        writer.instruction("movk", f"{reg}, #{chunk}, lsl #{shift}")
 
     if is_negative:
         zr = XZR.view(bits=reg.bits)
-        writer.instruction(f"sub {reg}, {zr}, {reg}")
+        writer.instruction("sub", f"{reg}, {zr}, {reg}")
 
 
 def load_memory_from_stack_arguments(
@@ -141,13 +142,13 @@ def load_memory_from_stack_arguments(
 
     match size_in_bytes:
         case 1:
-            writer.instruction("ldrb W0, [X0]")
+            writer.instruction("ldrb", "W0, [X0]")
         case 2:
-            writer.instruction("ldrh W0, [X0]")
+            writer.instruction("ldrh", "W0, [X0]")
         case 4:
-            writer.instruction("ldr W0, [X0]")
+            writer.instruction("ldr", "W0, [X0]")
         case 8:
-            writer.instruction("ldr X0, [X0]")
+            writer.instruction("ldr", "X0, [X0]")
         case _:
             msg = (
                 f"aarch64 codegen: unsupported load size {size_in_bytes} bytes "
@@ -168,13 +169,13 @@ def store_into_memory_from_stack_arguments(
 
     match size_in_bytes:
         case 1:
-            writer.instruction("strb W0, [X1]")
+            writer.instruction("strb", "W0, [X1]")
         case 2:
-            writer.instruction("strh W0, [X1]")
+            writer.instruction("strh", "W0, [X1]")
         case 4:
-            writer.instruction("str W0, [X1]")
+            writer.instruction("str", "W0, [X1]")
         case 8:
-            writer.instruction("str X0, [X1]")
+            writer.instruction("str", "X0, [X1]")
         case _:
             msg = (
                 f"aarch64 codegen: unsupported store size {size_in_bytes} bytes "
@@ -198,24 +199,24 @@ def perform_operation_onto_stack(
         OperatorType.ARITHMETIC_DIVIDE,
     ):
         pop_cells_from_stack_into_registers(writer, X0, X1)
-        writer.instruction("fmov S0, W0")
-        writer.instruction("fcvt D0, S0")
-        writer.instruction("fmov S1, W1")
-        writer.instruction("fcvt D1, S1")
+        writer.instruction("fmov", "S0, W0")
+        writer.instruction("fcvt", "D0, S0")
+        writer.instruction("fmov", "S1, W1")
+        writer.instruction("fcvt", "D1, S1")
         match operation:
             case OperatorType.ARITHMETIC_PLUS:
-                writer.instruction("fadd D0, D1, D0")
+                writer.instruction("fadd", "D0, D1, D0")
             case OperatorType.ARITHMETIC_MINUS:
-                writer.instruction("fsub D0, D1, D0")
+                writer.instruction("fsub", "D0, D1, D0")
             case OperatorType.ARITHMETIC_MULTIPLY:
-                writer.instruction("fmul D0, D1, D0")
+                writer.instruction("fmul", "D0, D1, D0")
             case OperatorType.ARITHMETIC_DIVIDE:
-                writer.instruction("fdiv D0, D1, D0")
+                writer.instruction("fdiv", "D0, D1, D0")
             case _:
                 msg = f"{operation} cannot be performed by codegen `{perform_operation_onto_stack.__name__}`"
                 raise ValueError(msg)
-        writer.instruction("fcvt S0, D0")
-        writer.instruction("fmov W0, S0")
+        writer.instruction("fcvt", "S0, D0")
+        writer.instruction("fmov", "W0, S0")
         push_register_onto_stack(writer, X0)
         return
 
@@ -228,11 +229,11 @@ def perform_operation_onto_stack(
         OperatorType.COMPARE_GREATER_EQUALS,
     }:
         pop_cells_from_stack_into_registers(writer, X0, X1)
-        writer.instruction("fmov S0, W1")
-        writer.instruction("fcvt D0, S0")
-        writer.instruction("fmov S1, W0")
-        writer.instruction("fcvt D1, S1")
-        writer.instruction("fcmp D0, D1")
+        writer.instruction("fmov", "S0, W1")
+        writer.instruction("fcvt", "D0, S0")
+        writer.instruction("fmov", "S1, W0")
+        writer.instruction("fcvt", "D1, S1")
+        writer.instruction("fcmp", "D0, D1")
         logic_op = {
             OperatorType.COMPARE_EQUALS: "eq",
             OperatorType.COMPARE_NOT_EQUALS: "ne",
@@ -241,7 +242,7 @@ def perform_operation_onto_stack(
             OperatorType.COMPARE_LESS_EQUALS: "le",
             OperatorType.COMPARE_GREATER_EQUALS: "ge",
         }
-        writer.instruction(f"cset X0, {logic_op[operation]}")
+        writer.instruction("cset", f"X0, {logic_op[operation]}")
         push_register_onto_stack(writer, X0)
         return
 
@@ -262,19 +263,19 @@ def perform_operation_onto_stack(
 
     if is_fp and operation in fp_arithmetic:
         pop_cells_from_stack_into_registers(writer, X0, X1)
-        writer.instruction("fmov D0, X0")
-        writer.instruction("fmov D1, X1")
-        writer.instruction(f"{fp_arithmetic[operation]} D0, D1, D0")
-        writer.instruction("fmov X0, D0")
+        writer.instruction("fmov", "D0, X0")
+        writer.instruction("fmov", "D1, X1")
+        writer.instruction(fp_arithmetic[operation], "D0, D1, D0")
+        writer.instruction("fmov", "X0, D0")
         push_register_onto_stack(writer, X0)
         return
 
     if is_fp and operation in fp_comparison:
         pop_cells_from_stack_into_registers(writer, X0, X1)
-        writer.instruction("fmov D0, X1")
-        writer.instruction("fmov D1, X0")
-        writer.instruction("fcmp D0, D1")
-        writer.instruction(f"cset X0, {fp_comparison[operation]}")
+        writer.instruction("fmov", "D0, X1")
+        writer.instruction("fmov", "D1, X0")
+        writer.instruction("fcmp", "D0, D1")
+        writer.instruction("cset", f"X0, {fp_comparison[operation]}")
         push_register_onto_stack(writer, X0)
         return
 
@@ -286,32 +287,32 @@ def perform_operation_onto_stack(
     # TODO(@kirillzhosul): Optimize inc / dec (++, --) when incrementing / decrementing by known values
     match operation:
         case OperatorType.ARITHMETIC_PLUS:
-            writer.instruction("add X0, X1, X0")
+            writer.instruction("add", "X0, X1, X0")
         case OperatorType.ARITHMETIC_MINUS:
-            writer.instruction("sub X0, X1, X0")
+            writer.instruction("sub", "X0, X1, X0")
         case OperatorType.ARITHMETIC_MULTIPLY:
-            writer.instruction("mul X0, X1, X0")
+            writer.instruction("mul", "X0, X1, X0")
         case OperatorType.ARITHMETIC_DIVIDE:
-            writer.instruction("sdiv X0, X1, X0")
+            writer.instruction("sdiv", "X0, X1, X0")
         case OperatorType.ARITHMETIC_MODULUS:
-            writer.instruction("sdiv X2, X1, X0")
-            writer.instruction("mul X2, X2, X0")
-            writer.instruction("sub X0, X1, X2")
+            writer.instruction("sdiv", "X2, X1, X0")
+            writer.instruction("mul", "X2, X2, X0")
+            writer.instruction("sub", "X0, X1, X2")
         case OperatorType.LOGICAL_OR | OperatorType.BITWISE_OR:
             # Use bitwise one here even for logical one as we have typechecker which expects boolean types.
-            writer.instruction("orr X0, X0, X1")
+            writer.instruction("orr", "X0, X0, X1")
         case OperatorType.SHIFT_RIGHT:
-            writer.instruction("lsr X0, X1, X0")
+            writer.instruction("lsr", "X0, X1, X0")
         case OperatorType.SHIFT_LEFT:
-            writer.instruction("lsl X0, X1, X0")
+            writer.instruction("lsl", "X0, X1, X0")
         case OperatorType.BITWISE_AND | OperatorType.LOGICAL_AND:
             # Use bitwise one here even for logical one as we have typechecker which expects boolean types.
-            writer.instruction("and X0, X0, X1")
+            writer.instruction("and", "X0, X0, X1")
         case OperatorType.LOGICAL_NOT:
             # TODO: Must work only for booleans (0, 1), must be fulfilled with codegen tricks
-            writer.instruction("eor X0, X0, 1")
+            writer.instruction("eor", "X0, X0, 1")
         case OperatorType.BITWISE_XOR:
-            writer.instruction("eor X0, X0, X1")
+            writer.instruction("eor", "X0, X0, X1")
         case (
             OperatorType.COMPARE_EQUALS
             | OperatorType.COMPARE_GREATER
@@ -357,7 +358,7 @@ def jump_to_subroutine_from_register(
     register: Register,
 ) -> None:
     """Jump (branch) to indirect subroutine located in given register. Does not do PAC."""
-    writer.instruction(f"blr {register}")
+    writer.instruction("blr", f"{register}")
 
 
 def jump_to_subroutine(
@@ -366,7 +367,7 @@ def jump_to_subroutine(
 ) -> None:
     """Jump (branch) to subroutine with given label. Does not do PAC."""
     assert label
-    writer.instruction(f"bl {label}")
+    writer.instruction("bl", label)
 
 
 def compare_registers_boolean(
@@ -381,8 +382,8 @@ def compare_registers_boolean(
         if isinstance(register_b_or_immediate, int)
         else register_b_or_immediate
     )
-    writer.instruction(f"cmp {register_a}, {against}")
-    writer.instruction(f"cset {register}, {condition}")
+    writer.instruction("cmp", f"{register_a}, {against}")
+    writer.instruction("cset", f"{register}, {condition}")
 
 
 ###
@@ -437,19 +438,20 @@ def get_address_of_label(
     match mode:
         case AddressingMode.NEAR:
             # +- 1MB offset
-            writer.instruction(f"adr {destination}, {label}")
+            writer.instruction("adr", f"{destination}, {label}")
             return
         case AddressingMode.EXTERNAL:
             # GOT (runtime load)
-            writer.instruction(f"adrp {destination}, {label}@GOTPAGE")
+            writer.instruction("adrp", f"{destination}, {label}@GOTPAGE")
             writer.instruction(
-                f"ldr {destination}, [{destination}, {label}@GOTPAGEOFF]",
+                "ldr",
+                f"{destination}, [{destination}, {label}@GOTPAGEOFF]",
             )
             return
         case AddressingMode.PAGE:
             # +-4GB offset
-            writer.instruction(f"adrp {destination}, {label}@PAGE")
-            writer.instruction(f"add  {destination}, {destination}, {label}@PAGEOFF")
+            writer.instruction("adrp", f"{destination}, {label}@PAGE")
+            writer.instruction("add", f"{destination}, {destination}, {label}@PAGEOFF")
 
 
 ###
@@ -460,4 +462,4 @@ def get_address_of_label(
 def place_software_trap(writer: WriterProtocol, code: int) -> None:
     """Generate a software trap (BRK) instruction."""
     assert 0 < code < 0xFFFF
-    writer.instruction(f"brk #{hex(code)}")
+    writer.instruction("brk", "#{hex(code)}")

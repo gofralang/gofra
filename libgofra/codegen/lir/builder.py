@@ -5,10 +5,48 @@ from typing import TYPE_CHECKING
 from libgofra.codegen.registers import RegisterClass, VirtualRegister
 
 from .types import (
+    Add,
+    And,
+    Breakpoint,
+    Call,
+    CallIndirect,
+    CastExtend,
+    CastF32ToF64,
+    CastF32ToInt,
+    CastF64ToF32,
+    CastF64ToInt,
+    CastIntToF32,
+    CastIntToF64,
+    CastNormalizeBool,
+    CastTruncate,
+    Cmp,
+    CmpOp,
+    Comment,
+    Div,
+    Jmp,
+    Jnz,
+    Jz,
     Label,
     LIRInstr,
-    LIROp,
-    MemRef,
+    Load,
+    Mod,
+    MovFrameAddr,
+    MovImm,
+    MovLabelAddr,
+    Mul,
+    Neg,
+    Nop,
+    Not,
+    Or,
+    PopStack,
+    RawAsm,
+    Ret,
+    Shl,
+    Shr,
+    Store,
+    Sub,
+    Syscall,
+    Xor,
 )
 
 if TYPE_CHECKING:
@@ -48,9 +86,6 @@ class LIRBuilder:
 
     # --- Raw emit ---
 
-    def pop(self, dst: VReg) -> None:
-        self.emit(LIRInstr(LIROp.POP, dst=dst))
-
     def emit(self, instr: LIRInstr) -> None:
         self._instrs.append(instr)
 
@@ -66,131 +101,124 @@ class LIRBuilder:
     # --- Arithmetic ---
 
     def add(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.ADD, dst=dst, srcs=(a, b)))
+        self.emit(Add(dst=dst, a=a, b=b))
 
     def sub(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.SUB, dst=dst, srcs=(a, b)))
+        self.emit(Sub(dst=dst, a=a, b=b))
 
     def mul(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.MUL, dst=dst, srcs=(a, b)))
+        self.emit(Mul(dst=dst, a=a, b=b))
 
     def div(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.DIV, dst=dst, srcs=(a, b)))
+        self.emit(Div(dst=dst, a=a, b=b))
 
     def mod(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.MOD, dst=dst, srcs=(a, b)))
+        self.emit(Mod(dst=dst, a=a, b=b))
 
     def neg(self, dst: VReg, a: VReg) -> None:
-        self.emit(LIRInstr(LIROp.NEG, dst=dst, srcs=(a,)))
+        self.emit(Neg(dst=dst, a=a))
 
     # --- Logical / bitwise ---
+    #
+    def pop(self, dst: VReg, size: int = 8) -> None:
+        self.emit(PopStack(dst=dst, size=size))
 
     def and_(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.AND, dst=dst, srcs=(a, b)))
+        self.emit(And(dst=dst, a=a, b=b))
 
     def or_(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.OR, dst=dst, srcs=(a, b)))
+        self.emit(Or(dst=dst, a=a, b=b))
 
     def xor(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.XOR, dst=dst, srcs=(a, b)))
+        self.emit(Xor(dst=dst, a=a, b=b))
 
     def not_(self, dst: VReg, a: VReg) -> None:
-        self.emit(LIRInstr(LIROp.NOT, dst=dst, srcs=(a,)))
+        self.emit(Not(dst=dst, a=a))
 
     def shl(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.SHL, dst=dst, srcs=(a, b)))
+        self.emit(Shl(dst=dst, a=a, b=b))
 
     def shr(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.SHR, dst=dst, srcs=(a, b)))
+        self.emit(Shr(dst=dst, a=a, b=b))
 
     # --- Comparisons ---
 
     def cmp_eq(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CMP_EQ, dst=dst, srcs=(a, b)))
+        self.emit(Cmp(op=CmpOp.EQ, dst=dst, a=a, b=b))
 
     def cmp_ne(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CMP_NE, dst=dst, srcs=(a, b)))
+        self.emit(Cmp(op=CmpOp.NE, dst=dst, a=a, b=b))
 
     def cmp_lt(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CMP_LT, dst=dst, srcs=(a, b)))
+        self.emit(Cmp(op=CmpOp.LT, dst=dst, a=a, b=b))
 
     def cmp_gt(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CMP_GT, dst=dst, srcs=(a, b)))
+        self.emit(Cmp(op=CmpOp.GT, dst=dst, a=a, b=b))
 
     def cmp_le(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CMP_LE, dst=dst, srcs=(a, b)))
+        self.emit(Cmp(op=CmpOp.LE, dst=dst, a=a, b=b))
 
     def cmp_ge(self, dst: VReg, a: VReg, b: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CMP_GE, dst=dst, srcs=(a, b)))
+        self.emit(Cmp(op=CmpOp.GE, dst=dst, a=a, b=b))
 
     # --- Memory ---
 
     def load(self, dst: VReg, addr: VReg, offset: int = 0, size: int = 8) -> None:
-        self.emit(
-            LIRInstr(LIROp.LOAD, dst=dst, srcs=(MemRef(addr, offset),), size=size),
-        )
+        self.emit(Load(dst=dst, addr=addr, offset=offset, size=size))
 
     def store(self, addr: VReg, value: VReg, offset: int = 0, size: int = 8) -> None:
-        self.emit(LIRInstr(LIROp.STORE, srcs=(MemRef(addr, offset), value), size=size))
+        self.emit(Store(addr=addr, val=value, offset=offset, size=size))
 
     # --- Moves / constants / addresses ---
 
-    def mov_imm(self, dst: VReg, value: int) -> None:
-        self.emit(LIRInstr(LIROp.MOV_IMM, dst=dst, imm=value))
+    def mov_imm(self, dst: VirtualRegister, imm: int) -> None:
+        self.emit(MovImm(dst=dst, imm=imm))
 
     def mov_label_addr(self, dst: VReg, label: str) -> None:
-        self.emit(LIRInstr(LIROp.MOV_LABEL_ADDR, dst=dst, label=label))
+        self.emit(MovLabelAddr(dst=dst, label=label))
 
     def mov_frame_addr(self, dst: VReg, offset: int) -> None:
-        self.emit(LIRInstr(LIROp.MOV_FRAME_ADDR, dst=dst, imm=offset))
+        self.emit(MovFrameAddr(dst=dst, offset=offset))
+
+    # --- Casts ---
 
     def cast_int_to_f32(self, dst: VReg, src: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CAST_INT_TO_F32, dst=dst, srcs=(src,)))
+        self.emit(CastIntToF32(dst=dst, a=src))
 
     def cast_int_to_f64(self, dst: VReg, src: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CAST_INT_TO_F64, dst=dst, srcs=(src,)))
+        self.emit(CastIntToF64(dst=dst, a=src))
 
     def cast_f32_to_int(self, dst: VReg, src: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CAST_F32_TO_INT, dst=dst, srcs=(src,)))
+        self.emit(CastF32ToInt(dst=dst, a=src))
 
     def cast_f64_to_int(self, dst: VReg, src: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CAST_F64_TO_INT, dst=dst, srcs=(src,)))
+        self.emit(CastF64ToInt(dst=dst, a=src))
 
     def cast_f32_to_f64(self, dst: VReg, src: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CAST_F32_TO_F64, dst=dst, srcs=(src,)))
+        self.emit(CastF32ToF64(dst=dst, a=src))
 
     def cast_f64_to_f32(self, dst: VReg, src: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CAST_F64_TO_F32, dst=dst, srcs=(src,)))
+        self.emit(CastF64ToF32(dst=dst, a=src))
 
     def cast_extend(self, dst: VReg, src: VReg, *, size: int, signed: bool) -> None:
-        self.emit(
-            LIRInstr(LIROp.CAST_EXTEND, dst=dst, srcs=(src,), size=size, signed=signed),
-        )
+        self.emit(CastExtend(dst=dst, a=src, size=size, signed=signed))
 
     def cast_truncate(self, dst: VReg, src: VReg, *, size: int, signed: bool) -> None:
-        self.emit(
-            LIRInstr(
-                LIROp.CAST_TRUNCATE,
-                dst=dst,
-                srcs=(src,),
-                size=size,
-                signed=signed,
-            ),
-        )
+        self.emit(CastTruncate(dst=dst, a=src, size=size, signed=signed))
 
     def cast_normalize_bool(self, dst: VReg, src: VReg) -> None:
-        self.emit(LIRInstr(LIROp.CAST_NORMALIZE_BOOL, dst=dst, srcs=(src,)))
+        self.emit(CastNormalizeBool(dst=dst, a=src))
 
     # --- Control flow ---
 
     def jmp(self, label: str) -> None:
-        self.emit(LIRInstr(LIROp.JMP, label=label))
+        self.emit(Jmp(label=label))
 
     def jz(self, cond: VReg, label: str) -> None:
-        self.emit(LIRInstr(LIROp.JZ, srcs=(cond,), label=label))
+        self.emit(Jz(cond=cond, label=label))
 
     def jnz(self, cond: VReg, label: str) -> None:
-        self.emit(LIRInstr(LIROp.JNZ, srcs=(cond,), label=label))
+        self.emit(Jnz(cond=cond, label=label))
 
     def call(
         self,
@@ -202,13 +230,12 @@ class LIRBuilder:
         return_type: Type | None = None,
     ) -> None:
         self.emit(
-            LIRInstr(
-                LIROp.CALL,
+            Call(
+                target=label,
+                args=tuple(args or ()),
                 dst=dst,
-                srcs=tuple(args or ()),
-                label=label,
-                call_param_types=param_types,
-                call_return_type=return_type,
+                param_types=param_types,
+                return_type=return_type,
             ),
         )
 
@@ -222,20 +249,17 @@ class LIRBuilder:
         return_type: Type | None = None,
     ) -> None:
         self.emit(
-            LIRInstr(
-                LIROp.CALL_INDIRECT,
+            CallIndirect(
+                target=ptr,
+                args=tuple(args or ()),
                 dst=dst,
-                srcs=(ptr, *(args or ())),
-                call_param_types=param_types,
-                call_return_type=return_type,
+                param_types=param_types,
+                return_type=return_type,
             ),
         )
 
     def ret(self, retval: VReg | None) -> None:
-        if retval is not None:
-            self.emit(LIRInstr(LIROp.RET, srcs=(retval,)))
-            return
-        self.emit(LIRInstr(LIROp.RET))
+        self.emit(Ret(val=retval))
 
     # --- Misc ---
 
@@ -248,22 +272,21 @@ class LIRBuilder:
         arg_count: int,
     ) -> None:
         self.emit(
-            LIRInstr(
-                LIROp.SYSCALL,
+            Syscall(
                 dst=dst,
-                srcs=(number, *args),
+                args=(number, *args),
                 arg_count=arg_count,
             ),
         )
 
     def breakpoint(self, imm: int = 0xDEAD) -> None:
-        self.emit(LIRInstr(LIROp.BREAKPOINT, imm=imm))
+        self.emit(Breakpoint(code=imm))
 
     def raw_asm(self, text: str) -> None:
-        self.emit(LIRInstr(LIROp.RAW_ASM, raw=text))
+        self.emit(RawAsm(text=text))
 
     def comment(self, text: str) -> None:
-        self.emit(LIRInstr(LIROp.COMMENT, comment=text))
+        self.emit(Comment(text=text))
 
     def nop(self) -> None:
-        self.emit(LIRInstr(LIROp.NOP))
+        self.emit(Nop())

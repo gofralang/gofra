@@ -36,16 +36,16 @@ def preserve_callee_frame(
     )
     if writer.config.dwarf_emit_cfi:
         writer.directive("cfi_def_cfa", "sp", 0)
-    writer.instruction(f"sub SP, SP, #{frame_size}")
+    writer.instruction("sub", f"SP, SP, #{frame_size}")
     if writer.config.dwarf_emit_cfi:
         writer.directive("cfi_def_cfa_offset", frame_size)
 
     if local_space_size <= 504:
-        writer.instruction(f"stp X29, X30, [SP, #{local_space_size}]")
+        writer.instruction("stp", f"X29, X30, [SP, #{local_space_size}]")
     else:
-        writer.instruction(f"mov X16, #{local_space_size}")
-        writer.instruction("add X16, SP, X16")
-        writer.instruction("stp X29, X30, [X16]")
+        writer.instruction("mov", f"X16, #{local_space_size}")
+        writer.instruction("add", "X16, SP, X16")
+        writer.instruction("stp", "X29, X30, [X16]")
 
     fp_offset = frame_size - local_space_size
     lr_offset = frame_size - local_space_size - 8
@@ -53,7 +53,7 @@ def preserve_callee_frame(
         writer.directive("cfi_offset", "x29", -fp_offset)
         writer.directive("cfi_offset", "x30", -lr_offset)
 
-    writer.instruction(f"add X29, SP, #{local_space_size}")
+    writer.instruction("add", f"X29, SP, #{local_space_size}")
     if writer.config.dwarf_emit_cfi:
         writer.directive("cfi_def_cfa_register", "x29")
 
@@ -64,8 +64,8 @@ def restore_callee_frame(writer: WriterProtocol) -> None:
     Read more in: `preserve_callee_frame`
     """
     assert FRAME_HEAD_SIZE % 16 == 0, "Frame head must be aligned by 16 bytes"
-    writer.instruction("mov SP, X29")
-    writer.instruction(f"ldp X29, X30, [SP], #{FRAME_HEAD_SIZE}")
+    writer.instruction("mov", "SP, X29")
+    writer.instruction("ldp", f"X29, X30, [SP], #{FRAME_HEAD_SIZE}")
 
 
 def push_local_variable_address_from_frame_offset(
@@ -78,6 +78,6 @@ def push_local_variable_address_from_frame_offset(
         local_variable
     ]
 
-    writer.instruction("mov X0, X29")
-    writer.instruction(f"sub X0, X0, #{current_offset}")
+    writer.instruction("mov", "X0, X29")
+    writer.instruction("sub", f"X0, X0, #{current_offset}")
     push_register_onto_stack(writer, register=X0)

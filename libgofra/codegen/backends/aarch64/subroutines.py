@@ -104,9 +104,9 @@ def function_begin_with_prologue(  # noqa: PLR0913
             if src.cls is RegisterClass.FP:
                 if isinstance(param, F32Type):
                     sreg = src.view(32)
-                    writer.instruction(f"fmov {X9.view(32)}, {sreg}")
+                    writer.instruction("fmov", f"{X9.view(32)}, {sreg}")
                 else:
-                    writer.instruction(f"fmov {X9}, {src}")
+                    writer.instruction("fmov", f"{X9}, {src}")
                 push_register_onto_stack(writer, X9)
             else:
                 push_register_onto_stack(writer, src)
@@ -138,7 +138,7 @@ def function_return(
     if has_preserved_frame:
         restore_callee_frame(writer)
 
-    writer.instruction("ret")
+    writer.instruction("ret", "")
 
 
 def function_end_with_epilogue(  # noqa: PLR0913
