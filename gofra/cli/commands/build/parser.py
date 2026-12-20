@@ -245,15 +245,13 @@ def _process_codegen_config(
     optimizer: OptimizerConfig,
 ) -> CodegenConfig:
     debug_symbols = bool(args.debug_symbols)
-    codegen_emit_dwarf_cfi = (
-        debug_symbols
-        if args.codegen_emit_dwarf_cfi is None
-        else bool(args.codegen_emit_dwarf_cfi)
+    codegen_emit_cfi = (
+        debug_symbols if args.codegen_emit_cfi is None else bool(args.codegen_emit_cfi)
     )
 
     return CodegenConfig(
         no_compiler_comments=bool(args.codegen_no_compiler_comments),
-        dwarf_emit_cfi=codegen_emit_dwarf_cfi,
+        emit_cfi=codegen_emit_cfi,
         dwarf_emit_dies=debug_symbols,
         dwarf_emit_locations=debug_symbols,
         align_functions_bytes=args.codegen_functions_alignment,

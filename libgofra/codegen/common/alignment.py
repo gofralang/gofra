@@ -7,3 +7,7 @@ def align_to_highest_size(size: int) -> int:
     if size % 16 != 0:
         return (size + 15) & ~15
     return size
+
+
+def is_power_of_two(n: int) -> bool:
+    return n > 0 and (n & (n - 1)) == 0

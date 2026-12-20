@@ -68,6 +68,7 @@ type DIRECTIVES = (
     | Literal[
         "p2align",
         "align",
+        "balign",
         "globl",
         "file",
         "loc",
@@ -177,23 +178,23 @@ class AARCH64BufferedWriterImplementation(WriterProtocol):
             match cis_line:
                 case AsmDirective():
                     text = " ".join(
-                        [f".{cis_line.name}", ", ".join(map(str, cis_line.args))],
+                        [f".{cis_line.name}", ",".join(map(str, cis_line.args))],
                     )
-                    self.fd.write(text)
+                    self.fd.write(f"\t{text}")
                     if cis_line.comment:
                         self.fd.write(f" ; {cis_line.comment}")
                 case AsmComment():
-                    self.fd.write(f"// {cis_line.text}")
+                    self.fd.write(f"\t// {cis_line.text}")
                 case AsmLabel():
                     self.fd.write(f"{cis_line.name}:")
                 case AsmInstruction():
-                    self.fd.write(f"{cis_line.opcode} {cis_line.operands}")
+                    self.fd.write(f"\t{cis_line.opcode} {cis_line.operands}")
                     if cis_line.comment:
                         self.fd.write(f" ; {cis_line.comment}")
                 case AsmSection():
                     text = f".section {get_os_assembler_section(cis_line.section, self.target)}"
-                    self.fd.write(f"{text}")
+                    self.fd.write(f"\t{text}")
                 case AsmRawInstruction():
-                    self.fd.write(f"{cis_line.text}")
+                    self.fd.write(f"\t{cis_line.text}")
 
             self.fd.write("\n")

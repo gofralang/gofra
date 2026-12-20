@@ -34,10 +34,10 @@ def preserve_callee_frame(
     assert local_space_size < (2**12), (
         f"Cannot locate current local frame without relocation, auto relocation is not implemented [lsp: {local_space_size}]"
     )
-    if writer.config.dwarf_emit_cfi:
+    if writer.config.emit_cfi:
         writer.directive("cfi_def_cfa", "sp", 0)
     writer.instruction("sub", f"SP, SP, #{frame_size}")
-    if writer.config.dwarf_emit_cfi:
+    if writer.config.emit_cfi:
         writer.directive("cfi_def_cfa_offset", frame_size)
 
     if local_space_size <= 504:
@@ -49,12 +49,12 @@ def preserve_callee_frame(
 
     fp_offset = frame_size - local_space_size
     lr_offset = frame_size - local_space_size - 8
-    if writer.config.dwarf_emit_cfi:
+    if writer.config.emit_cfi:
         writer.directive("cfi_offset", "x29", -fp_offset)
         writer.directive("cfi_offset", "x30", -lr_offset)
 
     writer.instruction("add", f"X29, SP, #{local_space_size}")
-    if writer.config.dwarf_emit_cfi:
+    if writer.config.emit_cfi:
         writer.directive("cfi_def_cfa_register", "x29")
 
 

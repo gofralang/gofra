@@ -15,7 +15,7 @@ class CodegenConfig:
     # Enables emitting CFI (Call Frame Information)
     # Suitable for x86, ARM architectures
     # allows unwinding, additional debug information
-    dwarf_emit_cfi: bool = field(default=False)
+    emit_cfi: bool = field(default=True)
 
     # Emit DWARF location directives and DIEs (debug information)
     dwarf_emit_locations: bool = field(default=False)

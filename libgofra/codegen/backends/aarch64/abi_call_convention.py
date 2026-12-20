@@ -26,12 +26,12 @@ def aarch64_abi_argument_target_registers(
     abi: AARCH64ABI,
     parameters: Sequence[Type],
 ) -> list[Register | None]:
-    """Allocate (up to 8) integer and (up to 8) FP register names for parameters."""
+    """Allocate (up to 8) integer and (up to 8) FP/GP register names for parameters."""
     targets: list[Register | None] = []
     int_i = 0
     fp_i = 0
     for param_type in parameters:
-        if getattr(param_type, "is_fp", False):
+        if param_type.is_fp:
             if fp_i < len(getattr(abi, "fp_arguments_registers", ())):
                 targets.append(abi.fp_arguments_registers[fp_i])
             else:

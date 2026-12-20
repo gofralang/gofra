@@ -88,7 +88,7 @@ class WASM32CodegenBackend(CodeGeneratorBackend):
         assert target.architecture == "WASM32"
         assert not module.dependencies, "Not implemented"
 
-        if config.dwarf_emit_cfi:
+        if config.emit_cfi:
             diagnostics.report(
                 Diagnostic(
                     code="wasm-no-dwarf-cfi",

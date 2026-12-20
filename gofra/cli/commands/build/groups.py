@@ -153,18 +153,18 @@ def add_codegen_group(parser: ArgumentParser) -> None:
 
     cfi_group = group.add_mutually_exclusive_group()
     cfi_group.add_argument(
-        "--no-dwarf-cfi",
+        "--no-cfi",
         action="store_false",
-        dest="codegen_emit_dwarf_cfi",
-        help="Disable DWARF CFI generation (default: while debug symbols)",
+        dest="codegen_emit_cfi",
+        help="Disable CFI generation (default: while debug symbols)",
     )
     cfi_group.add_argument(
-        "--always-dwarf-cfi",
+        "--always-cfi",
         action="store_true",
-        dest="codegen_emit_dwarf_cfi",
-        help="Always enable DWARF CFI generation (default: while debug symbols)",
+        dest="codegen_emit_cfi",
+        help="Always enable CFI generation (default: while debug symbols)",
     )
-    cfi_group.set_defaults(codegen_emit_dwarf_cfi=None)
+    cfi_group.set_defaults(codegen_emit_cfi=None)
 
     group.add_argument(
         "--no-compiler-comments",

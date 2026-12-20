@@ -117,7 +117,8 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
         if self.dwarf and self.config.dwarf_emit_dies:
             self.dwarf.write_full_dwarf_sections(self.module)
 
-        self.writer.directive("subsections_via_symbols")
+        if self.target.operating_system == "Darwin":
+            self.writer.directive("subsections_via_symbols")
 
         self.writer.full_buffer_flush()
 
