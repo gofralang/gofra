@@ -6,7 +6,6 @@ from libgofra.codegen.abi import AARCH64ABI
 from libgofra.codegen.asm import AssemblyWriter
 from libgofra.codegen.backends.aarch64.frame import restore_callee_frame
 from libgofra.codegen.backends.aarch64.registers import AArch64Register
-from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.lir.register_allocator import RegisterAssignment
 from libgofra.codegen.registers import RegisterClass, VirtualRegister
 from libgofra.diagnostics import InternalCompilerError
@@ -22,6 +21,8 @@ def emit_ret(  # noqa: PLR0913, PLR0917
     alloc_register: RegisterAssignment,
     saved_callee_registers: Sequence[AArch64Register],
     val: VirtualRegister | None,
+    *,
+    preserve_frame: bool,
 ) -> None:
     if val is not None:
         _load_return_value_from_vreg(
@@ -35,7 +36,7 @@ def emit_ret(  # noqa: PLR0913, PLR0917
         # Keep the machine-level entry ABI stable: `_main` always
         # leaves an exit status in X0, even for `void main`.
         writer.instruction("mov", "X0, #0")
-    if is_native_function_has_frame(writer.config, owner_function):
+    if preserve_frame:
         restore_callee_frame(writer, saved_callee_registers)
     writer.instruction("ret", operands="")
 

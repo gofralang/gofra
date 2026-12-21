@@ -6,6 +6,7 @@ from libgofra.codegen.abi import AARCH64ABI
 from libgofra.codegen.asm import AssemblyWriter
 from libgofra.codegen.backends.aarch64.isa.calls import expand_call_arguments
 from libgofra.codegen.backends.aarch64.isa.emit import aarch64_emit_lir_block
+from libgofra.codegen.backends.aarch64.isa.promote import promote_leaf_parameters
 from libgofra.codegen.backends.aarch64.registers import (
     FP_CALLEE_SAVED_POOL,
     FP_CALLER_SAVED_POOL,
@@ -51,6 +52,8 @@ class PlannedLIRBlock:
 class PlannedLIRFunction:
     blocks: list[PlannedLIRBlock]
     callee_saved: set[AArch64Register]
+    promoted_parameters: set[str]
+    requires_frame: bool
 
 
 def aarch64_plan_function_lir(  # noqa: PLR0913, PLR0917
@@ -69,19 +72,36 @@ def aarch64_plan_function_lir(  # noqa: PLR0913, PLR0917
         config=config,
     )
 
+    for block in lir.blocks:
+        block.instructions = expand_call_arguments(block.instructions, abi)
+
+    promotion = promote_leaf_parameters(lir.blocks, function, abi)
+    all_variables_promoted = bool(promotion.promoted) and set(
+        function.variables,
+    ) == promotion.promoted
+    requires_frame = is_native_function_has_frame(
+        writer.config,
+        function,
+    ) and not all_variables_promoted
+
     blocks: list[PlannedLIRBlock] = []
     callee_saved: set[AArch64Register] = set()
     for block in lir.blocks:
-        block.instructions = expand_call_arguments(block.instructions, abi)
         assignment = assign_block_registers(
             block,
             register_file=AARCH64_REGISTER_FILE,
-            use_callee_saved=is_native_function_has_frame(writer.config, function),
+            use_callee_saved=requires_frame,
+            preassigned=promotion.preassigned.get(block.id),
         )
         callee_saved.update(assignment.callee_saved)
         blocks.append(PlannedLIRBlock(block=block, assignment=assignment))
 
-    return PlannedLIRFunction(blocks=blocks, callee_saved=callee_saved)
+    return PlannedLIRFunction(
+        blocks=blocks,
+        callee_saved=callee_saved,
+        promoted_parameters=promotion.promoted,
+        requires_frame=requires_frame,
+    )
 
 
 def aarch64_emit_planned_lir(
@@ -103,5 +123,6 @@ def aarch64_emit_planned_lir(
             abi,
             function,
             saved_callee_registers=tuple(planned.callee_saved),
+            preserve_frame=planned.requires_frame,
             dwarf=dwarf,
         )

@@ -98,6 +98,7 @@ def aarch64_emit_lir_block(  # noqa: PLR0913
     function: Function,
     *,
     saved_callee_registers: Sequence[AArch64Register] = (),
+    preserve_frame: bool = True,
     dwarf: DWARF | None = None,
 ) -> None:
     for label in block.labels:
@@ -111,6 +112,7 @@ def aarch64_emit_lir_block(  # noqa: PLR0913
             function,
             assignment,
             saved_callee_registers=saved_callee_registers,
+            preserve_frame=preserve_frame,
             dwarf=dwarf,
         )
 
@@ -123,17 +125,20 @@ def aarch64_emit_lir_block(  # noqa: PLR0913
             function,
             assignment,
             saved_callee_registers=saved_callee_registers,
+            preserve_frame=preserve_frame,
             dwarf=dwarf,
         )
 
 
-def emit_lir_instr(  # noqa: PLR0913, PLR0917
+def emit_lir_instr(  # noqa: PLR0913
     writer: AssemblyWriter,
     abi: AARCH64ABI,
     ins: LIRInstr,
     owner_function: Function,
     alloc_register: RegisterAssignment,
+    *,
     saved_callee_registers: Sequence[AArch64Register] = (),
+    preserve_frame: bool = True,
     dwarf: DWARF | None = None,
 ) -> None:
     if isinstance(ins, SourceLocation):
@@ -304,6 +309,7 @@ def emit_lir_instr(  # noqa: PLR0913, PLR0917
                 alloc_register,
                 saved_callee_registers,
                 val,
+                preserve_frame=preserve_frame,
             )
 
         # --- Casts ---

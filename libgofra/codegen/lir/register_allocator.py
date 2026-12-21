@@ -54,6 +54,7 @@ def assign_block_registers[R: Register](
     *,
     register_file: RegisterFile[R],
     use_callee_saved: bool = True,
+    preassigned: Mapping[int, R] | None = None,
 ) -> RegisterAssignment[R]:
     instrs = [*block.instructions]
     if block.terminator is not None:
@@ -88,12 +89,19 @@ def assign_block_registers[R: Register](
         )
         for cls in RegisterClass
     }
-    mapping: dict[int, int] = {}
-    cls_of: dict[int, RegisterClass] = {}
+    preassigned = preassigned or {}
+    mapping: dict[int, int] = {
+        index: register.index for index, register in preassigned.items()
+    }
+    cls_of: dict[int, RegisterClass] = {
+        index: register.cls for index, register in preassigned.items()
+    }
     allocated_in_callee: dict[int, bool] = {}
     used_callee_saved: set[R] = set()
 
     def release(v: Register) -> None:
+        if v.index in preassigned:
+            return
         pool = callee_free if allocated_in_callee[v.index] else caller_free
         pool[cls_of[v.index]].append(mapping[v.index])
 

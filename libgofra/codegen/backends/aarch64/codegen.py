@@ -25,7 +25,6 @@ from libgofra.codegen.backends.aarch64.subroutines import (
     function_end_with_epilogue,
 )
 from libgofra.codegen.backends.base import CodeGeneratorBackend
-from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.dwarf.dwarf import DWARF
 from libgofra.codegen.sections import SectionType
@@ -143,7 +142,6 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
 
     Provides an prolog and epilogue.
     """
-    has_frame = is_native_function_has_frame(writer.config, function)
     planned = aarch64_plan_function_lir(
         writer,
         abi,
@@ -152,6 +150,7 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
         function,
         config=config,
     )
+    has_frame = planned.requires_frame
 
     label = mangle_hir_symbol_name(function)
     function_begin_with_prologue(
@@ -159,15 +158,20 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
         abi,
         string_pool,
         name=label,
-        local_variables=function.variables,
+        local_variables=function.variables if has_frame else {},
         # Must be the very same symbol as the emitted label, otherwise
         # the assembler declares a global symbol which is never defined
         # and the real one stays local (e.g not exported from a dylib)
         global_name=label if function.is_public else None,
         preserve_frame=has_frame,
         is_naked=function.attrs.naked,
-        parameters=function.parameter_types,
-        parameter_names=[parameter.name for parameter in function.parameters],
+        parameters=function.parameter_types if has_frame else [],
+        parameter_names=(
+            [parameter.name for parameter in function.parameters]
+            if has_frame
+            else []
+        ),
+        promoted_parameters=planned.promoted_parameters,
         saved_callee_registers=tuple(planned.callee_saved),
         dwarf=dwarf,
         dwarf_function=function,

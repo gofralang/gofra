@@ -29,7 +29,7 @@ from .stack_local_initializer import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
     from libgofra.codegen.abi import AARCH64ABI
     from libgofra.codegen.asm import AssemblyWriter
@@ -52,6 +52,7 @@ def function_begin_with_prologue(  # noqa: PLR0913
     local_variables: Mapping[str, Variable[Type]],
     parameters: Sequence[Type],
     parameter_names: Sequence[str] | None = None,
+    promoted_parameters: Collection[str] = (),
     saved_callee_registers: Sequence[AArch64Register] = (),
     dwarf: DWARF | None,
     dwarf_function: Function | None,
@@ -91,6 +92,7 @@ def function_begin_with_prologue(  # noqa: PLR0913
         local_variables,
         abi,
         is_naked=is_naked,
+        promoted_parameters=promoted_parameters,
     )
     _emit_local_initializers(writer, local_variables, string_pool)
 
@@ -158,6 +160,7 @@ def _emit_parameters_into_frame(  # noqa: PLR0913
     abi: AARCH64ABI,
     *,
     is_naked: bool,
+    promoted_parameters: Collection[str] = (),
 ) -> None:
     """Store incoming parameters directly into their local variable slots.
 
@@ -186,6 +189,9 @@ def _emit_parameters_into_frame(  # noqa: PLR0913
         param_sources,
         strict=True,
     ):
+        if name in promoted_parameters:
+            # Value lives in its ABI register (leaf promotion), no frame slot.
+            continue
         if name == "_":
             # There is no local variable for a wildcard parameter to store into.
             if src is None:
