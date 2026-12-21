@@ -1,91 +1,24 @@
-from dataclasses import dataclass
-from typing import IO, Literal, Protocol
+"""Buffered assembly writer shared by native codegen backends."""
 
+from typing import IO, Protocol
+
+from libgofra.codegen.asm.model import (
+    AsmComment,
+    AsmDirective,
+    AsmInstruction,
+    AsmLabel,
+    AsmLine,
+    AsmRawInstruction,
+    AsmSection,
+)
 from libgofra.codegen.config import CodegenConfig
-from libgofra.codegen.sections._factory import SectionType, get_os_assembler_section
+from libgofra.codegen.sections import SectionType, get_os_assembler_section
 from libgofra.targets.target import Target
 
 
-@dataclass(frozen=False, slots=True)
-class AsmInstruction:
-    opcode: str
-    operands: str
-    comment: str | None = None
+class AssemblyWriter(Protocol):
+    """Minimal interface for emitting textual assembly."""
 
-
-@dataclass(frozen=False, slots=True)
-class AsmRawInstruction:
-    text: str
-
-
-@dataclass(frozen=False, slots=True)
-class AsmLabel:
-    name: str
-
-
-@dataclass(frozen=False, slots=True)
-class AsmComment:
-    text: str
-
-
-@dataclass(frozen=False, slots=True)
-class AsmDirective:
-    name: str
-    args: tuple[str | int, ...] = ()
-    comment: str | None = None
-
-
-@dataclass(frozen=False, slots=True)
-class AsmSection:
-    section: SectionType
-
-
-type AsmLine = (
-    AsmInstruction
-    | AsmLabel
-    | AsmComment
-    | AsmDirective
-    | AsmSection
-    | AsmRawInstruction
-)
-
-
-type SYM_SECT_DIRECTIVES = Literal[
-    "zero",
-    "byte",
-    "short",
-    "quad",
-    "word",
-    "half",
-    "ascii",
-    "asciz",
-    "long",
-    "space",
-    "fill",
-]
-type DIRECTIVES = (
-    SYM_SECT_DIRECTIVES
-    | Literal[
-        "p2align",
-        "align",
-        "balign",
-        "globl",
-        "file",
-        "loc",
-        "cfi_startproc",
-        "cfi_endproc",
-        "cfi_def_cfa_offset",
-        "cfi_def_cfa",
-        "cfi_offset",
-        "set",
-        "cfi_def_cfa_register",
-        "subsections_via_symbols",
-        "build_version",
-    ]
-)
-
-
-class WriterProtocol(Protocol):
     config: CodegenConfig
 
     def section(self, section: SectionType) -> None: ...
@@ -95,28 +28,20 @@ class WriterProtocol(Protocol):
 
     def directive(
         self,
-        directive: DIRECTIVES,
+        directive: str,
         *args: str | int,
+        comment: str | None = None,
     ) -> None: ...
 
     def instruction(self, opcode: str, operands: str) -> None: ...
     def raw_instruction(self, text: str) -> None: ...
 
-    def sym_sect_directive(
-        self,
-        directive: SYM_SECT_DIRECTIVES,
-        *args: str | int,
-        comment: str | None = None,
-    ) -> None: ...
 
-    def dwarf_loc_directive(self, n: int, line: int, col: int) -> None:
-        return self.directive("loc", " ".join(map(str, [n, line, col])))
+class BufferedAssemblyWriter(AssemblyWriter):
+    """Collect assembly lines and render them for the target assembler."""
 
-
-class AARCH64BufferedWriterImplementation(WriterProtocol):
     buffer: list[AsmLine]
     config: CodegenConfig
-
     target: Target
 
     def __init__(
@@ -136,11 +61,14 @@ class AARCH64BufferedWriterImplementation(WriterProtocol):
     def comment(self, line: str) -> None:
         if self.config.no_compiler_comments:
             return
-        assert isinstance(self.buffer[-1], (AsmDirective, AsmInstruction)), self.buffer[
-            -1
-        ]
-        assert self.buffer[-1].comment is None
-        self.buffer[-1].comment = line
+        if not self.buffer:
+            self.buffer.append(AsmComment(text=line))
+            return
+        last = self.buffer[-1]
+        if isinstance(last, (AsmDirective, AsmInstruction)) and last.comment is None:
+            last.comment = line
+            return
+        self.buffer.append(AsmComment(text=line))
 
     def comment_eol(self, line: str) -> None:
         if self.config.no_compiler_comments:
@@ -153,7 +81,7 @@ class AARCH64BufferedWriterImplementation(WriterProtocol):
 
     def directive(
         self,
-        directive: DIRECTIVES,
+        directive: str,
         *args: str | int,
         comment: str | None = None,
     ) -> None:
@@ -165,15 +93,7 @@ class AARCH64BufferedWriterImplementation(WriterProtocol):
     def raw_instruction(self, text: str) -> None:
         self.buffer.append(AsmRawInstruction(text=text))
 
-    def sym_sect_directive(
-        self,
-        directive: SYM_SECT_DIRECTIVES,
-        *args: str | int,
-        comment: str | None = None,
-    ) -> None:
-        self.directive(directive, *args, comment=comment)
-
-    def full_buffer_flush(self) -> None:
+    def flush(self) -> None:
         for cis_line in self.buffer:
             match cis_line:
                 case AsmDirective():

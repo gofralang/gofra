@@ -1,7 +1,7 @@
 from libgofra.codegen.abi import AARCH64ABI
+from libgofra.codegen.asm import AssemblyWriter
 from libgofra.codegen.backends.aarch64.registers import X0, X1
 from libgofra.codegen.backends.aarch64.svc_syscall import ipc_aarch64_syscall
-from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.dwarf.dwarf import DWARF
@@ -23,7 +23,7 @@ AARCH64_MACOS_EPILOGUE_EXIT_SYSCALL_NUMBER = 1
 
 
 def aarch64_program_entry_point(  # noqa: PLR0913, PLR0917
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     string_pool: StringPool,
     system_entry_point_name: str,
@@ -82,7 +82,7 @@ def aarch64_program_entry_point(  # noqa: PLR0913, PLR0917
 
 
 def _darwin_sys_exit_epilogue(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     entry_point: Function,
 ) -> None:

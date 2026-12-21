@@ -4,9 +4,8 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
-from libgofra.codegen.registers import Register, VirtualRegister
-
 if TYPE_CHECKING:
+    from libgofra.codegen.registers import Register, VirtualRegister
     from libgofra.lexer.tokens import TokenLocation
     from libgofra.types._base import Type
 

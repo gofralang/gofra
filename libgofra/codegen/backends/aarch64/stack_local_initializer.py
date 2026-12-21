@@ -20,7 +20,7 @@ from libgofra.codegen.common.initializer import (
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from libgofra.codegen.backends.aarch64.writer import WriterProtocol
+    from libgofra.codegen.asm import AssemblyWriter
     from libgofra.codegen.common.string_pool import StringPool
     from libgofra.hir.variable import Variable
     from libgofra.types._base import Type
@@ -30,7 +30,7 @@ VERBOSE_INITIALIZER_PLAN = True
 
 
 def write_function_local_stack_variables_initializer(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     string_pool: StringPool,
     *,
     local_variables: Mapping[str, Variable[Type]],
@@ -54,7 +54,7 @@ def write_function_local_stack_variables_initializer(
 
 
 def _apply_initializer_plan(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     string_pool: StringPool,
     plan: tuple[InitializerStorePlan, ...],
     base_offset: int,
@@ -99,7 +99,7 @@ def _apply_initializer_plan(
 
 
 def _set_local_numeric_var_immediate(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     value: int,
     size_in_bytes: int,
     offset: int,

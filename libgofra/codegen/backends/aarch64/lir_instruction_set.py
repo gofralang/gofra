@@ -1,6 +1,7 @@
 from typing import assert_never
 
 from libgofra.codegen.abi import AARCH64ABI
+from libgofra.codegen.asm import AssemblyWriter
 from libgofra.codegen.backends.aarch64.abi_call_convention import (
     aarch64_abi_argument_target_registers,
 )
@@ -20,7 +21,6 @@ from libgofra.codegen.backends.aarch64.registers import (
     X16,
     AArch64Register,
 )
-from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.config import CodegenConfig
@@ -81,7 +81,7 @@ from libgofra.types.primitive.floats import F32Type
 
 
 def aarch64_function_instruction_set_via_lir(  # noqa: PLR0913, PLR0917
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     string_pool: StringPool,
     program: Module,
@@ -195,7 +195,7 @@ def _emit_argument_setup(
 
 
 def aarch64_emit_lir_block(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     block: LIRBlock,
     abi: AARCH64ABI,
     function: Function,
@@ -228,7 +228,7 @@ SCRATCH_REGISTER = X16
 
 
 def emit_lir_instr(  # noqa: PLR0913, PLR0917
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     ins: LIRInstr,
     owner_function: Function,
@@ -490,7 +490,7 @@ def emit_lir_instr(  # noqa: PLR0913, PLR0917
 
 
 def _emit_arith(  # noqa: PLR0913, PLR0917
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     gp_op: str,
     fp_op: str,
     dst: AArch64Register,
@@ -508,7 +508,7 @@ def _emit_arith(  # noqa: PLR0913, PLR0917
 
 
 def _emit_mod(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     dst: AArch64Register,
     a: AArch64Register,
     b: AArch64Register,
@@ -520,7 +520,7 @@ def _emit_mod(
 
 
 def _emit_cmp(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     op: CmpOp,
     dst: AArch64Register,
     a: AArch64Register,
@@ -538,7 +538,7 @@ def _emit_cmp(
 
 
 def _emit_load(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     dst: AArch64Register,
     base: AArch64Register,
     offset: int,
@@ -555,7 +555,7 @@ def _emit_load(
 
 
 def _emit_store(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     base: AArch64Register,
     val: AArch64Register,
     offset: int,
@@ -572,7 +572,7 @@ def _emit_store(
 
 
 def _emit_mov_imm(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     dst: AArch64Register,
     imm: int,
     cls: RegisterClass,
@@ -590,7 +590,7 @@ def _emit_mov_imm(
 
 
 def _emit_cast_extend(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     dst: AArch64Register,
     src: AArch64Register,
     size: int,
@@ -616,7 +616,7 @@ def _emit_cast_extend(
 
 
 def _emit_cast_truncate(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     dst: AArch64Register,
     src: AArch64Register,
     size: int,
@@ -637,7 +637,7 @@ def _emit_cast_truncate(
 
 
 def _emit_syscall(  # noqa: PLR0913, PLR0917
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     dst: VirtualRegister | None,
     args: tuple[VirtualRegister, ...],
@@ -660,7 +660,7 @@ def _emit_syscall(  # noqa: PLR0913, PLR0917
 
 
 def _emit_call(  # noqa: PLR0913
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     *,
     name: str,
@@ -685,7 +685,7 @@ def _emit_call(  # noqa: PLR0913
 
 
 def _emit_call_indirect(  # noqa: PLR0913
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     *,
     ptr: VirtualRegister,
@@ -710,7 +710,7 @@ def _emit_call_indirect(  # noqa: PLR0913
 
 
 def _move_retval_to_vreg(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     retval: VirtualRegister,
     return_type: Type,
@@ -751,7 +751,7 @@ _CMP = {
 
 
 def _load_return_value_from_vreg(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     *,
     retval: VirtualRegister,

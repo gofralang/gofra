@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from libgofra.codegen.abi import AARCH64ABI
-    from libgofra.codegen.backends.aarch64.writer import WriterProtocol
+    from libgofra.codegen.asm import AssemblyWriter
     from libgofra.codegen.common.string_pool import StringPool
     from libgofra.codegen.dwarf.dwarf import DWARF
     from libgofra.hir.function import Function
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
 
 def function_begin_with_prologue(  # noqa: PLR0913
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     string_pool: StringPool,
     *,
@@ -90,7 +90,7 @@ def function_begin_with_prologue(  # noqa: PLR0913
 
 
 def function_return(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     *,
     has_preserved_frame: bool = True,
@@ -111,7 +111,7 @@ def function_return(
 
 
 def function_end_with_epilogue(  # noqa: PLR0913
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     *,
     has_preserved_frame: bool,
@@ -145,7 +145,7 @@ def function_end_with_epilogue(  # noqa: PLR0913
 
 
 def _emit_parameters_into_frame(  # noqa: PLR0913
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     parameters: Sequence[Type],
     parameter_names: Sequence[str],
     local_variables: Mapping[str, Variable[Type]],
@@ -229,7 +229,7 @@ def _emit_parameters_into_frame(  # noqa: PLR0913
 
 
 def _store_register_into_frame_slot(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     *,
     source: AArch64Register,
     offset: int,
@@ -259,7 +259,7 @@ def _store_register_into_frame_slot(
 
 
 def _emit_local_initializers(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     local_variables: Mapping[str, Variable[Type]],
     string_pool: StringPool,
 ) -> None:
@@ -274,7 +274,7 @@ def _emit_local_initializers(
 
 
 def _emit_frame_prologue(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     local_variables: Mapping[str, Variable[Type]],
     *,
     preserve_frame: bool,
@@ -301,7 +301,7 @@ def _emit_dwarf_prologue(
 
 
 def _emit_header(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     label_name: str,
     exported_name: str | None,
     alignment_bytes: int | None,
@@ -324,7 +324,7 @@ def _emit_header(
 
 
 def _emit_alignment(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     alignment_bytes: int | None,
 ) -> None:
     """Emit directive for function symbol to align by specified amount in bytes.

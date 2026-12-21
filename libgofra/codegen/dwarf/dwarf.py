@@ -3,7 +3,7 @@
 from collections.abc import MutableMapping, MutableSequence
 from pathlib import Path
 
-from libgofra.codegen.backends.aarch64.writer import WriterProtocol
+from libgofra.codegen.asm import AssemblyWriter
 from libgofra.codegen.dwarf.abbreviations import (
     DWARF_BASE_TYPE_ABBREVIATION,
     DWARF_COMPILE_UNIT_ABBREVIATION,
@@ -48,7 +48,7 @@ class DWARF(DWARFFieldWriter):
     file_table: MutableMapping[Path, int]
     strings: DWARFStringPool
 
-    writer: WriterProtocol
+    writer: AssemblyWriter
 
     _t_abbrev_compilation_unit = 1
     _t_abbrev_subprogram: int = 2
@@ -73,7 +73,8 @@ class DWARF(DWARFFieldWriter):
         assert location.filepath, (
             "Cannot trace source location: not a source code origin"
         )
-        self.writer.dwarf_loc_directive(
+        self.writer.directive(
+            "loc",
             self.trace_source_filepath(location.filepath),
             location.line_number + 1,
             location.col_number + 1,
@@ -92,7 +93,7 @@ class DWARF(DWARFFieldWriter):
         self._write_info_section(module)
         self._write_string_pool()
 
-    def __init__(self, writer: "WriterProtocol", unit_path: Path) -> None:
+    def __init__(self, writer: "AssemblyWriter", unit_path: Path) -> None:
         self.unit_path = unit_path.absolute()
 
         self.writer = writer

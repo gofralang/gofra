@@ -1,12 +1,12 @@
-from libgofra.codegen.backends.aarch64.writer import (
-    AARCH64BufferedWriterImplementation,
+from libgofra.codegen.asm import (
     AsmComment,
     AsmInstruction,
     AsmLine,
+    BufferedAssemblyWriter,
 )
 
 
-def peephole_isa_optimizer_pass(writer: AARCH64BufferedWriterImplementation) -> None:
+def peephole_isa_optimizer_pass(writer: BufferedAssemblyWriter) -> None:
     optimized: list[AsmLine] = []
 
     idx = 0

@@ -11,14 +11,14 @@ from libgofra.codegen.sections._factory import SectionType
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from libgofra.codegen.backends.aarch64.writer import WriterProtocol
+    from libgofra.codegen.asm import AssemblyWriter
     from libgofra.codegen.common.string_pool import StringPool
     from libgofra.hir.variable import Variable
     from libgofra.types._base import Type
 
 
 def write_initialized_data_section(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     strings: StringPool,
     variables: Mapping[str, Variable[Type]],
 ) -> None:
@@ -58,12 +58,12 @@ def write_initialized_data_section(
         decoded_string = data.encode().decode("unicode_escape")
         length = len(decoded_string)
         writer.label(name)
-        writer.sym_sect_directive("quad", f"{name}d")
-        writer.sym_sect_directive("quad", length)
+        writer.directive("quad", f"{name}d")
+        writer.directive("quad", length)
 
 
 def _write_static_segment_variable_initializer(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     variable: Variable[Type],
     string_pool: StringPool,
 ) -> None:
@@ -84,24 +84,24 @@ def _write_static_segment_variable_initializer(
     current_offset = 0
     for store in plan:
         if store.offset > current_offset:
-            writer.sym_sect_directive("zero", store.offset - current_offset)
+            writer.directive("zero", store.offset - current_offset)
             current_offset = store.offset
 
         match store.kind:
             case "int":
                 ddd = _ddd_for_size(store.size)
                 assert store.int_value is not None
-                writer.sym_sect_directive(ddd, store.int_value)
+                writer.directive(ddd, store.int_value)
                 current_offset += store.size
             case "string_ptr":
                 assert store.string_value is not None
-                writer.sym_sect_directive("quad", string_pool.add(store.string_value))
+                writer.directive("quad", string_pool.add(store.string_value))
                 current_offset += store.size
             case "padding":
-                writer.sym_sect_directive("zero", store.size)
+                writer.directive("zero", store.size)
                 current_offset += store.size
             case "fill":
-                writer.sym_sect_directive(
+                writer.directive(
                     "fill",
                     store.fill_count,
                     store.size,
@@ -113,7 +113,7 @@ def _write_static_segment_variable_initializer(
                 assert_never(store.kind)
 
     if current_offset < type_size:
-        writer.sym_sect_directive("zero", type_size - current_offset)
+        writer.directive("zero", type_size - current_offset)
 
 
 def _ddd_for_size(size_in_bytes: int) -> Literal["byte", "short", "word", "quad"]:

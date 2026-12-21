@@ -11,14 +11,14 @@ from libgofra.codegen.backends.aarch64.sections import (
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from libgofra.codegen.backends.aarch64.writer import WriterProtocol
+    from libgofra.codegen.asm import AssemblyWriter
     from libgofra.codegen.common.string_pool import StringPool
     from libgofra.hir.variable import Variable
     from libgofra.types._base import Type
 
 
 def aarch64_data_section(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     strings: StringPool,
     variables: Mapping[str, Variable[Type]],
 ) -> None:
@@ -31,7 +31,7 @@ def aarch64_data_section(
 
 
 def initialize_static_data_section(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     static_strings: StringPool,
     static_variables: Mapping[str, Variable[Type]],
 ) -> None:

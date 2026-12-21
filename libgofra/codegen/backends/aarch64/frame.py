@@ -1,5 +1,6 @@
 from collections.abc import Mapping
 
+from libgofra.codegen.asm import AssemblyWriter
 from libgofra.codegen.backends.aarch64.primitive_instructions import (
     push_register_onto_stack,
 )
@@ -24,7 +25,6 @@ from libgofra.codegen.backends.aarch64.registers import (
     X27,
     X28,
 )
-from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.common.frame import build_local_variables_frame_offsets
 from libgofra.hir.variable import Variable
 from libgofra.types._base import Type
@@ -38,7 +38,7 @@ CALLEE_SAVED_REGISTERS_SPACE = (10 + 8) * 8
 
 
 def preserve_callee_frame(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     local_space_size: int,
 ) -> None:
     """Save callee LR and FP registers on stack as frame head.
@@ -94,7 +94,7 @@ def preserve_callee_frame(
         writer.directive("cfi_def_cfa_register", "x29")
 
 
-def _save_callee_saved_registers(writer: WriterProtocol) -> None:
+def _save_callee_saved_registers(writer: AssemblyWriter) -> None:
     for index, (a, b) in enumerate(
         ((X19, X20), (X21, X22), (X23, X24), (X25, X26), (X27, X28)),
     ):
@@ -105,7 +105,7 @@ def _save_callee_saved_registers(writer: WriterProtocol) -> None:
         writer.instruction("stp", f"{a}, {b}, [SP, #{80 + index * 16}]")
 
 
-def _restore_callee_saved_registers(writer: WriterProtocol) -> None:
+def _restore_callee_saved_registers(writer: AssemblyWriter) -> None:
     for index, (a, b) in enumerate(
         ((X19, X20), (X21, X22), (X23, X24), (X25, X26), (X27, X28)),
     ):
@@ -116,7 +116,7 @@ def _restore_callee_saved_registers(writer: WriterProtocol) -> None:
         writer.instruction("ldp", f"{a}, {b}, [SP, #{80 + index * 16}]")
 
 
-def restore_callee_frame(writer: WriterProtocol) -> None:
+def restore_callee_frame(writer: AssemblyWriter) -> None:
     """Restore preserved by callee frame.
 
     Read more in: `preserve_callee_frame`
@@ -128,7 +128,7 @@ def restore_callee_frame(writer: WriterProtocol) -> None:
 
 
 def push_local_variable_address_from_frame_offset(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     local_variables: Mapping[str, Variable[Type]],
     local_variable: str,
 ) -> None:

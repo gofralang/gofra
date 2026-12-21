@@ -6,6 +6,10 @@ from typing import IO, TYPE_CHECKING, override
 
 from libgofra.codegen.abi import AARCH64ABI
 from libgofra.codegen.abi.getter import get_aarch64_abi
+from libgofra.codegen.asm import (
+    AssemblyWriter,
+    BufferedAssemblyWriter,
+)
 from libgofra.codegen.backends.aarch64.executable_entry_point import (
     aarch64_program_entry_point,
 )
@@ -21,10 +25,6 @@ from libgofra.codegen.backends.aarch64.static_data_section import (
 from libgofra.codegen.backends.aarch64.subroutines import (
     function_begin_with_prologue,
     function_end_with_epilogue,
-)
-from libgofra.codegen.backends.aarch64.writer import (
-    AARCH64BufferedWriterImplementation,
-    WriterProtocol,
 )
 from libgofra.codegen.backends.base import CodeGeneratorBackend
 from libgofra.codegen.common.frame import is_native_function_has_frame
@@ -58,7 +58,7 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
     ) -> None:
         super().__init__(target, module, fd, diagnostics, config)
 
-        self.writer = AARCH64BufferedWriterImplementation(
+        self.writer = BufferedAssemblyWriter(
             fd,
             config,
             target,
@@ -116,7 +116,7 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
         if self.target.operating_system == "Darwin":
             self.writer.directive("subsections_via_symbols")
 
-        self.writer.full_buffer_flush()
+        self.writer.flush()
 
     def _emit_build_version(self) -> None:
         if self.target.operating_system != "Darwin":
@@ -143,7 +143,7 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
 
 
 def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     string_pool: StringPool,
     module: Module,

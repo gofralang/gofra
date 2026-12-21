@@ -15,7 +15,6 @@ from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.sections._factory import SectionType
-from libgofra.diagnostics import Diagnostics, InternalCompilerError
 from libgofra.hir.function import Visibility
 from libgofra.hir.operator import (
     FunctionCallOperand,
@@ -55,6 +54,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from libgofra.codegen.config import CodegenConfig
+    from libgofra.diagnostics import Diagnostics
     from libgofra.hir.function import Function
     from libgofra.hir.module import Module
     from libgofra.targets.target import Target

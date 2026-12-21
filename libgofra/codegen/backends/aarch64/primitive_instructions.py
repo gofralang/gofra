@@ -15,18 +15,17 @@ from .registers import (
     SP,
     X0,
     X1,
-    X16,
     XZR,
     AArch64Register,
 )
 
 if TYPE_CHECKING:
-    from libgofra.codegen.backends.aarch64.writer import WriterProtocol
+    from libgofra.codegen.asm import AssemblyWriter
     from libgofra.codegen.registers import Register
 
 
 def drop_stack_slots(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     *,
     slots_count: int,
     slot_size: int = AARCH64_STACK_ALIGNMENT,
@@ -46,7 +45,7 @@ def drop_stack_slots(
 
 
 def pop_cells_from_stack_into_registers(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     *registers: Register,
 ) -> None:
     """Pop cells from stack and store into given registers.
@@ -65,7 +64,7 @@ def pop_cells_from_stack_into_registers(
 
 
 def push_register_onto_stack(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     register: Register,
 ) -> None:
     """Store given register onto stack under current stack pointer."""
@@ -73,7 +72,7 @@ def push_register_onto_stack(
 
 
 def store_integer_into_register(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     register: Register,
     value: int,
 ) -> None:
@@ -81,12 +80,12 @@ def store_integer_into_register(
     writer.instruction("mov", f"{register}, #{value}")
 
 
-def push_float_onto_stack(writer: WriterProtocol, value: float) -> None:
+def push_float_onto_stack(writer: AssemblyWriter, value: float) -> None:
     push_integer_onto_stack(writer, float_to_bits(value))
 
 
 def push_integer_onto_stack(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     value: int,
 ) -> None:
     """Push given integer onto stack with auto shifting less-significant bytes.
@@ -97,7 +96,7 @@ def push_integer_onto_stack(
     push_register_onto_stack(writer, register=X0)
 
 
-def mov_imm_to_reg(writer: WriterProtocol, reg: AArch64Register, value: int) -> None:
+def mov_imm_to_reg(writer: AssemblyWriter, reg: AArch64Register, value: int) -> None:
     assert value <= AARCH64_DOUBLE_WORD_BITS
 
     assert reg.cls == RegisterClass.GP
@@ -133,7 +132,7 @@ def mov_imm_to_reg(writer: WriterProtocol, reg: AArch64Register, value: int) -> 
 
 
 def load_memory_from_stack_arguments(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     *,
     size_in_bytes: int,
 ) -> None:
@@ -160,7 +159,7 @@ def load_memory_from_stack_arguments(
 
 
 def store_into_memory_from_stack_arguments(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     *,
     size_in_bytes: int,
 ) -> None:
@@ -185,7 +184,7 @@ def store_into_memory_from_stack_arguments(
 
 
 def perform_operation_onto_stack(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     operation: OperatorType,
     *,
     is_fp: bool = False,
@@ -354,7 +353,7 @@ def perform_operation_onto_stack(
 
 
 def jump_to_subroutine(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     label: str,
 ) -> None:
     """Jump (branch) to subroutine with given label. Does not do PAC."""
@@ -363,7 +362,7 @@ def jump_to_subroutine(
 
 
 def compare_registers_boolean(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     register_a: Register,
     register_b_or_immediate: Register | int,
     register: Register,
@@ -392,7 +391,7 @@ class AddressingMode(Enum):
 
 
 def get_address_of_label(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     destination: Register,
     label: str,
     *,

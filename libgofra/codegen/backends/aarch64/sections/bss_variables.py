@@ -12,13 +12,13 @@ from libgofra.codegen.sections._factory import SectionType
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from libgofra.codegen.backends.aarch64.writer import WriterProtocol
+    from libgofra.codegen.asm import AssemblyWriter
     from libgofra.hir.variable import Variable
     from libgofra.types._base import Type
 
 
 def write_uninitialized_data_section(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     variables: Mapping[str, Variable[Type]],
 ) -> None:
     """Emit the BSS section for variables without initial values."""
@@ -37,4 +37,4 @@ def write_uninitialized_data_section(
             writer.directive("globl", symbol.label)
 
         writer.label(symbol.label)
-        writer.sym_sect_directive("space", symbol.size)
+        writer.directive("space", symbol.size)

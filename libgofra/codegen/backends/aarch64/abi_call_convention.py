@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Literal
 
 from libgofra.codegen.abi import AARCH64ABI
+from libgofra.codegen.asm import AssemblyWriter
 from libgofra.codegen.backends.aarch64.primitive_instructions import (
     drop_stack_slots,
     jump_to_subroutine,
@@ -16,7 +17,6 @@ from libgofra.codegen.backends.aarch64.registers import (
     W0,
     X0,
 )
-from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.registers import Register
 from libgofra.types._base import Type
 from libgofra.types.primitive.floats import F32Type
@@ -47,7 +47,7 @@ def aarch64_abi_argument_target_registers(
 
 
 def function_abi_call_by_symbol(  # noqa: PLR0913
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     *,
     name: str,
@@ -80,7 +80,7 @@ def function_abi_call_by_symbol(  # noqa: PLR0913
 
 def load_return_value_from_stack_into_abi_registers(
     abi: AARCH64ABI,
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     t: Type,
 ) -> None:
     """Emit code that prepares return value by acquiring it from stack and storing into ABI return value register."""
@@ -128,7 +128,7 @@ def load_return_value_from_stack_into_abi_registers(
 
 
 def _load_arguments_for_abi_call_into_registers_from_stack(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     parameters: Sequence[Type],
 ) -> None:
@@ -172,7 +172,7 @@ def _load_arguments_for_abi_call_into_registers_from_stack(
 
 
 def _load_return_value_from_abi_registers_into_stack(
-    writer: WriterProtocol,
+    writer: AssemblyWriter,
     abi: AARCH64ABI,
     t: Type,
 ) -> None:
