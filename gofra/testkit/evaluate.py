@@ -16,9 +16,11 @@ from libgofra.assembler import assemble_object_files
 from libgofra.codegen.generator import codegen_generate_code
 from libgofra.config.model import CacheConfig, Config
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
+from libgofra.driver.incremental import get_module_hash
 from libgofra.driver.permissions import apply_file_executable_permissions
 from libgofra.features.flags import FeatureFlags
 from libgofra.frontend.modules.loader import load_module_graph
+from libgofra.frontend.runtime_entry import inject_runtime_entry
 from libgofra.hir.module import Module
 from libgofra.lexer.tokens import TokenType
 from libgofra.linker.config import LinkerConfig
@@ -63,27 +65,41 @@ def toolchain_assemble_executable(
     config: Config,
 ) -> Path:
     artifact_path = cache_directory / f"{path.with_suffix('').name}"
-    artifact_object_file = artifact_path.with_suffix(".o")
-    artifact_assembly_file = artifact_path.with_suffix(".s")
+    object_files: list[Path] = []
 
-    diagnostics = codegen_generate_code(
-        artifact_assembly_file,
-        module,
-        target=config.target,
-        config=config.codegen,
-    )  # TODO(@kirillzhosul): no warnings
-    if diagnostics.has_errors:
-        raise FatalError(diagnostics.errors[0])
-    for d in diagnostics:
-        render_diagnostic_to_cli(d)
-    assemble_object_files(
-        file_pairs=[(artifact_assembly_file, artifact_object_file)],
-        config=config,
-    )
+    for current in module.visit_dependencies(include_self=True):
+        if current is module:
+            assembly_file = artifact_path.with_suffix(".s")
+            object_file = artifact_path.with_suffix(".o")
+        else:
+            # Keep dependency artifacts unique per test case: testkit runs
+            # cases in parallel and they share the cache directory.
+            module_artifact = cache_directory / (
+                f"{artifact_path.name}${get_module_hash(current)}"
+            )
+            assembly_file = module_artifact.with_suffix(".s")
+            object_file = module_artifact.with_suffix(".o")
+
+        diagnostics = codegen_generate_code(
+            assembly_file,
+            current,
+            target=config.target,
+            config=config.codegen,
+        )  # TODO(@kirillzhosul): no warnings
+        if diagnostics.has_errors:
+            raise FatalError(diagnostics.errors[0])
+        for d in diagnostics:
+            render_diagnostic_to_cli(d)
+
+        assemble_object_files(
+            file_pairs=[(assembly_file, object_file)],
+            config=config,
+        )
+        object_files.append(object_file)
 
     # TODO(@kirillzhosul): calls internally to xcrun for each, and no logging conf
     link_object_files(
-        objects=[artifact_object_file],
+        objects=object_files,
         output=artifact_path,
         output_format=LinkerOutputFormat.EXECUTABLE,
         config=config,
@@ -121,23 +137,33 @@ def evaluate_test_case(
         if diagnostics.has_errors:
             raise FatalError(diagnostics.errors[0])  # noqa: TRY301
 
-        assert not module.dependencies, "not implemented"
-
-        diagnostics = perform_semantic_validation(
+        inject_runtime_entry(
             module,
-            is_executable=True,
-            entry_point_name="main",
+            args.include_paths,
+            macros=macros,
+            config=config,
+            diagnostics=diagnostics,
         )
         if diagnostics.has_errors:
             raise FatalError(diagnostics.errors[0])  # noqa: TRY301
-        for d in diagnostics:
-            render_diagnostic_to_cli(d)
 
-        # TODO(@kirillzhosul): proper on lint warning
-        validate_type_safety(
-            module,
-            on_lint_warning=None,
-        )
+        modules = list(module.visit_dependencies(include_self=True))
+        for current in modules:
+            diagnostics = perform_semantic_validation(
+                current,
+                is_executable=current is module,
+                entry_point_name="main",
+            )
+            if diagnostics.has_errors:
+                raise FatalError(diagnostics.errors[0])  # noqa: TRY301
+            for d in diagnostics:
+                render_diagnostic_to_cli(d)
+
+            # TODO(@kirillzhosul): proper on lint warning
+            validate_type_safety(
+                current,
+                on_lint_warning=None,
+            )
 
         runner = LintRunner(
             registry=get_default_registry(),
@@ -150,8 +176,9 @@ def evaluate_test_case(
         pipeline = create_optimizer_pipeline(
             config=build_default_optimizer_config_from_level(level=opt_level),
         )
-        for optimizer_pass, _ in pipeline:
-            optimizer_pass(module)
+        for current in modules:
+            for optimizer_pass, _ in pipeline:
+                optimizer_pass(current)
 
         artifact_path = toolchain_assemble_executable(
             path,

@@ -352,15 +352,6 @@ def perform_operation_onto_stack(
 # TODO: `csel` for branchless?
 
 
-def jump_to_subroutine(
-    writer: AssemblyWriter,
-    label: str,
-) -> None:
-    """Jump (branch) to subroutine with given label. Does not do PAC."""
-    assert label
-    writer.instruction("bl", label)
-
-
 def compare_registers_boolean(
     writer: AssemblyWriter,
     register_a: Register,

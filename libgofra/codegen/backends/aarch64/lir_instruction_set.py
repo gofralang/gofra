@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import assert_never
 
 from libgofra.codegen.abi import AARCH64ABI
@@ -80,16 +82,27 @@ from libgofra.types import Type
 from libgofra.types.primitive.floats import F32Type
 
 
-def aarch64_function_instruction_set_via_lir(  # noqa: PLR0913, PLR0917
+@dataclass(slots=True)
+class PlannedLIRBlock:
+    block: LIRBlock
+    assignment: RegisterAssignment
+
+
+@dataclass(slots=True)
+class PlannedLIRFunction:
+    blocks: list[PlannedLIRBlock]
+    callee_saved: set[AArch64Register]
+
+
+def aarch64_plan_function_lir(  # noqa: PLR0913, PLR0917
     writer: AssemblyWriter,
     abi: AARCH64ABI,
     string_pool: StringPool,
     program: Module,
     function: Function,
     config: CodegenConfig,
-    dwarf: DWARF | None = None,
-) -> None:
-    """Write executable instructions from given operators."""
+) -> PlannedLIRFunction:
+    """Lower a function and assign registers before emitting its prologue."""
     lir = lower_hir_to_lir(
         function=function,
         module=program,
@@ -97,12 +110,40 @@ def aarch64_function_instruction_set_via_lir(  # noqa: PLR0913, PLR0917
         config=config,
     )
 
+    blocks: list[PlannedLIRBlock] = []
+    callee_saved: set[AArch64Register] = set()
+    for block in lir.blocks:
+        block.instructions = _expand_call_arguments(block.instructions, abi)
+        assignment = assign_block_registers(
+            block,
+            use_callee_saved=is_native_function_has_frame(writer.config, function),
+        )
+        callee_saved.update(assignment.callee_saved)
+        blocks.append(PlannedLIRBlock(block=block, assignment=assignment))
+
+    return PlannedLIRFunction(blocks=blocks, callee_saved=callee_saved)
+
+
+def aarch64_emit_planned_lir(
+    writer: AssemblyWriter,
+    planned: PlannedLIRFunction,
+    abi: AARCH64ABI,
+    function: Function,
+    dwarf: DWARF | None = None,
+) -> None:
+    """Emit a previously planned LIR function."""
     writer.comment_eol(
         f"{function.name} = {function.parameters} -> {function.return_type}",
     )
-
-    for block in lir.blocks:
-        aarch64_emit_lir_block(writer, block, abi, function, dwarf=dwarf)
+    for planned_block in planned.blocks:
+        aarch64_emit_lir_block(
+            writer,
+            planned_block,
+            abi,
+            function,
+            saved_callee_registers=tuple(planned.callee_saved),
+            dwarf=dwarf,
+        )
 
 
 def _expand_call_arguments(
@@ -194,23 +235,29 @@ def _emit_argument_setup(
     return stack_arguments
 
 
-def aarch64_emit_lir_block(
+def aarch64_emit_lir_block(  # noqa: PLR0913
     writer: AssemblyWriter,
-    block: LIRBlock,
+    planned: PlannedLIRBlock,
     abi: AARCH64ABI,
     function: Function,
+    *,
+    saved_callee_registers: Sequence[AArch64Register] = (),
     dwarf: DWARF | None = None,
 ) -> None:
-    block.instructions = _expand_call_arguments(block.instructions, abi)
-    reg_assignment = assign_block_registers(
-        block,
-        use_callee_saved=is_native_function_has_frame(writer.config, function),
-    )
+    block = planned.block
     for label in block.labels:
         writer.label(label)
 
     for ins in block.instructions:
-        emit_lir_instr(writer, abi, ins, function, reg_assignment, dwarf=dwarf)
+        emit_lir_instr(
+            writer,
+            abi,
+            ins,
+            function,
+            planned.assignment,
+            saved_callee_registers=saved_callee_registers,
+            dwarf=dwarf,
+        )
 
     terminator = block.terminator
     if terminator is not None:
@@ -219,7 +266,8 @@ def aarch64_emit_lir_block(
             abi,
             terminator,
             function,
-            reg_assignment,
+            planned.assignment,
+            saved_callee_registers=saved_callee_registers,
             dwarf=dwarf,
         )
 
@@ -233,6 +281,7 @@ def emit_lir_instr(  # noqa: PLR0913, PLR0917
     ins: LIRInstr,
     owner_function: Function,
     alloc_register: RegisterAssignment,
+    saved_callee_registers: Sequence[AArch64Register] = (),
     dwarf: DWARF | None = None,
 ) -> None:
     if isinstance(ins, SourceLocation):
@@ -401,8 +450,12 @@ def emit_lir_instr(  # noqa: PLR0913, PLR0917
                     return_type=owner_function.return_type,
                     alloc_register=alloc_register,
                 )
+            if owner_function.return_type.size_in_bytes <= 0:
+                # Keep the machine-level entry ABI stable: `_main` always
+                # leaves an exit status in X0, even for `void main`.
+                writer.instruction("mov", "X0, #0")
             if is_native_function_has_frame(writer.config, owner_function):
-                restore_callee_frame(writer)
+                restore_callee_frame(writer, saved_callee_registers)
             writer.instruction("ret", operands="")
 
         # --- Casts ---

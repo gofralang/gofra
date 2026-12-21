@@ -10,11 +10,9 @@ from libgofra.codegen.asm import (
     AssemblyWriter,
     BufferedAssemblyWriter,
 )
-from libgofra.codegen.backends.aarch64.executable_entry_point import (
-    aarch64_program_entry_point,
-)
 from libgofra.codegen.backends.aarch64.lir_instruction_set import (
-    aarch64_function_instruction_set_via_lir,
+    aarch64_emit_planned_lir,
+    aarch64_plan_function_lir,
 )
 from libgofra.codegen.backends.aarch64.peephole_isa_optimizer import (
     peephole_isa_optimizer_pass,
@@ -95,16 +93,6 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
                 config=self.config,
             )
 
-        if self.module.entry_point_ref:
-            aarch64_program_entry_point(
-                self.writer,
-                self.abi,
-                self.string_pool,
-                system_entry_point_name=self.config.system_entry_point_name,
-                entry_point=self.module.entry_point_ref,
-                target=self.target,
-                dwarf=self.dwarf,
-            )
         aarch64_data_section(self.writer, self.string_pool, self.module.variables)
 
         if self.config.peephole_isa_optimizer:
@@ -156,6 +144,14 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
     Provides an prolog and epilogue.
     """
     has_frame = is_native_function_has_frame(writer.config, function)
+    planned = aarch64_plan_function_lir(
+        writer,
+        abi,
+        string_pool,
+        module,
+        function,
+        config=config,
+    )
 
     label = mangle_hir_symbol_name(function)
     function_begin_with_prologue(
@@ -172,17 +168,16 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
         is_naked=function.attrs.naked,
         parameters=function.parameter_types,
         parameter_names=[parameter.name for parameter in function.parameters],
+        saved_callee_registers=tuple(planned.callee_saved),
         dwarf=dwarf,
         dwarf_function=function,
     )
 
-    aarch64_function_instruction_set_via_lir(
+    aarch64_emit_planned_lir(
         writer,
+        planned,
         abi,
-        string_pool,
-        module,
         function,
-        config=config,
         dwarf=dwarf,
     )
 

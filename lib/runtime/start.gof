@@ -1,0 +1,34 @@
+// Raw process entry point.
+//
+// This function is injected into executable builds by the compiler as an
+// implicit runtime dependency, so it never appears in the user's own module
+// assembly (the user module only defines `_main`).
+//
+
+#ifndef ARCH_ARM64
+  compile_error "No _start implementation for current target"
+#endif
+
+#ifdef OS_DARWIN
+  pub naked no_mangle func void start[]
+    // argc/argv are already in X0/X1 on Darwin/AArch64.
+    // _main returns its status in X0 (void main is normalized to 0).
+    inline_raw_asm "bl _main"
+    inline_raw_asm "mov x16, #1"
+    inline_raw_asm "svc #0x80"
+  end
+#endif // OS_DARWIN
+
+#ifdef OS_LINUX
+  pub naked no_mangle func void start[]
+    inline_raw_asm "bl _main"
+    inline_raw_asm "mov x8, #93"
+    inline_raw_asm "svc #0"
+  end
+#endif // OS_LINUX
+
+#ifndef OS_DARWIN
+  #ifndef OS_LINUX
+    compile_error "No _start implementation for current target"
+  #endif
+#endif

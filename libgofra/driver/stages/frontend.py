@@ -2,8 +2,9 @@ from pathlib import Path
 
 from libgofra.driver.artifact import FrontendArtifact
 from libgofra.driver.diagnostics import DiagnosticSink
-from libgofra.driver.request import CompilationRequest
+from libgofra.driver.request import CompilationRequest, DriverOutputFormat
 from libgofra.frontend.modules.loader import load_module_graph
+from libgofra.frontend.runtime_entry import inject_runtime_entry
 from libgofra.hir.module import Module
 from libgofra.preprocessor.macros import registry_from_raw_definitions
 
@@ -24,6 +25,14 @@ def driver_run_frontend_stage(
             macros=macros,
             config=request.config,
         )
+        if request.output_format == DriverOutputFormat.EXECUTABLE:
+            inject_runtime_entry(
+                module,
+                request.include_paths,
+                macros=macros,
+                config=request.config,
+                diagnostics=diagnostics,
+            )
 
     _report_collected_modules(module, request, sink)
     return FrontendArtifact(root=module, diagnostics=diagnostics)

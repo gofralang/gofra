@@ -1,30 +1,14 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from libgofra.codegen.asm import AssemblyWriter
 from libgofra.codegen.backends.aarch64.primitive_instructions import (
     push_register_onto_stack,
 )
 from libgofra.codegen.backends.aarch64.registers import (
-    D8,
-    D9,
-    D10,
-    D11,
-    D12,
-    D13,
-    D14,
-    D15,
     X0,
-    X19,
-    X20,
-    X21,
-    X22,
-    X23,
-    X24,
-    X25,
-    X26,
-    X27,
-    X28,
+    AArch64Register,
 )
+from libgofra.codegen.common.alignment import align_to_highest_size
 from libgofra.codegen.common.frame import build_local_variables_frame_offsets
 from libgofra.hir.variable import Variable
 from libgofra.types._base import Type
@@ -32,14 +16,11 @@ from libgofra.types._base import Type
 # Size of frame head (FP, LR registers)
 FRAME_HEAD_SIZE = 8 * 2
 
-# Callee-saved registers are always preserved by the prologue/epilogue so the
-# register allocator may keep values alive across calls in them.
-CALLEE_SAVED_REGISTERS_SPACE = (10 + 8) * 8
-
 
 def preserve_callee_frame(
     writer: AssemblyWriter,
     local_space_size: int,
+    saved_registers: Sequence[AArch64Register] = (),
 ) -> None:
     """Save callee LR and FP registers on stack as frame head.
 
@@ -49,11 +30,8 @@ def preserve_callee_frame(
     assert FRAME_HEAD_SIZE % 16 == 0, (
         f"Frame head must be aligned by 16 bytes, got {FRAME_HEAD_SIZE}"
     )
-    assert CALLEE_SAVED_REGISTERS_SPACE % 16 == 0, (
-        "Callee-saved registers area must keep stack aligned"
-    )
-
-    frame_size = FRAME_HEAD_SIZE + local_space_size + CALLEE_SAVED_REGISTERS_SPACE
+    saved_space = align_to_highest_size(len(saved_registers) * 8)
+    frame_size = FRAME_HEAD_SIZE + local_space_size + saved_space
     assert frame_size % 16 == 0, (
         f"Frame in total must be aligned by 16 bytes, got {frame_size}"
     )
@@ -68,7 +46,7 @@ def preserve_callee_frame(
     if writer.config.emit_cfi:
         writer.directive("cfi_def_cfa_offset", frame_size)
 
-    head_offset = CALLEE_SAVED_REGISTERS_SPACE + local_space_size
+    head_offset = saved_space + local_space_size
     if head_offset <= 504:
         writer.instruction("stp", f"X29, X30, [SP, #{head_offset}]")
     else:
@@ -76,8 +54,8 @@ def preserve_callee_frame(
         writer.instruction("add", "X16, SP, X16")
         writer.instruction("stp", "X29, X30, [X16]")
 
-    # Saved registers live at the bottom of the frame: [SP, SP + 144)
-    _save_callee_saved_registers(writer)
+    # Saved registers live at the bottom of the frame.
+    _save_callee_saved_registers(writer, saved_registers)
 
     fp_offset = frame_size - head_offset
     lr_offset = fp_offset - 8
@@ -94,35 +72,32 @@ def preserve_callee_frame(
         writer.directive("cfi_def_cfa_register", "x29")
 
 
-def _save_callee_saved_registers(writer: AssemblyWriter) -> None:
-    for index, (a, b) in enumerate(
-        ((X19, X20), (X21, X22), (X23, X24), (X25, X26), (X27, X28)),
-    ):
-        writer.instruction("stp", f"{a}, {b}, [SP, #{index * 16}]")
-    for index, (a, b) in enumerate(
-        ((D8, D9), (D10, D11), (D12, D13), (D14, D15)),
-    ):
-        writer.instruction("stp", f"{a}, {b}, [SP, #{80 + index * 16}]")
+def _save_callee_saved_registers(
+    writer: AssemblyWriter,
+    saved_registers: Sequence[AArch64Register],
+) -> None:
+    for index, register in enumerate(saved_registers):
+        writer.instruction("str", f"{register}, [SP, #{index * 8}]")
 
 
-def _restore_callee_saved_registers(writer: AssemblyWriter) -> None:
-    for index, (a, b) in enumerate(
-        ((X19, X20), (X21, X22), (X23, X24), (X25, X26), (X27, X28)),
-    ):
-        writer.instruction("ldp", f"{a}, {b}, [SP, #{index * 16}]")
-    for index, (a, b) in enumerate(
-        ((D8, D9), (D10, D11), (D12, D13), (D14, D15)),
-    ):
-        writer.instruction("ldp", f"{a}, {b}, [SP, #{80 + index * 16}]")
+def _restore_callee_saved_registers(
+    writer: AssemblyWriter,
+    saved_registers: Sequence[AArch64Register],
+) -> None:
+    for index, register in enumerate(saved_registers):
+        writer.instruction("ldr", f"{register}, [SP, #{index * 8}]")
 
 
-def restore_callee_frame(writer: AssemblyWriter) -> None:
+def restore_callee_frame(
+    writer: AssemblyWriter,
+    saved_registers: Sequence[AArch64Register] = (),
+) -> None:
     """Restore preserved by callee frame.
 
     Read more in: `preserve_callee_frame`
     """
     assert FRAME_HEAD_SIZE % 16 == 0, "Frame head must be aligned by 16 bytes"
-    _restore_callee_saved_registers(writer)
+    _restore_callee_saved_registers(writer, saved_registers)
     writer.instruction("mov", "SP, X29")
     writer.instruction("ldp", f"X29, X30, [SP], #{FRAME_HEAD_SIZE}")
 

@@ -52,6 +52,7 @@ def function_begin_with_prologue(  # noqa: PLR0913
     local_variables: Mapping[str, Variable[Type]],
     parameters: Sequence[Type],
     parameter_names: Sequence[str] | None = None,
+    saved_callee_registers: Sequence[AArch64Register] = (),
     dwarf: DWARF | None,
     dwarf_function: Function | None,
 ) -> None:
@@ -77,7 +78,12 @@ def function_begin_with_prologue(  # noqa: PLR0913
         cfi_is_enabled=writer.config.emit_cfi,
     )
     _emit_dwarf_prologue(dwarf, dwarf_function)
-    _emit_frame_prologue(writer, local_variables, preserve_frame=preserve_frame)
+    _emit_frame_prologue(
+        writer,
+        local_variables,
+        preserve_frame=preserve_frame,
+        saved_callee_registers=saved_callee_registers,
+    )
     _emit_parameters_into_frame(
         writer,
         parameters,
@@ -278,6 +284,7 @@ def _emit_frame_prologue(
     local_variables: Mapping[str, Variable[Type]],
     *,
     preserve_frame: bool,
+    saved_callee_registers: Sequence[AArch64Register] = (),
 ) -> None:
     """Emit frame allocation if possible (callee frame prologue)."""
     if not preserve_frame:
@@ -286,7 +293,11 @@ def _emit_frame_prologue(
         )
         return
     local_offsets = build_local_variables_frame_offsets(local_variables)
-    preserve_callee_frame(writer, local_space_size=local_offsets.local_space_size)
+    preserve_callee_frame(
+        writer,
+        local_space_size=local_offsets.local_space_size,
+        saved_registers=saved_callee_registers,
+    )
 
 
 def _emit_dwarf_prologue(

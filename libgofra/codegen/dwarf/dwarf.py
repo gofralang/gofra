@@ -75,9 +75,8 @@ class DWARF(DWARFFieldWriter):
         )
         self.writer.directive(
             "loc",
-            self.trace_source_filepath(location.filepath),
-            location.line_number + 1,
-            location.col_number + 1,
+            f"{self.trace_source_filepath(location.filepath)} "
+            f"{location.line_number + 1} {location.col_number + 1}",
         )
 
     def trace_function_start(self, function: Function) -> None:
