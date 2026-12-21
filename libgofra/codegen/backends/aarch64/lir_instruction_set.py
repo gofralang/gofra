@@ -14,11 +14,11 @@ from libgofra.codegen.backends.aarch64.primitive_instructions import (
     drop_stack_slots,
     mov_imm_to_reg,
 )
-from libgofra.codegen.backends.aarch64.register_allocator import (
-    RegisterAssignment,
-    assign_block_registers,
-)
 from libgofra.codegen.backends.aarch64.registers import (
+    FP_CALLEE_SAVED_POOL,
+    FP_CALLER_SAVED_POOL,
+    GP_CALLEE_SAVED_POOL,
+    GP_CALLER_SAVED_POOL,
     X0,
     X16,
     AArch64Register,
@@ -28,6 +28,11 @@ from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.config import CodegenConfig
 from libgofra.codegen.dwarf.dwarf import DWARF
 from libgofra.codegen.lir.lowering import lower_hir_to_lir
+from libgofra.codegen.lir.register_allocator import (
+    RegisterAssignment,
+    RegisterFile,
+    assign_block_registers,
+)
 from libgofra.codegen.lir.types import (
     Add,
     And,
@@ -81,6 +86,18 @@ from libgofra.hir.module import Module
 from libgofra.types import Type
 from libgofra.types.primitive.floats import F32Type
 
+AARCH64_REGISTER_FILE: RegisterFile[AArch64Register] = RegisterFile(
+    caller_saved={
+        RegisterClass.GP: GP_CALLER_SAVED_POOL,
+        RegisterClass.FP: FP_CALLER_SAVED_POOL,
+    },
+    callee_saved={
+        RegisterClass.GP: GP_CALLEE_SAVED_POOL,
+        RegisterClass.FP: FP_CALLEE_SAVED_POOL,
+    },
+    register_factory=AArch64Register,
+)
+
 
 @dataclass(slots=True)
 class PlannedLIRBlock:
@@ -116,6 +133,7 @@ def aarch64_plan_function_lir(  # noqa: PLR0913, PLR0917
         block.instructions = _expand_call_arguments(block.instructions, abi)
         assignment = assign_block_registers(
             block,
+            register_file=AARCH64_REGISTER_FILE,
             use_callee_saved=is_native_function_has_frame(writer.config, function),
         )
         callee_saved.update(assignment.callee_saved)
