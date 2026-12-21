@@ -7,7 +7,10 @@ from libgofra.codegen.backends.aarch64.abi_call_convention import (
 from libgofra.codegen.backends.aarch64.frame import (
     restore_callee_frame,
 )
-from libgofra.codegen.backends.aarch64.primitive_instructions import mov_imm_to_reg
+from libgofra.codegen.backends.aarch64.primitive_instructions import (
+    drop_stack_slots,
+    mov_imm_to_reg,
+)
 from libgofra.codegen.backends.aarch64.register_allocator import (
     RegisterAssignment,
     assign_block_registers,
@@ -18,6 +21,7 @@ from libgofra.codegen.backends.aarch64.registers import (
     AArch64Register,
 )
 from libgofra.codegen.backends.aarch64.writer import WriterProtocol
+from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.config import CodegenConfig
 from libgofra.codegen.lir.lowering import lower_hir_to_lir
@@ -47,6 +51,7 @@ from libgofra.codegen.lir.types import (
     LIRInstr,
     Load,
     Mod,
+    MoveToRegister,
     MovFrameAddr,
     MovImm,
     MovLabelAddr,
@@ -56,6 +61,7 @@ from libgofra.codegen.lir.types import (
     Not,
     Or,
     PopStack,
+    PushStack,
     RawAsm,
     Ret,
     Shl,
@@ -97,13 +103,106 @@ def aarch64_function_instruction_set_via_lir(  # noqa: PLR0913, PLR0917
         aarch64_emit_lir_block(writer, block, abi, function)
 
 
+def _expand_call_arguments(
+    instructions: list[LIRInstr],
+    abi: AARCH64ABI,
+) -> list[LIRInstr]:
+    """Split calls into per-argument moves and a bare call.
+
+    Doing this before register allocation keeps argument values from being live
+    simultaneously: each argument dies as soon as it reaches its ABI location,
+    so calls with more arguments than allocatable registers still compile.
+    """
+    expanded: list[LIRInstr] = []
+    for ins in instructions:
+        match ins:
+            case Call(
+                target=target,
+                args=args,
+                dst=dst,
+                param_types=param_types,
+                return_type=return_type,
+            ):
+                stack_arguments = _emit_argument_setup(
+                    expanded,
+                    abi,
+                    args,
+                    param_types,
+                )
+                expanded.append(
+                    Call(
+                        target=target,
+                        args=(),
+                        dst=dst,
+                        param_types=(),
+                        return_type=return_type,
+                        stack_arguments=stack_arguments,
+                    ),
+                )
+            case CallIndirect(
+                target=pointer,
+                args=args,
+                dst=dst,
+                param_types=param_types,
+                return_type=return_type,
+            ):
+                stack_arguments = _emit_argument_setup(
+                    expanded,
+                    abi,
+                    args,
+                    param_types,
+                )
+                expanded.append(
+                    CallIndirect(
+                        target=pointer,
+                        args=(),
+                        dst=dst,
+                        param_types=(),
+                        return_type=return_type,
+                        stack_arguments=stack_arguments,
+                    ),
+                )
+            case _:
+                expanded.append(ins)
+    return expanded
+
+
+def _emit_argument_setup(
+    out: list[LIRInstr],
+    abi: AARCH64ABI,
+    args: tuple[VirtualRegister, ...],
+    param_types: tuple[Type, ...],
+) -> int:
+    targets = aarch64_abi_argument_target_registers(abi, list(param_types))
+    assert len(args) == len(param_types) == len(targets), (
+        f"ABI arg mismatch: {len(args)} args, {len(param_types)} types, "
+        f"{len(targets)} targets"
+    )
+
+    stack_arguments = 0
+    for arg, target, param_type in zip(args, targets, param_types, strict=True):
+        if target is None:
+            # Push in declaration order: the last stack argument ends up on top,
+            # matching how the callee prologue reads them from its frame.
+            out.append(PushStack(src=arg))
+            stack_arguments += 1
+            continue
+        bits = 32 if param_type.size_in_bytes <= 4 else 64
+        out.append(MoveToRegister(src=arg, target=target, bits=bits))
+    return stack_arguments
+
+
 def aarch64_emit_lir_block(
     writer: WriterProtocol,
     block: LIRBlock,
     abi: AARCH64ABI,
     function: Function,
 ) -> None:
-    reg_assignment = assign_block_registers(block)
+    block.instructions = _expand_call_arguments(block.instructions, abi)
+    reg_assignment = assign_block_registers(
+        block,
+        use_callee_saved=is_native_function_has_frame(writer.config, function),
+    )
     for label in block.labels:
         writer.label(label)
 
@@ -168,35 +267,46 @@ def emit_lir_instr(
         case Mod(dst=d, a=a, b=b):
             _emit_mod(writer, alloc_register(d), alloc_register(a), alloc_register(b))
         case Neg(dst=d, a=a):
-            writer.instruction("neg", f"{alloc_register(d)}, {alloc_register(a)}")
+            writer.instruction(
+                "neg",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(64)}",
+            )
 
         # --- Bitwise ---
         case And(dst=d, a=a, b=b):
             writer.instruction(
                 "and",
-                f"{alloc_register(d)}, {alloc_register(a)}, {alloc_register(b)}",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(64)}, "
+                f"{alloc_register(b).view(64)}",
             )
         case Or(dst=d, a=a, b=b):
             writer.instruction(
                 "orr",
-                f"{alloc_register(d)}, {alloc_register(a)}, {alloc_register(b)}",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(64)}, "
+                f"{alloc_register(b).view(64)}",
             )
         case Xor(dst=d, a=a, b=b):
             writer.instruction(
                 "eor",
-                f"{alloc_register(d)}, {alloc_register(a)}, {alloc_register(b)}",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(64)}, "
+                f"{alloc_register(b).view(64)}",
             )
         case Not(dst=d, a=a):
-            writer.instruction("mvn", f"{alloc_register(d)}, {alloc_register(a)}")
+            writer.instruction(
+                "mvn",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(64)}",
+            )
         case Shl(dst=d, a=a, b=b):
             writer.instruction(
                 "lsl",
-                f"{alloc_register(d)}, {alloc_register(a)}, {alloc_register(b)}",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(64)}, "
+                f"{alloc_register(b).view(64)}",
             )
         case Shr(dst=d, a=a, b=b):
             writer.instruction(
                 "lsr",
-                f"{alloc_register(d)}, {alloc_register(a)}, {alloc_register(b)}",
+                f"{alloc_register(d).view(64)}, {alloc_register(a).view(64)}, "
+                f"{alloc_register(b).view(64)}",
             )
 
         # --- Comparisons ---
@@ -223,7 +333,7 @@ def emit_lir_instr(
             writer.instruction("adrp", f"{dst}, {label}@PAGE")
             writer.instruction("add", f"{dst}, {dst}, {label}@PAGEOFF")
         case MovFrameAddr(dst=d, offset=offset):
-            r = alloc_register(d)
+            r = alloc_register(d).view(64)
             writer.instruction("mov", f"{r}, #{offset}")
             writer.instruction("sub", f"{r}, X29, {r}")
 
@@ -240,6 +350,7 @@ def emit_lir_instr(
             dst=d,
             param_types=ptypes,
             return_type=rtype,
+            stack_arguments=stack_arguments,
         ):
             _emit_call(
                 writer,
@@ -250,6 +361,7 @@ def emit_lir_instr(
                 return_type=rtype,
                 retval=d,
                 alloc_register=alloc_register,
+                stack_arguments=stack_arguments,
             )
         case CallIndirect(
             target=ptr,
@@ -257,6 +369,7 @@ def emit_lir_instr(
             dst=d,
             param_types=ptypes,
             return_type=rtype,
+            stack_arguments=stack_arguments,
         ):
             _emit_call_indirect(
                 writer,
@@ -267,6 +380,7 @@ def emit_lir_instr(
                 return_type=rtype,
                 retval=d,
                 alloc_register=alloc_register,
+                stack_arguments=stack_arguments,
             )
         case Ret(val=val):
             if val is not None:
@@ -277,7 +391,8 @@ def emit_lir_instr(
                     return_type=owner_function.return_type,
                     alloc_register=alloc_register,
                 )
-            restore_callee_frame(writer)
+            if is_native_function_has_frame(writer.config, owner_function):
+                restore_callee_frame(writer)
             writer.instruction("ret", operands="")
 
         # --- Casts ---
@@ -328,8 +443,8 @@ def emit_lir_instr(
                 signed=signed,
             )
         case CastNormalizeBool(dst=d, a=a):
-            src = alloc_register(a)
-            dst = alloc_register(d)
+            src = alloc_register(a).view(64)
+            dst = alloc_register(d).view(64)
             writer.instruction("cmp", f"{src}, #0")
             writer.instruction("cset", f"{dst}, ne")
 
@@ -345,8 +460,16 @@ def emit_lir_instr(
             writer.comment_eol(text)
         case Nop():
             pass
-        case PopStack(dst=d, size=size):
-            writer.instruction("ldr", f"{alloc_register(d)}, [SP], #16")
+        case PushStack(src=src):
+            writer.instruction("str", f"{alloc_register(src).view(64)}, [SP, #-16]!")
+        case PopStack(dst=d):
+            writer.instruction("ldr", f"{alloc_register(d).view(64)}, [SP], #16")
+        case MoveToRegister(src=src, target=target, bits=bits):
+            instr = "fmov" if target.cls is RegisterClass.FP else "mov"
+            writer.instruction(
+                instr,
+                f"{target.view(bits)}, {alloc_register(src).view(bits)}",
+            )
         case _:
             assert_never(ins)
 
@@ -368,7 +491,10 @@ def _emit_arith(  # noqa: PLR0913, PLR0917
         bits = dst.bits
         writer.instruction(fp_op, f"{dst}, {a.view(bits)}, {b.view(bits)}")
     else:
-        writer.instruction(gp_op, f"{dst}, {a}, {b}")
+        writer.instruction(
+            gp_op,
+            f"{dst.view(64)}, {a.view(64)}, {b.view(64)}",
+        )
 
 
 def _emit_mod(
@@ -378,9 +504,9 @@ def _emit_mod(
     b: AArch64Register,
 ) -> None:
     tmp = SCRATCH_REGISTER
-    writer.instruction("sdiv", f"{tmp}, {a}, {b}")
-    writer.instruction("mul", f"{tmp}, {tmp}, {b}")
-    writer.instruction("sub", f"{dst}, {a}, {tmp}")
+    writer.instruction("sdiv", f"{tmp}, {a.view(64)}, {b.view(64)}")
+    writer.instruction("mul", f"{tmp}, {tmp}, {b.view(64)}")
+    writer.instruction("sub", f"{dst.view(64)}, {a.view(64)}, {tmp}")
 
 
 def _emit_cmp(
@@ -392,9 +518,12 @@ def _emit_cmp(
 ) -> None:
     cond = _CMP[op]
     if a.cls == RegisterClass.FP:
-        writer.instruction("fcmp", f"{a}, {b}")
+        bits = max(a.bits, b.bits)
+        writer.instruction("fcmp", f"{a.view(bits)}, {b.view(bits)}")
     else:
-        writer.instruction("cmp", f"{a}, {b}")
+        # Integer compares are always performed on full 64-bit registers:
+        # 32-bit writes are zero-extended on AARCH64.
+        writer.instruction("cmp", f"{a.view(64)}, {b.view(64)}")
     writer.instruction("cset", f"{dst}, {cond}")
 
 
@@ -530,24 +659,16 @@ def _emit_call(  # noqa: PLR0913
     return_type: Type | None,
     retval: VirtualRegister | None,
     alloc_register: RegisterAssignment,
+    stack_arguments: int = 0,
 ) -> None:
-    targets = aarch64_abi_argument_target_registers(abi, list(param_types))
-    assert len(args) == len(param_types) == len(targets), (
-        f"ABI arg mismatch: {len(args)} args, {len(param_types)} types, "
-        f"{len(targets)} targets"
-    )
-    for arg, target, ptype in zip(args, targets, param_types, strict=True):
-        if target is None:
-            msg = "Stack-passed arguments not implemented"
-            raise InternalCompilerError(msg)
-        bits = 32 if ptype.size_in_bytes <= 4 else 64
-        instr = "fmov" if ptype.is_fp else "mov"
-        writer.instruction(
-            instr,
-            f"{target.view(bits)}, {alloc_register(arg).view(bits)}",
-        )
+    # Arguments are prepared before the call by `_expand_call_arguments`.
+    assert not args
+    assert not param_types
 
     writer.instruction("bl", name)
+
+    if stack_arguments:
+        drop_stack_slots(writer, slots_count=stack_arguments)
 
     if retval is not None and return_type is not None:
         _move_retval_to_vreg(writer, abi, retval, return_type, alloc_register)
@@ -563,24 +684,16 @@ def _emit_call_indirect(  # noqa: PLR0913
     return_type: Type | None,
     retval: VirtualRegister | None,
     alloc_register: RegisterAssignment,
+    stack_arguments: int = 0,
 ) -> None:
-    targets = aarch64_abi_argument_target_registers(abi, list(param_types))
-    assert len(args) == len(param_types) == len(targets), (
-        f"ABI arg mismatch: {len(args)} args, {len(param_types)} types, "
-        f"{len(targets)} targets"
-    )
-    for arg, target, ptype in zip(args, targets, param_types, strict=True):
-        if target is None:
-            msg = "Stack-passed arguments not implemented"
-            raise InternalCompilerError(msg)
-        bits = 32 if ptype.size_in_bytes <= 4 else 64
-        instr = "fmov" if ptype.is_fp else "mov"
-        writer.instruction(
-            instr,
-            f"{target.view(bits)}, {alloc_register(arg).view(bits)}",
-        )
+    # Arguments are prepared before the call by `_expand_call_arguments`.
+    assert not args
+    assert not param_types
 
     writer.instruction("blr", f"{alloc_register(ptr)}")
+
+    if stack_arguments:
+        drop_stack_slots(writer, slots_count=stack_arguments)
 
     if retval is not None and return_type is not None:
         _move_retval_to_vreg(writer, abi, retval, return_type, alloc_register)

@@ -5,16 +5,16 @@ from typing import Literal
 
 from libgofra.codegen.abi import AARCH64ABI
 from libgofra.codegen.backends.aarch64.primitive_instructions import (
+    drop_stack_slots,
     jump_to_subroutine,
-    jump_to_subroutine_from_register,
     pop_cells_from_stack_into_registers,
     push_register_onto_stack,
 )
 from libgofra.codegen.backends.aarch64.registers import (
     AARCH64_STACK_ALIGNMENT,
+    SP,
     W0,
     X0,
-    AArch64Register,
 )
 from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.registers import Register
@@ -71,24 +71,10 @@ def function_abi_call_by_symbol(  # noqa: PLR0913
     assert call_convention == "apple_aapcs64"
     _load_arguments_for_abi_call_into_registers_from_stack(writer, abi, parameters)
     jump_to_subroutine(writer, name)
-    _load_return_value_from_abi_registers_into_stack(writer, abi, t=return_type)
-
-
-def function_abi_call_from_register(  # noqa: PLR0913
-    writer: WriterProtocol,
-    abi: AARCH64ABI,
-    *,
-    register: AArch64Register,
-    parameters: Sequence[Type],
-    return_type: Type,
-    call_convention: Literal["apple_aapcs64"],
-) -> None:
-    assert call_convention == "apple_aapcs64"
-    assert not abi.is_register_clobbered_with_function_abi(register), (
-        "ABI changed / clobbered register"
-    )
-    _load_arguments_for_abi_call_into_registers_from_stack(writer, abi, parameters)
-    jump_to_subroutine_from_register(writer, register)
+    # Callee reads stack-passed arguments but does not pop them, so the caller
+    # releases the whole argument area after the call.
+    if parameters:
+        drop_stack_slots(writer, slots_count=len(parameters))
     _load_return_value_from_abi_registers_into_stack(writer, abi, t=return_type)
 
 
@@ -146,42 +132,43 @@ def _load_arguments_for_abi_call_into_registers_from_stack(
     abi: AARCH64ABI,
     parameters: Sequence[Type],
 ) -> None:
-    """Load arguments from stack into registers to perform an ABI call, if necessary leftover arguments are spilled on stack.
+    """Load register-passed arguments from the operand stack into ABI registers.
 
-    For example on Darwin ABI with params (x, y, z):
-        R0=z (W0/X0)
-        R1=y (W1/X1)
-        R2=x (W2/X2)
+    Arguments live on the operand stack in declaration order, so argument `i`
+    is located at `[SP + (len(parameters) - 1 - i) * stack alignment]`.
+    Arguments which do not fit into registers stay on the stack and are read
+    by the callee prologue.
     """
-    assert len(parameters) >= 0
     if not parameters:
         return  # Has nothing to pass (e.g empty parameter signature)
 
     targets = aarch64_abi_argument_target_registers(abi, parameters)
+    arguments_count = len(parameters)
 
-    registers_to_load: list[Register] = []
-    for target, param_type in zip(reversed(targets), reversed(parameters), strict=True):
+    for index, (target, param_type) in enumerate(
+        zip(targets, parameters, strict=True),
+    ):
         if target is None:
             continue
-        if getattr(param_type, "is_fp", False):
-            registers_to_load.append(target)
+
+        offset = (arguments_count - 1 - index) * AARCH64_STACK_ALIGNMENT
+        address = f"[{SP}, #{offset}]" if offset else f"[{SP}]"
+
+        if param_type.is_fp:
+            bits = 32 if param_type.size_in_bytes <= 4 else 64
+            writer.instruction("ldr", f"{target.view(bits)}, {address}")
             continue
 
         assert param_type.size_in_bytes > 0
         if param_type.size_in_bytes <= 4:
-            registers_to_load.append(target.view(32))
+            writer.instruction("ldr", f"{target.view(32)}, {address}")
             continue
         if param_type.size_in_bytes <= 8:
-            registers_to_load.append(target.view(64))
+            writer.instruction("ldr", f"{target.view(64)}, {address}")
             continue
-        if param_type.size_in_bytes <= 16:
-            msg = f"Composite param register spill required for param type {param_type}! Not implemented in AARCH64 codegen!"
-            raise NotImplementedError(msg)
 
-        msg = f"Indirect allocation required for param type {param_type}! Not implemented in AARCH64 codegen!"
+        msg = f"Composite param register spill required for param type {param_type}! Not implemented in AARCH64 codegen!"
         raise NotImplementedError(msg)
-
-    pop_cells_from_stack_into_registers(writer, *registers_to_load)
 
 
 def _load_return_value_from_abi_registers_into_stack(

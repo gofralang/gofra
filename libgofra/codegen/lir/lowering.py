@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, assert_never
+from typing import TYPE_CHECKING, SupportsIndex, assert_never
 
 from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.cfg.lowering import lower_hir_function_to_cfg
@@ -23,6 +23,7 @@ from .builder import LIRBuilder
 from .types import (
     LIRBlock,
     LIRFunction,
+    PushStack,
     Ret,
 )
 
@@ -64,15 +65,128 @@ def lower_hir_cfg_to_lir(
         is_public=function.is_public,
         return_type=function.return_type,
     )
+    entry_depths = _compute_entry_stack_depths(
+        cfg,
+        function=function,
+        module=module,
+        string_pool=string_pool,
+    )
     for block in cfg.blocks:
         lir_block = _lower_block(
             block,
             function=function,
             module=module,
             string_pool=string_pool,
+            entry_depth=entry_depths.get(block.id, 0),
         )
         lir_func.blocks.append(lir_block)
     return lir_func
+
+
+class _CountingStack(list[VirtualRegister]):
+    """Stack used to infer a block's net stack effect without real values."""
+
+    def __init__(
+        self,
+        filler: VirtualRegister,
+        depth: int = 1024,
+        seeded: int = 0,
+    ) -> None:
+        super().__init__([filler] * depth)
+        list.extend(self, [filler] * seeded)
+        self.pushes = seeded
+        self.pops = 0
+
+    def append(self, item: VirtualRegister) -> None:
+        self.pushes += 1
+        super().append(item)
+
+    def pop(self, index: SupportsIndex = -1) -> VirtualRegister:
+        self.pops += 1
+        return super().pop(index)
+
+
+def _block_stack_delta(
+    block: CFGBasicBlock[CFGNormalizedOperator],
+    *,
+    function: Function,
+    module: Module,
+    string_pool: StringPool,
+) -> int:
+    builder = LIRBuilder()
+    wildcards = (
+        sum(1 for parameter in function.parameters if parameter.name == "_")
+        if block.id == 0
+        else 0
+    )
+    stack = _CountingStack(builder.vreg(), seeded=wildcards)
+    for ins in block.instructions:
+        if ins.terminator is not None:
+            continue
+        _lower_operator(
+            builder,
+            stack,
+            ins.op,
+            function=function,
+            module=module,
+            string_pool=string_pool,
+        )
+
+    delta = stack.pushes - stack.pops
+    if block.terminator is not None:
+        match block.terminator.kind:
+            case CFGTerminatorKind.JZ | CFGTerminatorKind.JNZ:
+                delta -= 1
+            case CFGTerminatorKind.RET:
+                if function.return_type.size_in_bytes:
+                    delta -= 1
+            case CFGTerminatorKind.JMP | CFGTerminatorKind.FLT:
+                pass
+            case _:
+                assert_never(block.terminator.kind)
+    return delta
+
+
+def _compute_entry_stack_depths(
+    cfg: CFG[CFGNormalizedOperator],
+    *,
+    function: Function,
+    module: Module,
+    string_pool: StringPool,
+) -> dict[int, int]:
+    """Infer the operand stack depth at every block entry.
+
+    Values may cross basic block boundaries (e.g a partially evaluated
+    expression around a conditional). They are carried on the machine stack:
+    the predecessor spills them, the successor reloads them.
+    """
+    deltas = {
+        block.id: _block_stack_delta(
+            block,
+            function=function,
+            module=module,
+            string_pool=string_pool,
+        )
+        for block in cfg.blocks
+    }
+
+    entry_depths: dict[int, int] = {cfg.entry: 0}
+    worklist = [cfg.entry]
+    while worklist:
+        block_id = worklist.pop()
+        exit_depth = entry_depths[block_id] + deltas[block_id]
+        for successor in cfg.blocks[block_id].successors:
+            known = entry_depths.get(successor)
+            if known is None:
+                entry_depths[successor] = exit_depth
+                worklist.append(successor)
+            elif known != exit_depth:
+                msg = (
+                    f"Inconsistent stack depth at block {successor} of "
+                    f"{function.name}: {known} != {exit_depth}"
+                )
+                raise InternalCompilerError(msg)
+    return entry_depths
 
 
 def _lower_block(
@@ -81,9 +195,26 @@ def _lower_block(
     function: Function,
     module: Module,
     string_pool: StringPool,
+    entry_depth: int = 0,
 ) -> LIRBlock:
     stack: list[VirtualRegister] = []
     builder = LIRBuilder()
+
+    # Reload values carried over from predecessors (top of stack first).
+    stack.extend(builder.vreg() for _ in range(entry_depth))
+    for index in range(entry_depth - 1, -1, -1):
+        builder.pop(stack[index])
+
+    if block.id == 0:
+        # Wildcard parameters produce no LOAD_PARAM_ARGUMENT, the parser emits
+        # STACK_DROP for them instead. Their incoming values are handled by the
+        # prologue, so mirror them as virtual placeholders to keep the lowering
+        # stack bookkeeping balanced.
+        stack.extend(
+            builder.vreg()
+            for parameter in function.parameters
+            if parameter.name == "_"
+        )
 
     lir_block = LIRBlock(id=block.id, is_reachable=block.is_reachable)
 
@@ -111,6 +242,11 @@ def _lower_block(
         )
         assert len(term_builder.instrs) == 1
         lir_block.terminator = term_builder.instrs[0]
+        if block.successors:
+            _spill_stack_into_successors(builder, stack)
+        else:
+            # Nothing consumes values below the return value.
+            stack.clear()
     elif not block.successors:
         # Fallthrough out of function: implicit RET.
         if function.return_type and stack:
@@ -118,6 +254,9 @@ def _lower_block(
             lir_block.terminator = Ret(val=retval)
         else:
             lir_block.terminator = Ret()
+        stack.clear()
+    else:
+        _spill_stack_into_successors(builder, stack)
 
     assert len(stack) == 0
     lir_block.instructions = builder.take_instrs()
@@ -125,6 +264,20 @@ def _lower_block(
     lir_block.predecessors = list(block.predecessors)
 
     return lir_block
+
+
+def _spill_stack_into_successors(
+    builder: LIRBuilder,
+    stack: list[VirtualRegister],
+) -> None:
+    """Spill live operand stack values for successor blocks and clear the stack.
+
+    Values are pushed bottom-to-top; successors reload them top-to-bottom,
+    reconstructing the very same virtual stack.
+    """
+    for value in stack:
+        builder.emit(PushStack(src=value))
+    stack.clear()
 
 
 def _lower_operator(  # noqa: PLR0913
@@ -344,21 +497,9 @@ def _lower_operator(  # noqa: PLR0913
                 stack.append(res)
         case OperatorType.LOAD_PARAM_ARGUMENT:
             assert isinstance(op.operand, Variable)
-            param_ref = function.parameter_map[op.operand.name]
-            size = param_ref.type.size_in_bytes
-            if param_ref.type.is_fp:
-                val = b.vreg(RegisterClass.FP, bits=32 if size == 4 else 64)
-            else:
-                val = b.vreg(RegisterClass.GP, bits=64)
-            b.pop(val)
-            _push_variable_address(
-                b,
-                stack,
-                op.operand,
-                function=function,
-            )
-            addr = stack.pop()
-            b.store(addr, val, size=size)
+            # The function prologue already stored the parameter into its local
+            # variable slot, so there is nothing left to load here.
+            return
         case OperatorType.FUNCTION_CALL:
             _lower_call_operator(b, module, op, stack)
         case _:

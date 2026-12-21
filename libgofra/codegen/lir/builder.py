@@ -120,8 +120,8 @@ class LIRBuilder:
 
     # --- Logical / bitwise ---
     #
-    def pop(self, dst: VReg, size: int = 8) -> None:
-        self.emit(PopStack(dst=dst, size=size))
+    def pop(self, dst: VReg) -> None:
+        self.emit(PopStack(dst=dst))
 
     def and_(self, dst: VReg, a: VReg, b: VReg) -> None:
         self.emit(And(dst=dst, a=a, b=b))

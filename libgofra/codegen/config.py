@@ -49,6 +49,3 @@ class CodegenConfig:
     # If true, marks unreachable blocks as unreachable,
     # therefore, skipping emitting them
     cfg_reachability_analysis: bool = field(default=False)
-
-    # Use new LIR layer if possible
-    use_lir: bool = field(default=True)

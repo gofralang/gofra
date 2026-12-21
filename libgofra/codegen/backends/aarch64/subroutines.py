@@ -13,15 +13,17 @@ from libgofra.codegen.backends.aarch64.frame import (
     preserve_callee_frame,
     restore_callee_frame,
 )
-from libgofra.codegen.backends.aarch64.registers import X9
+from libgofra.codegen.backends.aarch64.registers import (
+    AARCH64_STACK_ALIGNMENT,
+    X16,
+    X17,
+    X29,
+    AArch64Register,
+)
 from libgofra.codegen.common.alignment import is_power_of_two
 from libgofra.codegen.common.frame import build_local_variables_frame_offsets
 from libgofra.codegen.registers import RegisterClass
-from libgofra.types.primitive.floats import F32Type
 
-from .primitive_instructions import (
-    push_register_onto_stack,
-)
 from .stack_local_initializer import (
     write_function_local_stack_variables_initializer,
 )
@@ -49,6 +51,7 @@ def function_begin_with_prologue(  # noqa: PLR0913
     is_naked: bool = False,
     local_variables: Mapping[str, Variable[Type]],
     parameters: Sequence[Type],
+    parameter_names: Sequence[str] | None = None,
     dwarf: DWARF | None,
     dwarf_function: Function | None,
 ) -> None:
@@ -61,7 +64,7 @@ def function_begin_with_prologue(  # noqa: PLR0913
         (must be the very same symbol as `name`, otherwise it stays local)
     :preserve_frame: If true will preserve function state for proper stack management and return address
     :is_naked: If true the function has no prologue at all, so arguments are not
-        pushed onto the operand stack (they are passed in registers per C ABI)
+        loaded into local variable slots (they are passed in registers per C ABI)
     """
     # TODO: Checkout `BTI` when i have an proper hardware
     # TODO: Checkout PAC because it is suddenly does not work rn
@@ -75,7 +78,14 @@ def function_begin_with_prologue(  # noqa: PLR0913
     )
     _emit_dwarf_prologue(dwarf, dwarf_function)
     _emit_frame_prologue(writer, local_variables, preserve_frame=preserve_frame)
-    _emit_parameter_spill(writer, parameters, abi, is_naked=is_naked)
+    _emit_parameters_into_frame(
+        writer,
+        parameters,
+        parameter_names or (),
+        local_variables,
+        abi,
+        is_naked=is_naked,
+    )
     _emit_local_initializers(writer, local_variables, string_pool)
 
 
@@ -109,6 +119,7 @@ def function_end_with_epilogue(  # noqa: PLR0913
     is_early_return: bool,
     dwarf: DWARF | None,
     is_naked: bool = False,
+    emit_return: bool = True,
 ) -> None:
     """End function with proper epilogue.
 
@@ -117,8 +128,9 @@ def function_end_with_epilogue(  # noqa: PLR0913
 
     :has_preserved_frame: If true, will restore that to jump out and proper stack management
     :is_early_return: If true, will not emit end end of procedure symbol (e.g directly early return, not finish)
+    :emit_return: If false, the body already terminated every path (e.g LIR emits `ret` itself)
     """
-    if not is_naked:
+    if not is_naked and emit_return:
         function_return(
             writer,
             abi,
@@ -132,34 +144,118 @@ def function_end_with_epilogue(  # noqa: PLR0913
         writer.directive("cfi_endproc")
 
 
-def _emit_parameter_spill(
+def _emit_parameters_into_frame(  # noqa: PLR0913
     writer: WriterProtocol,
     parameters: Sequence[Type],
+    parameter_names: Sequence[str],
+    local_variables: Mapping[str, Variable[Type]],
     abi: AARCH64ABI,
     *,
     is_naked: bool,
 ) -> None:
+    """Store incoming parameters directly into their local variable slots.
 
+    Register-passed parameters are taken from ABI registers. Stack-passed
+    parameters are read from the caller argument area at positive offsets from
+    the frame pointer (the caller keeps them on the stack in declaration order,
+    so the last stack parameter is the topmost one).
+    """
     if not parameters or is_naked:
         # Naked function has no prologue, so arguments stay in registers (per C ABI)
         # and the naked body reads them directly from there
         return
 
-    # Mapping must match ABI argument register allocation.
-    param_sources = aarch64_abi_argument_target_registers(abi, parameters)
+    assert len(parameter_names) == len(parameters), (
+        "Parameter names must match parameter types"
+    )
 
-    for param, src in zip(parameters, param_sources, strict=True):
-        if src is None:
+    offsets = build_local_variables_frame_offsets(local_variables).offsets
+    param_sources = aarch64_abi_argument_target_registers(abi, parameters)
+    stack_arguments_count = sum(1 for source in param_sources if source is None)
+    stack_index = 0
+
+    for name, param, src in zip(
+        parameter_names,
+        parameters,
+        param_sources,
+        strict=True,
+    ):
+        if name == "_":
+            # There is no local variable for a wildcard parameter to store into.
+            if src is None:
+                stack_index += 1
             continue
-        if src.cls is RegisterClass.FP:
-            if isinstance(param, F32Type):
-                sreg = src.view(32)
-                writer.instruction("fmov", f"{X9.view(32)}, {sreg}")
-            else:
-                writer.instruction("fmov", f"{X9}, {src}")
-            push_register_onto_stack(writer, X9)
-        else:
-            push_register_onto_stack(writer, src)
+        if param.size_in_bytes <= 0:
+            if src is None:
+                stack_index += 1
+            continue
+
+        if src is not None:
+            assert isinstance(src, AArch64Register)
+            if param.size_in_bytes > 8:
+                msg = (
+                    f"Composite parameter {param} requires multiple registers! "
+                    "Not implemented in AARCH64 codegen!"
+                )
+                raise NotImplementedError(msg)
+            _store_register_into_frame_slot(
+                writer,
+                source=src,
+                offset=offsets[name],
+                size_in_bytes=param.size_in_bytes,
+            )
+            continue
+
+        if param.size_in_bytes > 8:
+            msg = (
+                f"Composite stack parameter {param} is too big! "
+                "Not implemented in AARCH64 codegen!"
+            )
+            raise NotImplementedError(msg)
+
+        stack_offset = (
+            16
+            + (stack_arguments_count - 1 - stack_index) * AARCH64_STACK_ALIGNMENT
+        )
+        bits = 32 if param.size_in_bytes <= 4 else 64
+        writer.instruction("ldr", f"{X17.view(bits)}, [{X29}, #{stack_offset}]")
+        _store_register_into_frame_slot(
+            writer,
+            source=X17,
+            offset=offsets[name],
+            size_in_bytes=param.size_in_bytes,
+        )
+        stack_index += 1
+
+
+def _store_register_into_frame_slot(
+    writer: WriterProtocol,
+    *,
+    source: AArch64Register,
+    offset: int,
+    size_in_bytes: int,
+) -> None:
+    """Store a register into `X29 - offset` slot respecting the value width."""
+    assert offset > 0, "Frame slot offsets are counted downwards from X29"
+
+    bits = 32 if size_in_bytes <= 4 else 64
+    register = source.view(bits)
+
+    if source.cls is RegisterClass.FP:
+        assert size_in_bytes in (4, 8), size_in_bytes
+        near_opcode = "stur"
+        far_opcode = "str"
+    else:
+        near_opcode = {1: "sturb", 2: "sturh", 4: "stur", 8: "stur"}[size_in_bytes]
+        far_opcode = {1: "strb", 2: "strh", 4: "str", 8: "str"}[size_in_bytes]
+
+    if offset <= 256:
+        writer.instruction(near_opcode, f"{register}, [{X29}, #-{offset}]")
+        return
+
+    writer.instruction("mov", f"{X16}, {X29}")
+    writer.instruction("sub", f"{X16}, {X16}, #{offset}")
+    writer.instruction(far_opcode, f"{register}, [{X16}]")
 
 
 def _emit_local_initializers(

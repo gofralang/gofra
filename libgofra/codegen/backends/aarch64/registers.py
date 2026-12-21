@@ -27,8 +27,14 @@ class AArch64Register(Register):
                 return f"{_PREFIX[(self.cls, self.bits)]}{self.index}"
 
 
-GP_POOL = (9, 10, 11, 12, 13, 14, 15)
-FP_POOL = tuple(range(16, 32))
+# Caller-saved registers available for arbitrary temporaries
+GP_CALLER_SAVED_POOL = (9, 10, 11, 12, 13, 14, 15)
+FP_CALLER_SAVED_POOL = tuple(range(16, 32))
+
+# Callee-saved registers, preserved by the function prologue/epilogue.
+# Values live across a call must be allocated here.
+GP_CALLEE_SAVED_POOL = tuple(range(19, 29))
+FP_CALLEE_SAVED_POOL = tuple(range(8, 16))
 
 ####
 # Bare AARCH64 related

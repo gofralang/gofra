@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
-from libgofra.codegen.registers import VirtualRegister
+from libgofra.codegen.registers import Register, VirtualRegister
 
 if TYPE_CHECKING:
     from libgofra.types._base import Type
@@ -301,11 +301,13 @@ class Call:
     dst: VirtualRegister | None
     param_types: tuple[Type, ...]
     return_type: Type | None
+    stack_arguments: int = 0
 
     def __str__(self) -> str:
         return (
             f"CALL {self.target} args={self.args} dst={self.dst} "
-            f"params={self.param_types} ret={self.return_type}"
+            f"params={self.param_types} ret={self.return_type} "
+            f"stack_args={self.stack_arguments}"
         )
 
 
@@ -316,11 +318,13 @@ class CallIndirect:
     dst: VirtualRegister | None
     param_types: tuple[Type, ...]
     return_type: Type | None
+    stack_arguments: int = 0
 
     def __str__(self) -> str:
         return (
             f"CALL_INDIRECT {self.target} args={self.args} dst={self.dst} "
-            f"params={self.param_types} ret={self.return_type}"
+            f"params={self.param_types} ret={self.return_type} "
+            f"stack_args={self.stack_arguments}"
         )
 
 
@@ -464,12 +468,31 @@ class Nop:
 
 
 @dataclass(frozen=True, slots=True)
-class PopStack:
-    dst: VirtualRegister
-    size: int = 8
+class PushStack:
+    src: VirtualRegister
 
     def __str__(self) -> str:
-        return f"POP_STACK dst={self.dst} size={self.size}"
+        return f"PUSH_STACK src={self.src}"
+
+
+@dataclass(frozen=True, slots=True)
+class PopStack:
+    dst: VirtualRegister
+
+    def __str__(self) -> str:
+        return f"POP_STACK dst={self.dst}"
+
+
+@dataclass(frozen=True, slots=True)
+class MoveToRegister:
+    """Move a virtual register into a fixed physical register (e.g ABI argument)."""
+
+    src: VirtualRegister
+    target: Register
+    bits: int = 64
+
+    def __str__(self) -> str:
+        return f"MOV_REG {self.target} <- {self.src} ({self.bits} bits)"
 
 
 # ---------------------------------------------------------------------------
@@ -514,7 +537,9 @@ type LIRInstr = (
     | Breakpoint
     | RawAsm
     | Comment
+    | PushStack
     | PopStack
+    | MoveToRegister
     | Nop
 )
 
@@ -554,10 +579,11 @@ def instr_dst(ins: LIRInstr) -> VirtualRegister | None:
             | CastExtend(dst=d)
             | CastTruncate(dst=d)
             | CastNormalizeBool(dst=d)
-            | PopStack(dst=d)
         ):
             return d
         case Call(dst=d) | CallIndirect(dst=d) | Syscall(dst=d):
+            return d
+        case PopStack(dst=d):
             return d
         case (
             Store()
@@ -568,6 +594,8 @@ def instr_dst(ins: LIRInstr) -> VirtualRegister | None:
             | Breakpoint()
             | RawAsm()
             | Comment()
+            | PushStack()
+            | MoveToRegister()
             | Nop()
         ):
             return None
@@ -627,6 +655,8 @@ def instr_uses(ins: LIRInstr) -> tuple[VirtualRegister, ...]:
             return (val,) if val is not None else ()
         case Syscall(args=args):
             return args
+        case PushStack(src=src) | MoveToRegister(src=src):
+            return (src,)
         case PopStack():
             return ()
         case Breakpoint() | RawAsm() | Comment() | Nop():
