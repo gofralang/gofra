@@ -10,7 +10,7 @@ from libgofra.codegen.asm import (
     AssemblyWriter,
     BufferedAssemblyWriter,
 )
-from libgofra.codegen.backends.aarch64.lir_instruction_set import (
+from libgofra.codegen.backends.aarch64.isa import (
     aarch64_emit_planned_lir,
     aarch64_plan_function_lir,
 )
