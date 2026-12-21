@@ -17,16 +17,6 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, slots=True)
-class Imm:
-    """Integer immediate."""
-
-    value: int
-
-    def __str__(self) -> str:
-        return str(self.value)
-
-
-@dataclass(frozen=True, slots=True)
 class Label:
     """Label reference (jump target)."""
 
@@ -34,22 +24,6 @@ class Label:
 
     def __str__(self) -> str:
         return self.name
-
-
-@dataclass(frozen=True, slots=True)
-class MemRef:
-    """Memory operand: [base + offset]."""
-
-    base: VirtualRegister
-    offset: int = 0
-
-    def __str__(self) -> str:
-        if self.offset:
-            return f"[{self.base} + {self.offset}]"
-        return f"[{self.base}]"
-
-
-type Operand = VirtualRegister | Imm | Label | MemRef
 
 
 # ---------------------------------------------------------------------------
@@ -107,15 +81,6 @@ class Mod:
 
     def __str__(self) -> str:
         return f"MOD dst={self.dst} srcs={self.a},{self.b}"
-
-
-@dataclass(frozen=True, slots=True)
-class Neg:
-    dst: VirtualRegister
-    a: VirtualRegister
-
-    def __str__(self) -> str:
-        return f"NEG dst={self.dst} srcs={self.a}"
 
 
 # --- Logical / bitwise ---
@@ -516,7 +481,6 @@ type LIRInstr = (
     | Mul
     | Div
     | Mod
-    | Neg
     | And
     | Or
     | Xor
@@ -570,7 +534,6 @@ def instr_dst(ins: LIRInstr) -> VirtualRegister | None:
             | Mul(dst=d)
             | Div(dst=d)
             | Mod(dst=d)
-            | Neg(dst=d)
             | And(dst=d)
             | Or(dst=d)
             | Xor(dst=d)
@@ -633,8 +596,7 @@ def instr_uses(ins: LIRInstr) -> tuple[VirtualRegister, ...]:
         ):
             return (a, b)
         case (
-            Neg(a=a)
-            | Not(a=a)
+            Not(a=a)
             | CastIntToF32(a=a)
             | CastIntToF64(a=a)
             | CastF32ToInt(a=a)

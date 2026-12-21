@@ -115,42 +115,6 @@ def _build_cfg_for_function(function: Function) -> CFG:
     return build_cfg(normalized)
 
 
-def cfg_to_dot_format(
-    cfg: CFG[CFGNormalizedOperator],
-    *,
-    digraph_name: str = "CFG",
-    show_instrs: bool = True,
-) -> str:
-    lines: list[str] = []
-    lines.append("digraph %s {" % digraph_name)
-    lines.append("  rankdir=TB;")
-    lines.append('  node [shape=box, style=filled, fontname="Courier"];')
-    lines.append('  edge [fontname="Courier", fontsize=10];')
-
-    for block in cfg.blocks:
-        fillcolor = _get_block_color(block, cfg)
-        style = _get_block_style(block)
-        label = _format_block_label(block, show_instrs=show_instrs)
-        lines.append(
-            f'  "b{block.id}" [label="{label}", style="{style}", fillcolor="{fillcolor}"];',
-        )
-
-    for block in cfg.blocks:
-        for succ_id in block.successors:
-            succ = cfg.blocks[succ_id]
-            edge_style = _get_edge_style(block, succ)
-            arrowhead = _get_edge_arrowhead(block, succ)
-            label = _get_edge_label(block, succ)
-            label_part = f', label="{label}"' if label else ""
-            lines.append(
-                f'  "b{block.id}" -> "b{succ.id}" '
-                f'[style="{edge_style}", arrowhead="{arrowhead}"{label_part}];',
-            )
-
-    lines.append("}")
-    return "\n".join(lines)
-
-
 def _get_block_color(
     block: CFGBasicBlock,
     cfg: CFG[CFGNormalizedOperator],

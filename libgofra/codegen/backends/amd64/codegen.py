@@ -449,19 +449,3 @@ def amd64_data_section(
         static_strings=context.string_pool,
         static_variables=program.variables,
     )
-
-
-def _find_variable_in_scopes(
-    function: Function,
-    module: Module,
-    name: str,
-) -> Variable[Type]:
-    if name in function.variables:
-        return function.variables[name]
-    if name in module.variables:
-        return module.variables[name]
-    msg = (
-        f"unresolved variable '{name}' in function '{function.name}' "
-        f"(module '{module.path}'): resolution must be done before codegen"
-    )
-    raise InternalCompilerError(msg)

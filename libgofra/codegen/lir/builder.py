@@ -34,7 +34,6 @@ from .types import (
     MovImm,
     MovLabelAddr,
     Mul,
-    Neg,
     Nop,
     Not,
     Or,
@@ -114,9 +113,6 @@ class LIRBuilder:
 
     def mod(self, dst: VReg, a: VReg, b: VReg) -> None:
         self.emit(Mod(dst=dst, a=a, b=b))
-
-    def neg(self, dst: VReg, a: VReg) -> None:
-        self.emit(Neg(dst=dst, a=a))
 
     # --- Logical / bitwise ---
     #

@@ -353,14 +353,6 @@ def perform_operation_onto_stack(
 # TODO: `csel` for branchless?
 
 
-def jump_to_subroutine_from_register(
-    writer: WriterProtocol,
-    register: Register,
-) -> None:
-    """Jump (branch) to indirect subroutine located in given register. Does not do PAC."""
-    writer.instruction("blr", f"{register}")
-
-
 def jump_to_subroutine(
     writer: WriterProtocol,
     label: str,
@@ -399,28 +391,6 @@ class AddressingMode(Enum):
     EXTERNAL = auto()  # `GOT` runtime
 
 
-def push_address_of_label_onto_stack(
-    writer: WriterProtocol,
-    label: str,
-    *,
-    mode: AddressingMode = AddressingMode.PAGE,
-    temp_register: Register = X16,
-) -> None:
-    """Load (form) address of label and store into register with possible page dereferences and push it onto stack.
-
-    :param label: Address of which to get (subroutine, BSS/DATA segment label)
-    :param mode: How far label is, specifies how to load label
-
-    """
-    get_address_of_label(
-        writer,
-        destination=temp_register,
-        label=label,
-        mode=mode,
-    )
-    push_register_onto_stack(writer, register=temp_register)
-
-
 def get_address_of_label(
     writer: WriterProtocol,
     destination: Register,
@@ -452,14 +422,3 @@ def get_address_of_label(
             # +-4GB offset
             writer.instruction("adrp", f"{destination}, {label}@PAGE")
             writer.instruction("add", f"{destination}, {destination}, {label}@PAGEOFF")
-
-
-###
-# Software specific
-###
-
-
-def place_software_trap(writer: WriterProtocol, code: int) -> None:
-    """Generate a software trap (BRK) instruction."""
-    assert 0 < code < 0xFFFF
-    writer.instruction("brk", "#{hex(code)}")

@@ -30,4 +30,4 @@ class WindowsAMD64ABI(AMD64ABI):
     syscall_number_register: AMD64Register = RAX
     retval_primitive_register: AMD64Register = RAX
     retval_composite_register: AMD64Register = RDX
-    retval_indirect_pointer_register: AMD64Register = RCX
+    retval_indirect_pointer_register: AMD64Register = RCX  # noqa: vulture

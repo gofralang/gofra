@@ -1,7 +1,5 @@
 from collections.abc import Sequence
-from typing import Protocol, cast
-
-from libgofra.codegen.registers import Register, RegisterClass
+from typing import Protocol
 
 
 class ABI[T](Protocol):
@@ -19,7 +17,7 @@ class ABI[T](Protocol):
     # Indirect pointer: if function returns an structure more than 16 bytes, caller must allocate space on stack and pass that to the called function
     retval_primitive_register: T
     retval_composite_register: T
-    retval_indirect_pointer_register: T
+    retval_indirect_pointer_register: T  # noqa: vulture
 
     # Registers used to pass arguments
     # all values less than 8 bytes goes into register, if an structure is <16 bytes then it fits into next two available registers
@@ -31,25 +29,3 @@ class ABI[T](Protocol):
 
     # Register used to return a single floating point value
     retval_fp_register: T
-
-    @staticmethod
-    def _phys(r: Register) -> tuple[RegisterClass, int]:
-        return (r.cls, r.index)
-
-    def is_register_clobbered_with_function_abi(self, r: T) -> bool:
-        _clobbered_phys = [
-            self._phys(cast("Register", r))
-            for r in (
-                *self.arguments_64bit_registers,
-                *self.fp_arguments_registers,
-                *self.syscall_arguments_registers,
-                self.syscall_number_register,
-                self.retval_indirect_pointer_register,
-                self.retval_primitive_register,
-                self.retval_primitive_register,
-                self.retval_composite_register,
-                self.retval_composite_register,
-                self.retval_fp_register,
-            )
-        ]
-        return self._phys(cast("Register", r)) in _clobbered_phys

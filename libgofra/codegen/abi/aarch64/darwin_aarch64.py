@@ -48,4 +48,4 @@ class DarwinAARCH64ABI(AARCH64ABI):
     syscall_number_register: AArch64Register = X16
     retval_primitive_register: AArch64Register = X0
     retval_composite_register: AArch64Register = X1
-    retval_indirect_pointer_register: AArch64Register = X8
+    retval_indirect_pointer_register: AArch64Register = X8  # noqa: vulture

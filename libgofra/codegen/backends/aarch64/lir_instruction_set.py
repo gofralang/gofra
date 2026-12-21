@@ -57,7 +57,6 @@ from libgofra.codegen.lir.types import (
     MovImm,
     MovLabelAddr,
     Mul,
-    Neg,
     Nop,
     Not,
     Or,
@@ -283,12 +282,6 @@ def emit_lir_instr(  # noqa: PLR0913, PLR0917
             )
         case Mod(dst=d, a=a, b=b):
             _emit_mod(writer, alloc_register(d), alloc_register(a), alloc_register(b))
-        case Neg(dst=d, a=a):
-            writer.instruction(
-                "neg",
-                f"{alloc_register(d).view(64)}, {alloc_register(a).view(64)}",
-            )
-
         # --- Bitwise ---
         case And(dst=d, a=a, b=b):
             writer.instruction(
