@@ -24,6 +24,7 @@ from libgofra.codegen.backends.aarch64.writer import WriterProtocol
 from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.string_pool import StringPool
 from libgofra.codegen.config import CodegenConfig
+from libgofra.codegen.dwarf.dwarf import DWARF
 from libgofra.codegen.lir.lowering import lower_hir_to_lir
 from libgofra.codegen.lir.types import (
     Add,
@@ -66,6 +67,7 @@ from libgofra.codegen.lir.types import (
     Ret,
     Shl,
     Shr,
+    SourceLocation,
     Store,
     Sub,
     Syscall,
@@ -86,6 +88,7 @@ def aarch64_function_instruction_set_via_lir(  # noqa: PLR0913, PLR0917
     program: Module,
     function: Function,
     config: CodegenConfig,
+    dwarf: DWARF | None = None,
 ) -> None:
     """Write executable instructions from given operators."""
     lir = lower_hir_to_lir(
@@ -100,7 +103,7 @@ def aarch64_function_instruction_set_via_lir(  # noqa: PLR0913, PLR0917
     )
 
     for block in lir.blocks:
-        aarch64_emit_lir_block(writer, block, abi, function)
+        aarch64_emit_lir_block(writer, block, abi, function, dwarf=dwarf)
 
 
 def _expand_call_arguments(
@@ -197,6 +200,7 @@ def aarch64_emit_lir_block(
     block: LIRBlock,
     abi: AARCH64ABI,
     function: Function,
+    dwarf: DWARF | None = None,
 ) -> None:
     block.instructions = _expand_call_arguments(block.instructions, abi)
     reg_assignment = assign_block_registers(
@@ -207,23 +211,36 @@ def aarch64_emit_lir_block(
         writer.label(label)
 
     for ins in block.instructions:
-        emit_lir_instr(writer, abi, ins, function, reg_assignment)
+        emit_lir_instr(writer, abi, ins, function, reg_assignment, dwarf=dwarf)
 
     terminator = block.terminator
     if terminator is not None:
-        emit_lir_instr(writer, abi, terminator, function, reg_assignment)
+        emit_lir_instr(
+            writer,
+            abi,
+            terminator,
+            function,
+            reg_assignment,
+            dwarf=dwarf,
+        )
 
 
 SCRATCH_REGISTER = X16
 
 
-def emit_lir_instr(
+def emit_lir_instr(  # noqa: PLR0913, PLR0917
     writer: WriterProtocol,
     abi: AARCH64ABI,
     ins: LIRInstr,
     owner_function: Function,
     alloc_register: RegisterAssignment,
+    dwarf: DWARF | None = None,
 ) -> None:
+    if isinstance(ins, SourceLocation):
+        if dwarf is not None:
+            dwarf.trace_source_location(ins.location)
+        return
+
     writer.comment_eol(str(ins))
 
     match ins:

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from libgofra.codegen.registers import Register, VirtualRegister
 
 if TYPE_CHECKING:
+    from libgofra.lexer.tokens import TokenLocation
     from libgofra.types._base import Type
 
 
@@ -462,6 +463,16 @@ class Comment:
 
 
 @dataclass(frozen=True, slots=True)
+class SourceLocation:
+    """Marks that following instructions originate from this source location."""
+
+    location: TokenLocation
+
+    def __str__(self) -> str:
+        return f"LOC {self.location!r}"
+
+
+@dataclass(frozen=True, slots=True)
 class Nop:
     def __str__(self) -> str:
         return "NOP"
@@ -537,6 +548,7 @@ type LIRInstr = (
     | Breakpoint
     | RawAsm
     | Comment
+    | SourceLocation
     | PushStack
     | PopStack
     | MoveToRegister
@@ -594,6 +606,7 @@ def instr_dst(ins: LIRInstr) -> VirtualRegister | None:
             | Breakpoint()
             | RawAsm()
             | Comment()
+            | SourceLocation()
             | PushStack()
             | MoveToRegister()
             | Nop()
@@ -659,7 +672,7 @@ def instr_uses(ins: LIRInstr) -> tuple[VirtualRegister, ...]:
             return (src,)
         case PopStack():
             return ()
-        case Breakpoint() | RawAsm() | Comment() | Nop():
+        case Breakpoint() | RawAsm() | Comment() | SourceLocation() | Nop():
             return ()
     return ()
 

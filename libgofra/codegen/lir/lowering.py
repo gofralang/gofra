@@ -25,6 +25,7 @@ from .types import (
     LIRFunction,
     PushStack,
     Ret,
+    SourceLocation,
 )
 
 if TYPE_CHECKING:
@@ -221,6 +222,7 @@ def _lower_block(
     for ins in block.instructions:
         lir_block.labels.extend(ins.labels)
         if ins.terminator is not None:
+            builder.emit(SourceLocation(location=ins.op.location))
             continue
         _lower_operator(
             builder,
@@ -289,6 +291,7 @@ def _lower_operator(  # noqa: PLR0913
     module: Module,
     string_pool: StringPool,
 ) -> None:
+    b.emit(SourceLocation(location=op.location))
     match op.type:
         case OperatorType.PUSH_INTEGER:
             assert isinstance(op.operand, int)

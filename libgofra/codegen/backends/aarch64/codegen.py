@@ -183,6 +183,7 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
         module,
         function,
         config=config,
+        dwarf=dwarf,
     )
 
     # TODO(@kirillzhosul): This is included even after explicit return after end
