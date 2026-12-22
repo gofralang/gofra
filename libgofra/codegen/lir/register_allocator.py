@@ -13,6 +13,8 @@ from libgofra.codegen.lir.types import (
     CallIndirect,
     LIRBlock,
     LIRInstr,
+    RawAsm,
+    Ret,
     Syscall,
     instr_dst,
     instr_uses,
@@ -55,6 +57,7 @@ def assign_block_registers[R: Register](
     register_file: RegisterFile[R],
     use_callee_saved: bool = True,
     preassigned: Mapping[int, R] | None = None,
+    return_registers: Mapping[RegisterClass, R] | None = None,
 ) -> RegisterAssignment[R]:
     instrs = [*block.instructions]
     if block.terminator is not None:
@@ -78,6 +81,22 @@ def assign_block_registers[R: Register](
             return False
         return any(defined_at < call_at < used_until for call_at in call_indices)
 
+    preassigned_map: dict[int, R] = dict(preassigned or {})
+    if return_registers:
+        # Coalesce the returned value with the ABI return register when it is
+        # defined in this block and cannot be clobbered before the return.
+        for i, ins in enumerate(instrs):
+            if not isinstance(ins, Ret) or ins.val is None:
+                continue
+            value = ins.val
+            target = return_registers.get(value.cls)
+            defined_at = defs.get(value.index)
+            if target is None or defined_at is None or crosses_call(value.index):
+                continue
+            if any(isinstance(x, RawAsm) for x in instrs[defined_at + 1 : i]):
+                continue
+            preassigned_map.setdefault(value.index, target)
+
     caller_free = {
         cls: list(register_file.caller_saved.get(cls, ())) for cls in RegisterClass
     }
@@ -89,18 +108,17 @@ def assign_block_registers[R: Register](
         )
         for cls in RegisterClass
     }
-    preassigned = preassigned or {}
     mapping: dict[int, int] = {
-        index: register.index for index, register in preassigned.items()
+        index: register.index for index, register in preassigned_map.items()
     }
     cls_of: dict[int, RegisterClass] = {
-        index: register.cls for index, register in preassigned.items()
+        index: register.cls for index, register in preassigned_map.items()
     }
     allocated_in_callee: dict[int, bool] = {}
     used_callee_saved: set[R] = set()
 
     def release(v: Register) -> None:
-        if v.index in preassigned:
+        if v.index in preassigned_map:
             return
         pool = callee_free if allocated_in_callee[v.index] else caller_free
         pool[cls_of[v.index]].append(mapping[v.index])
@@ -113,7 +131,7 @@ def assign_block_registers[R: Register](
                 release(v)
 
         d = instr_dst(ins)
-        if d is not None:
+        if d is not None and d.index not in preassigned_map:
             must_survive_call = crosses_call(d.index)
             if must_survive_call:
                 pool = callee_free[d.cls]

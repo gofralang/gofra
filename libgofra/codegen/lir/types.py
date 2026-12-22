@@ -470,6 +470,18 @@ class MoveToRegister:
         return f"MOV_REG {self.target} <- {self.src} ({self.bits} bits)"
 
 
+@dataclass(frozen=True, slots=True)
+class MoveImmediateToRegister:
+    """Materialize an immediate directly into a fixed physical register."""
+
+    target: Register
+    imm: int
+    bits: int = 64
+
+    def __str__(self) -> str:
+        return f"MOV_IMM_REG {self.target} <- {self.imm} ({self.bits} bits)"
+
+
 # ---------------------------------------------------------------------------
 # Union
 # ---------------------------------------------------------------------------
@@ -515,6 +527,7 @@ type LIRInstr = (
     | PushStack
     | PopStack
     | MoveToRegister
+    | MoveImmediateToRegister
     | Nop
 )
 
@@ -571,6 +584,7 @@ def instr_dst(ins: LIRInstr) -> VirtualRegister | None:
             | SourceLocation()
             | PushStack()
             | MoveToRegister()
+            | MoveImmediateToRegister()
             | Nop()
         ):
             return None

@@ -82,11 +82,7 @@ def promote_leaf_parameters(
         if parameter.type.size_in_bytes > 8:
             continue
         assert isinstance(target, AArch64Register)
-        if (
-            has_initializers
-            and target.cls is RegisterClass.GP
-            and target.index == 0
-        ):
+        if has_initializers and target.cls is RegisterClass.GP and target.index == 0:
             continue
         offset = offsets[parameter.name]
         target_by_offset[offset] = target
@@ -99,8 +95,10 @@ def promote_leaf_parameters(
     has_load: dict[int, bool] = defaultdict(bool)
     has_store: dict[int, bool] = defaultdict(bool)
 
+    address_slots: dict[int, int]
+
     for block in blocks:
-        address_slots: dict[int, int] = {}
+        address_slots = {}
         for ins in block.instructions:
             if isinstance(ins, MovFrameAddr) and ins.offset in target_by_offset:
                 address_slots[ins.dst.index] = ins.offset
@@ -129,7 +127,7 @@ def promote_leaf_parameters(
 
     for block in blocks:
         rewritten = []
-        address_slots: dict[int, int] = {}
+        address_slots = {}
         for ins in block.instructions:
             if isinstance(ins, MovFrameAddr) and ins.offset in promotable:
                 address_slots[ins.dst.index] = ins.offset

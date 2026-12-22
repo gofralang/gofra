@@ -35,6 +35,7 @@ from libgofra.codegen.backends.aarch64.isa.moves import (
     emit_mov_frame_addr,
     emit_mov_imm,
     emit_mov_label_addr,
+    emit_move_immediate_to_register,
     emit_move_to_register,
     emit_pop_stack,
     emit_push_stack,
@@ -67,6 +68,7 @@ from libgofra.codegen.lir.types import (
     LIRInstr,
     Load,
     Mod,
+    MoveImmediateToRegister,
     MoveToRegister,
     MovFrameAddr,
     MovImm,
@@ -362,5 +364,7 @@ def emit_lir_instr(  # noqa: PLR0913
             emit_pop_stack(writer, alloc_register(d))
         case MoveToRegister(src=src, target=target, bits=bits):
             emit_move_to_register(writer, alloc_register(src), target, bits)
+        case MoveImmediateToRegister(target=target, imm=imm, bits=bits):
+            emit_move_immediate_to_register(writer, target, imm, bits)
         case _:
             assert_never(ins)

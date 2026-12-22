@@ -1,10 +1,13 @@
 """AArch64 call, syscall and argument setup helpers."""
 
+from collections import Counter
+
 from libgofra.codegen.abi import AARCH64ABI
 from libgofra.codegen.asm import AssemblyWriter
 from libgofra.codegen.backends.aarch64.abi_call_convention import (
     aarch64_abi_argument_target_registers,
 )
+from libgofra.codegen.backends.aarch64.isa.moves import is_same_register
 from libgofra.codegen.backends.aarch64.primitive_instructions import drop_stack_slots
 from libgofra.codegen.backends.aarch64.registers import X0
 from libgofra.codegen.lir.register_allocator import RegisterAssignment
@@ -12,8 +15,13 @@ from libgofra.codegen.lir.types import (
     Call,
     CallIndirect,
     LIRInstr,
+    MoveImmediateToRegister,
     MoveToRegister,
+    MovImm,
     PushStack,
+    RawAsm,
+    Syscall,
+    instr_uses,
 )
 from libgofra.codegen.registers import VirtualRegister
 from libgofra.diagnostics import InternalCompilerError
@@ -81,7 +89,47 @@ def expand_call_arguments(
                 )
             case _:
                 expanded.append(ins)
-    return expanded
+    return _fold_constant_argument_moves(expanded)
+
+
+def _fold_constant_argument_moves(instructions: list[LIRInstr]) -> list[LIRInstr]:
+    """Fold `MovImm` + `MoveToRegister` into a direct immediate load."""
+    definitions: dict[int, int] = {}
+    use_counts: Counter[int] = Counter()
+    for index, ins in enumerate(instructions):
+        if isinstance(ins, MovImm):
+            definitions[ins.dst.index] = index
+        for value in instr_uses(ins):
+            use_counts[value.index] += 1
+
+    replacements: dict[int, LIRInstr] = {}
+    removals: set[int] = set()
+    for index, ins in enumerate(instructions):
+        if not isinstance(ins, MoveToRegister):
+            continue
+        definition_index = definitions.get(ins.src.index)
+        if definition_index is None or use_counts[ins.src.index] != 1:
+            continue
+        if any(
+            isinstance(instructions[between], (Call, CallIndirect, Syscall, RawAsm))
+            for between in range(definition_index + 1, index)
+        ):
+            # The target ABI register may be clobbered by an intervening call.
+            continue
+        definition = instructions[definition_index]
+        assert isinstance(definition, MovImm)
+        replacements[definition_index] = MoveImmediateToRegister(
+            target=ins.target,
+            imm=definition.imm,
+            bits=ins.bits,
+        )
+        removals.add(index)
+
+    return [
+        replacements.get(index, ins)
+        for index, ins in enumerate(instructions)
+        if index not in removals
+    ]
 
 
 def _emit_argument_setup(
@@ -192,21 +240,30 @@ def move_retval_to_vreg(
     dst = alloc_register(retval)
     if return_type.is_fp:
         bits = 32 if return_type.size_in_bytes <= 4 else 64
+        source = abi.retval_fp_register.view(bits)
+        if is_same_register(dst.view(bits), source):
+            return
         writer.instruction(
             "fmov",
-            f"{dst.view(bits)}, {abi.retval_fp_register.view(bits)}",
+            f"{dst.view(bits)}, {source}",
         )
         return
     if return_type.size_in_bytes <= 4:
+        source = abi.retval_primitive_register.view(32)
+        if is_same_register(dst.view(32), source):
+            return
         writer.instruction(
             "mov",
-            f"{dst.view(32)}, {abi.retval_primitive_register.view(32)}",
+            f"{dst.view(32)}, {source}",
         )
         return
     if return_type.size_in_bytes <= 8:
+        source = abi.retval_primitive_register.view(64)
+        if is_same_register(dst.view(64), source):
+            return
         writer.instruction(
             "mov",
-            f"{dst.view(64)}, {abi.retval_primitive_register.view(64)}",
+            f"{dst.view(64)}, {source}",
         )
         return
     msg = f"Indirect return not implemented for {return_type}"

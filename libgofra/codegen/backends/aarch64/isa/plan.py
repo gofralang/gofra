@@ -92,6 +92,10 @@ def aarch64_plan_function_lir(  # noqa: PLR0913, PLR0917
             register_file=AARCH64_REGISTER_FILE,
             use_callee_saved=requires_frame,
             preassigned=promotion.preassigned.get(block.id),
+            return_registers={
+                RegisterClass.GP: abi.retval_primitive_register,
+                RegisterClass.FP: abi.retval_fp_register,
+            },
         )
         callee_saved.update(assignment.callee_saved)
         blocks.append(PlannedLIRBlock(block=block, assignment=assignment))

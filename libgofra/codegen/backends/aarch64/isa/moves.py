@@ -24,6 +24,19 @@ def emit_mov_imm(
         raise InternalCompilerError(msg)
 
 
+def emit_move_immediate_to_register(
+    writer: AssemblyWriter,
+    target: Register,
+    imm: int,
+    bits: int,
+) -> None:
+    if target.cls is RegisterClass.FP:
+        mov_imm_to_reg(writer, X16, imm)
+        writer.instruction("fmov", f"{target.view(bits)}, {X16.view(bits)}")
+        return
+    mov_imm_to_reg(writer, AArch64Register(target.cls, target.index, bits), imm)
+
+
 def emit_mov_label_addr(
     writer: AssemblyWriter,
     dst: AArch64Register,
@@ -41,6 +54,10 @@ def emit_mov_frame_addr(
     r = dst.view(64)
     writer.instruction("mov", f"{r}, #{offset}")
     writer.instruction("sub", f"{r}, X29, {r}")
+
+
+def is_same_register(a: Register, b: Register) -> bool:
+    return a.index == b.index and a.cls == b.cls
 
 
 def emit_push_stack(writer: AssemblyWriter, src: AArch64Register) -> None:

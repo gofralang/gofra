@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from libgofra.codegen.abi import AARCH64ABI
 from libgofra.codegen.asm import AssemblyWriter
 from libgofra.codegen.backends.aarch64.frame import restore_callee_frame
+from libgofra.codegen.backends.aarch64.isa.moves import is_same_register
 from libgofra.codegen.backends.aarch64.registers import AArch64Register
 from libgofra.codegen.lir.register_allocator import RegisterAssignment
 from libgofra.codegen.registers import RegisterClass, VirtualRegister
@@ -55,10 +56,11 @@ def _load_return_value_from_vreg(
         assert sreg.cls == RegisterClass.FP
         if isinstance(return_type, F32Type):
             treg = abi.retval_fp_register.view(32)
-            writer.instruction("fmov", f"{treg}, {sreg.view(32)}")
         else:
             treg = abi.retval_fp_register.view(64)
-            writer.instruction("fmov", f"{treg}, {sreg.view(64)}")
+        if is_same_register(treg, sreg):
+            return
+        writer.instruction("fmov", f"{treg}, {sreg.view(treg.bits)}")
         return
 
     if return_type.size_in_bytes <= 0:
@@ -66,11 +68,15 @@ def _load_return_value_from_vreg(
 
     if return_type.size_in_bytes <= 4:
         treg = abi.retval_primitive_register.view(32)
+        if is_same_register(treg, sreg):
+            return
         writer.instruction("mov", f"{treg}, {sreg.view(32)}")
         return
 
     if return_type.size_in_bytes <= 8:
         reg = abi.retval_primitive_register.view(64)
+        if is_same_register(reg, sreg):
+            return
         writer.instruction("mov", f"{reg}, {sreg.view(64)}")
         return
 
