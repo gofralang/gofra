@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 
+from libgofra.codegen.asm.peephole import PeepholeConfig
+
 
 @dataclass
 class CodegenConfig:
@@ -34,9 +36,8 @@ class CodegenConfig:
     # False means even if frame pointer is unused - do setup
     omit_unused_frame_pointers: bool = field(default=False)
 
-    # Perform WIP ISA optimizer on machine code
-    # currently only works on AARCH64
-    peephole_isa_optimizer: bool = field(default=False)
+    # Perform peephole optimizations on the emitted assembly.
+    peephole: PeepholeConfig = field(default_factory=PeepholeConfig)
 
     # If true, by default will write to .tmp file
     # and swap after codegen has been finished

@@ -7,6 +7,7 @@ from gofra.cli.commands.build.arguments import BuildArguments, BuildOutputFormat
 from gofra.cli.error_handler import cli_gofra_error_handler
 from gofra.cli.output import cli_fatal_abort
 from libgofra.assembler import AssemblerConfig
+from libgofra.codegen.asm import PeepholeConfig
 from libgofra.codegen.config import CodegenConfig
 from libgofra.config.model import CacheConfig
 from libgofra.features.flags import FeatureFlags
@@ -256,7 +257,9 @@ def _process_codegen_config(
         dwarf_emit_locations=debug_symbols,
         align_functions_bytes=args.codegen_functions_alignment,
         omit_unused_frame_pointers=optimizer.codegen_omit_unused_frame_pointer,
-        peephole_isa_optimizer=optimizer.codegen_peephole_isa_optimizer,
+        peephole=PeepholeConfig(
+            enabled=optimizer.codegen_peephole_isa_optimizer,
+        ),
     )
 
 

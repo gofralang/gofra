@@ -9,6 +9,7 @@ from .model import (
     AsmRawInstruction,
     AsmSection,
 )
+from .peephole import PeepholeConfig
 from .writer import AssemblyWriter, BufferedAssemblyWriter
 
 __all__ = [
@@ -21,4 +22,5 @@ __all__ = [
     "AsmSection",
     "AssemblyWriter",
     "BufferedAssemblyWriter",
+    "PeepholeConfig",
 ]

@@ -1,6 +1,8 @@
 """Buffered assembly writer shared by native codegen backends."""
 
-from typing import IO, Protocol
+from __future__ import annotations
+
+from typing import IO, TYPE_CHECKING, Protocol
 
 from libgofra.codegen.asm.model import (
     AsmComment,
@@ -11,9 +13,11 @@ from libgofra.codegen.asm.model import (
     AsmRawInstruction,
     AsmSection,
 )
-from libgofra.codegen.config import CodegenConfig
 from libgofra.codegen.sections import SectionType, get_os_assembler_section
-from libgofra.targets.target import Target
+
+if TYPE_CHECKING:
+    from libgofra.codegen.config import CodegenConfig
+    from libgofra.targets.target import Target
 
 
 class AssemblyWriter(Protocol):

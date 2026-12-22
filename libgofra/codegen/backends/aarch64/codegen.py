@@ -14,7 +14,7 @@ from libgofra.codegen.backends.aarch64.isa import (
     aarch64_emit_planned_lir,
     aarch64_plan_function_lir,
 )
-from libgofra.codegen.backends.aarch64.peephole_isa_optimizer import (
+from libgofra.codegen.backends.aarch64.peephole import (
     peephole_isa_optimizer_pass,
 )
 from libgofra.codegen.backends.aarch64.static_data_section import (
@@ -94,8 +94,8 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
 
         aarch64_data_section(self.writer, self.string_pool, self.module.variables)
 
-        if self.config.peephole_isa_optimizer:
-            peephole_isa_optimizer_pass(self.writer)
+        if self.config.peephole.enabled:
+            peephole_isa_optimizer_pass(self.writer, self.config.peephole)
 
         if self.dwarf and self.config.dwarf_emit_dies:
             self.dwarf.write_full_dwarf_sections(self.module)
