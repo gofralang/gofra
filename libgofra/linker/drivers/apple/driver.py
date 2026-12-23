@@ -166,11 +166,8 @@ class AppleLinkerDriver(LinkerDriver):
         libraries: Iterable[str],
         output_format: AppleLinkerOutputFormat,
     ) -> bool:
-        """Syslibroot is not required for non executables/dylibs and *possibly* while linking with most of the libraries."""
-        if output_format in (
-            AppleLinkerOutputFormat.OBJECT_FILE,
-            AppleLinkerOutputFormat.SHARED_LIBRARY,
-        ):
+        """Syslibroot is not required for relocatable objects, but is needed for executables and dylibs."""
+        if output_format == AppleLinkerOutputFormat.OBJECT_FILE:
             return False
         return bool(libraries)
 
