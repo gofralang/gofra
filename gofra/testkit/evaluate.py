@@ -28,7 +28,10 @@ from libgofra.linker.linker import link_object_files
 from libgofra.linker.output_format import LinkerOutputFormat
 from libgofra.linter.registry import get_default_registry
 from libgofra.linter.runner import LintRunner
-from libgofra.optimizer.config import build_default_optimizer_config_from_level
+from libgofra.optimizer.config import (
+    OptLevel,
+    build_default_optimizer_config_from_level,
+)
 from libgofra.optimizer.pipeline import create_optimizer_pipeline
 from libgofra.preprocessor.macros.registry import MacrosRegistry
 from libgofra.semantic.semantic import perform_semantic_validation
@@ -172,7 +175,9 @@ def evaluate_test_case(
 
         for d in runner.check(module):
             print(d)
-        opt_level = 1 if args.aggressive_optimizations else 0
+        opt_level = (
+            OptLevel.ALL if args.aggressive_optimizations else OptLevel.NONE
+        )
         pipeline = create_optimizer_pipeline(
             config=build_default_optimizer_config_from_level(level=opt_level),
         )

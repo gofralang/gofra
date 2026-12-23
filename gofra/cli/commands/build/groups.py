@@ -1,6 +1,8 @@
 import argparse
 from argparse import ArgumentParser
 
+from libgofra.config.profiles import Profile
+from libgofra.optimizer.config import OptLevel
 from libgofra.targets.target import get_target_choices
 
 
@@ -87,11 +89,43 @@ def add_debug_group(parser: ArgumentParser) -> None:
     group = parser.add_argument_group("Debug")
 
     group.add_argument(
-        "--debug-symbols",
         "-g",
+        "--debug-symbols",
+        dest="debug_info",
         required=False,
-        action="store_true",
-        help="If passed will provide debug symbols into final target output.",
+        action="store_const",
+        const=True,
+        default=None,
+        help="If passed will provide debug symbols into final target output (overrides profile).",
+    )
+    group.add_argument(
+        "-g0",
+        "--no-debug-symbols",
+        dest="debug_info",
+        required=False,
+        action="store_const",
+        const=False,
+        help="If passed will disable debug information even if profile enables it.",
+    )
+
+
+def add_profile_group(parser: ArgumentParser) -> None:
+    """Construct and inject argument group with build profile options."""
+    group = parser.add_argument_group("Profile")
+
+    group.add_argument(
+        "--profile",
+        choices=[profile.value for profile in Profile],
+        metavar="NAME",
+        default=None,
+        help="Build profile: dev (default), debug, release",
+    )
+    group.add_argument(
+        "--release",
+        dest="profile",
+        action="store_const",
+        const=Profile.RELEASE.value,
+        help="Shortcut for '--profile release'",
     )
 
 
@@ -119,8 +153,9 @@ def add_additional_group(parser: ArgumentParser) -> None:
     group.add_argument(
         "--rt-bounds-checks",
         "--oob-checks",
-        action="store_true",
-        default=False,
+        action="store_const",
+        const=True,
+        default=None,
         dest="runtime_array_oob_checks",
         required=False,
         help="If passed, will enable injecting Out-Of-Bounds (OOB) checks into runtime when accessing arrays(!), WIP feature that must be treated as feature flag",
@@ -336,21 +371,13 @@ def add_optimizer_group(parser: ArgumentParser) -> None:
     ###
     # Optimization level.
     ###
-    group_optimization_level = group.add_mutually_exclusive_group(required=False)
-    group_optimization_level.add_argument(
-        "-O0",
+    group.add_argument(
+        "-O",
         dest="optimizer_level",
-        action="store_const",
-        default=0,
-        const=0,
-        help="Disable all optimizations (default).",
-    )
-    group_optimization_level.add_argument(
-        "-O1",
-        dest="optimizer_level",
-        action="store_const",
-        const=1,
-        help="Apply basic optimizations.",
+        choices=[level.value for level in OptLevel],
+        metavar="LEVEL",
+        default=None,
+        help="Optimization level: none, general, all (default: from profile). Overrides profile defaults.",
     )
 
     ###
@@ -362,18 +389,19 @@ def add_optimizer_group(parser: ArgumentParser) -> None:
         dest="optimizer_do_dead_code_elimination",
         action="store_const",
         const=True,
-        help="[Enabled at -O1 and above] Force enable DCE (dead-code-elimination) optimization. Removes unused functions (no calls to them inside final program), except explicit 'public' ones.",
+        help="[Enabled at -O general and above] Force enable DCE (dead-code-elimination) optimization. Removes unused functions (no calls to them inside final program), except explicit 'public' ones.",
     )
     group_dce.add_argument(
         "-fno-dce",
         action="store_const",
         const=False,
         dest="optimizer_do_dead_code_elimination",
-        help="[Enabled at -O1 and above] Force disable DCE (dead-code-elimination) optimization, see '-fdce' flag for more information.",
+        help="[Enabled at -O general and above] Force disable DCE (dead-code-elimination) optimization, see '-fdce' flag for more information.",
     )
     group_dce.add_argument(
         "--dce-max-iterations",
         metavar="<N>",
+        type=int,
         dest="optimizer_dead_code_elimination_max_iterations",
         help="Max iterations limit for DCE optimization. Low limit may result into not all functions are being removed due to their reference to each in cascade.",
     )
@@ -387,24 +415,26 @@ def add_optimizer_group(parser: ArgumentParser) -> None:
         dest="optimizer_do_function_inlining",
         action="store_const",
         const=True,
-        help="[Enabled at -O1 and above] Force enable function inlining optimization. Marks small functions as 'inline' (size is controlled with '--inline-functions-threshold') to reduce function overhead.",
+        help="[Enabled at -O general and above] Force enable function inlining optimization. Marks small functions as 'inline' (size is controlled with '--inline-functions-threshold') to reduce function overhead.",
     )
     group_inline.add_argument(
         "-fno-inline-functions",
         action="store_const",
         const=False,
         dest="optimizer_do_function_inlining",
-        help="[Enabled at -O1 and above] Force disable function inlining optimization, see '-finline-functions' flag for more information.",
+        help="[Enabled at -O general and above] Force disable function inlining optimization, see '-finline-functions' flag for more information.",
     )
     group_inline.add_argument(
         "--inline-functions-max-operators",
         metavar="<N>",
+        type=int,
         dest="optimizer_function_inlining_max_operators",
         help="Max size of an function to be inlined with function inlining optimization in operators",
     )
     group_inline.add_argument(
         "--inline-functions-max-iterations",
         metavar="<N>",
+        type=int,
         dest="optimizer_function_inlining_max_iterations",
         help="Max iterations for function inlining to search for new inlined function usage in other functions. Low limit will result into unknown function call at assembler stage. This may slightly increase final binary size",
     )
@@ -412,30 +442,30 @@ def add_optimizer_group(parser: ArgumentParser) -> None:
     group_peephole_isa = group.add_mutually_exclusive_group()
     group_peephole_isa.add_argument(
         "-fpeephole-isa-optimizer",
-        dest="optimizer_codegen_peephole_isa_optimizer",
+        dest="codegen_peephole_enabled",
         action="store_const",
         const=True,
-        help="[Enabled at -O1 and above] Apply codegen peephole ISA optimizer pass (optimize machine instruction with known patterns)",
+        help="[Enabled at -O general and above] Apply codegen peephole ISA optimizer pass (optimize machine instruction with known patterns)",
     )
     group_peephole_isa.add_argument(
         "-fno-peephole-isa-optimizer",
         action="store_const",
         const=False,
-        dest="optimizer_codegen_peephole_isa_optimizer",
+        dest="codegen_peephole_enabled",
     )
 
     group_omit_frame_pointer = group.add_mutually_exclusive_group()
     group_omit_frame_pointer.add_argument(
         "-fomit-frame-pointer",
-        dest="optimizer_codegen_omit_unused_frame_pointer",
+        dest="codegen_omit_unused_frame_pointers",
         action="store_const",
         const=True,
-        help="[Enabled at -O1 and above] If function does not requires local frame - omit it if possible.",
+        help="[Enabled at -O general and above] If function does not requires local frame - omit it if possible.",
     )
     group_omit_frame_pointer.add_argument(
         "-fno-omit-frame-pointer",
         action="store_const",
         const=False,
-        dest="optimizer_codegen_omit_unused_frame_pointer",
-        help="[Enabled at -O1 and above] Force omit setup of local frame if function does not uses it.",
+        dest="codegen_omit_unused_frame_pointers",
+        help="[Enabled at -O general and above] Force omit setup of local frame if function does not uses it.",
     )

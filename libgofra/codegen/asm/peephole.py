@@ -13,7 +13,7 @@ from libgofra.codegen.asm.model import (
 )
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class PeepholeConfig:
     enabled: bool = False
     max_iterations: int = 4

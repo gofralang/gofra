@@ -4,22 +4,10 @@ from enum import StrEnum
 from pathlib import Path
 from typing import assert_never
 
-from libgofra.codegen.config import CodegenConfig
-from libgofra.config.model import (
-    AssemblerConfig,
-    BuildConfig,
-    CacheConfig,
-    Config,
-    LinkerConfig,
-    RuntimeConfig,
-)
+from libgofra.config.model import Config
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.driver.request import CompilationRequest, DriverOutputFormat
-from libgofra.features.flags import FeatureFlags
 from libgofra.linker.output_format import LinkerOutputFormat
-from libgofra.linter.config import LintConfig
-from libgofra.optimizer.config import OptimizerConfig
-from libgofra.targets.target import Target
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +59,8 @@ class BuildOutputFormat(StrEnum):
 class BuildArguments:
     """Arguments from argument parser provided for build command."""
 
+    config: Config
+
     source_filepath: Path
     output_filepath: Path
     output_format: BuildOutputFormat
@@ -81,46 +71,14 @@ class BuildArguments:
     verbose: bool
     show_commands: bool
 
-    target: Target
-
-    executable_entry_point: str
-
     cli_debug_user_friendly_errors: bool
-
-    runtime_array_oob_checks: bool
-
-    linter: LintConfig
-    optimizer: OptimizerConfig
-    codegen: CodegenConfig
-    features: FeatureFlags
-    assembler: AssemblerConfig
-    linker: LinkerConfig
-    cache: CacheConfig
 
     def to_compilation_request(self) -> CompilationRequest:
         return CompilationRequest(
-            config=self.to_config(),
+            config=self.config,
             source_filepath=self.source_filepath,
             include_paths=self.include_paths,
             definitions=dict(self.definitions),
             output_filepath=self.output_filepath,
             output_format=DriverOutputFormat(self.output_format),
-        )
-
-    def to_config(self) -> Config:
-        return Config(
-            target=self.target,
-            linter=self.linter,
-            codegen=self.codegen,
-            features=self.features,
-            optimizer=self.optimizer,
-            linker=self.linker,
-            assembler=self.assembler,
-            cache=self.cache,
-            build=BuildConfig(
-                entry_point=self.executable_entry_point,
-            ),
-            runtime=RuntimeConfig(
-                oob_checks=self.runtime_array_oob_checks,
-            ),
         )

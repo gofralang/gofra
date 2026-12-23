@@ -42,7 +42,7 @@ class Config:
     optimizer: OptimizerConfig = field(default_factory=OptimizerConfig)
 
 
-def config_to_json_preview(config: Config) -> str:  # noqa: vulture
+def config_to_json_preview(config: Config) -> str:
     def _json_default(value: object) -> object:
         if isinstance(value, Path):
             return str(value)

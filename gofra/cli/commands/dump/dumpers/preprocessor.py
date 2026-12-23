@@ -18,7 +18,7 @@ def cli_dump_preprocessor(args: BuildArguments) -> NoReturn:
     macros_registry = registry_from_raw_definitions(
         location=TokenLocation.cli(),
         definitions=args.definitions,
-    ).inject_propagated_defaults(target=args.target)
+    ).inject_propagated_defaults(target=args.config.target)
 
     path = args.source_filepath
     io = open_source_file_line_stream(path)

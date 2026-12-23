@@ -35,13 +35,13 @@ def cli_dump_cfg(args: BuildArguments) -> NoReturn:
     macros_registry = registry_from_raw_definitions(
         location=TokenLocation.cli(),
         definitions=args.definitions,
-    ).inject_propagated_defaults(target=args.target)
+    ).inject_propagated_defaults(target=args.config.target)
 
     module, diagnostics = load_module_graph(
         args.source_filepath,
         args.include_paths,
         macros=macros_registry,
-        config=args.to_config(),
+        config=args.config,
     )
 
     if diagnostics.has_errors:

@@ -8,6 +8,7 @@ from gofra.cli.commands.build.parser import parse_cli_arguments
 from gofra.cli.commands.common import add_common_compiler_groups
 from gofra.cli.commands.dump.dumpers.cfg import cli_dump_cfg
 from gofra.cli.commands.dump.dumpers.cg import cli_dump_cg
+from gofra.cli.commands.dump.dumpers.config import cli_dump_config
 from gofra.cli.commands.dump.dumpers.hir import cli_dump_hir
 from gofra.cli.commands.dump.dumpers.preprocessor import cli_dump_preprocessor
 from gofra.cli.error_handler import cli_gofra_error_handler
@@ -21,6 +22,7 @@ class DumpArguments:
         "hir",
         "cg",
         "preprocessor",
+        "config",
     ]
 
 
@@ -47,7 +49,7 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
     parser.add_argument(
         "--what",
         required=True,
-        choices=["hir", "cfg", "cg", "preprocessor"],
+        choices=["hir", "cfg", "cg", "preprocessor", "config"],
         help="What to dump",
     )
 
@@ -72,6 +74,8 @@ def execute(args: DumpArguments) -> NoReturn:
                     return cli_dump_hir(args.parent)
                 case "preprocessor":
                     return cli_dump_preprocessor(args.parent)
+                case "config":
+                    return cli_dump_config(args.parent)
                 case _:
                     assert_never(args.what)
         except SystemExit as e:

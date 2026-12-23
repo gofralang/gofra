@@ -1,8 +1,10 @@
 import json
+from argparse import ArgumentTypeError
 from pathlib import Path
 
 import pytest
 
+from gofra.cli.commands.benchmark.command import _parse_opt_levels
 from gofra.cli.commands.benchmark.measure import (
     aggregate_samples,
     parse_stage_timings,
@@ -19,9 +21,10 @@ from gofra.cli.commands.benchmark.types import (
     TimingStats,
 )
 from libgofra.diagnostics import FatalError
+from libgofra.optimizer.config import OptLevel
 
 
-def _measurement(name: str, opt_level: int, median: float) -> CaseMeasurement:
+def _measurement(name: str, opt_level: OptLevel, median: float) -> CaseMeasurement:
     case = BenchmarkCase(name=name, category="test", source=Path("case.gof"))
     stats = TimingStats(
         repeats=3,
@@ -128,13 +131,23 @@ source = "missing.gof"
     assert exc_info.value.diagnostic.code == "benchmark-case-references-missing-file"
 
 
+def test_parse_opt_levels() -> None:
+    assert _parse_opt_levels("none, general") == [OptLevel.NONE, OptLevel.GENERAL]
+
+
+def test_parse_opt_levels_rejects_unknown() -> None:
+    with pytest.raises(ArgumentTypeError):
+        _parse_opt_levels("O2")
+
+
 def test_render_json_report() -> None:
     rendered = render_report(
-        [_measurement("case", 0, median=1.0)],
+        [_measurement("case", OptLevel.NONE, median=1.0)],
         ReportMetadata(host="arm64-apple-darwin", reference_compiler="clang"),
         "json",
     )
 
     payload = json.loads(rendered)
     assert payload["host"] == "arm64-apple-darwin"
+    assert payload["cases"][0]["opt_level"] == "none"
     assert payload["cases"][0]["runtime"]["median"] == 1.0

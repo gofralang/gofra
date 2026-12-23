@@ -7,19 +7,19 @@ from gofra.cli.commands.build.arguments import BuildArguments, BuildOutputFormat
 from gofra.cli.error_handler import cli_gofra_error_handler
 from gofra.cli.output import cli_fatal_abort
 from libgofra.assembler import AssemblerConfig
-from libgofra.codegen.asm import PeepholeConfig
-from libgofra.codegen.config import CodegenConfig
-from libgofra.config.model import CacheConfig
+from libgofra.config.model import CacheConfig, Config
+from libgofra.config.profiles import (
+    DEBUG_INFO_DISABLED,
+    DEBUG_INFO_ENABLED,
+    Profile,
+)
+from libgofra.config.resolve import resolve_config
 from libgofra.features.flags import FeatureFlags
 from libgofra.linker.config import LinkerConfig
 from libgofra.linter.config import LintConfig
 from libgofra.linter.diagnostics import LintLevel
 from libgofra.linter.registry import get_default_registry
-from libgofra.optimizer.config import (
-    OptimizerConfig,
-    build_default_optimizer_config_from_level,
-    merge_into_optimizer_config,
-)
+from libgofra.optimizer.config import OptLevel
 from libgofra.preprocessor.include.distribution import (
     infer_distribution_library_paths,
 )
@@ -30,6 +30,17 @@ from libgofra.targets.target import resolve_target_triplet
 if TYPE_CHECKING:
     from argparse import Namespace
 
+    from libgofra.config.overrides import ConfigOverrides
+
+
+OPTIMIZER_ARGUMENT_TO_FIELD: dict[str, str] = {
+    "optimizer_do_dead_code_elimination": "do_dead_code_elimination",
+    "optimizer_dead_code_elimination_max_iterations": "dead_code_elimination_max_iterations",
+    "optimizer_do_function_inlining": "do_function_inlining",
+    "optimizer_function_inlining_max_operators": "function_inlining_max_operators",
+    "optimizer_function_inlining_max_iterations": "function_inlining_max_iterations",
+}
+
 
 def parse_cli_arguments(args: Namespace) -> BuildArguments:
     """Parse CLI arguments from argparse into custom DTO."""
@@ -37,45 +48,103 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
     source_filepath = _process_source_filepath(args)
     definitions = _process_definitions(args)
     include_paths = _process_include_paths(args)
-    output = _process_output_path(source_filepath, args, target)
     output_format = _process_output_format(args)
-
-    optimizer = _process_optimizer_config(args, output_format)
-    codegen = _process_codegen_config(args, optimizer)
-    lint_config = _process_lint_config(args)
-
-    assembler = _process_assembler_config(args)
-    linker = _process_linker_config(args)
-    cache = CacheConfig(
-        build_cache_dir=Path(args.cache_dir),
-    )
+    output = _process_output_path(source_filepath, args, target, output_format)
 
     with cli_gofra_error_handler():
-        # TODO(@kirillzhosul): remove from there an handler
         features = _features_from_args(args)
 
+    config = Config(
+        target=target,
+        assembler=_process_assembler_config(args),
+        linker=_process_linker_config(args),
+        cache=CacheConfig(build_cache_dir=Path(args.cache_dir)),
+        features=features,
+        linter=_process_lint_config(args),
+    )
+    config.build.entry_point = args.executable_entry_point
+    if args.runtime_array_oob_checks is not None:
+        config.runtime.oob_checks = bool(args.runtime_array_oob_checks)
+
+    config = resolve_config(
+        config,
+        profile=_process_profile(args),
+        level=_process_optimizer_level(args),
+        overrides=(
+            _optimizer_overrides(args),
+            _codegen_overrides(args),
+            _debug_info_overrides(debug_info=args.debug_info),
+            _cfi_overrides(args),
+        ),
+    )
+    # Aggressive DCE from the entry point only makes sense for executables.
+    config.optimizer.dead_code_aggressive_from_entry_point = (
+        output_format == BuildOutputFormat.EXECUTABLE
+    )
+
     return BuildArguments(
-        # Goals.
-        # Rest of these are mostly goal-specific
-        verbose=bool(args.verbose),
-        show_commands=bool(args.show_commands),
+        config=config,
         source_filepath=source_filepath,
         output_filepath=output,
         output_format=output_format,
-        definitions=definitions,
         include_paths=include_paths,
+        definitions=definitions,
+        verbose=bool(args.verbose),
+        show_commands=bool(args.show_commands),
         cli_debug_user_friendly_errors=bool(args.cli_debug_user_friendly_errors),
-        runtime_array_oob_checks=bool(args.runtime_array_oob_checks),
-        executable_entry_point=args.executable_entry_point,
-        cache=cache,
-        target=target,
-        features=features,
-        optimizer=optimizer,
-        linker=linker,
-        codegen=codegen,
-        linter=lint_config,
-        assembler=assembler,
     )
+
+
+def _process_profile(args: Namespace) -> Profile:
+    if args.profile is None:
+        return Profile.DEV
+    return Profile(args.profile)
+
+
+def _process_optimizer_level(args: Namespace) -> OptLevel | None:
+    if args.optimizer_level is None:
+        return None
+    return OptLevel(args.optimizer_level)
+
+
+def _optimizer_overrides(args: Namespace) -> ConfigOverrides:
+    overrides = {
+        field: getattr(args, argument)
+        for argument, field in OPTIMIZER_ARGUMENT_TO_FIELD.items()
+        if getattr(args, argument) is not None
+    }
+    if not overrides:
+        return {}
+    return {"optimizer": overrides}
+
+
+def _codegen_overrides(args: Namespace) -> ConfigOverrides:
+    overrides: dict[str, object] = {}
+    if args.codegen_no_compiler_comments:
+        overrides["no_compiler_comments"] = True
+    if args.codegen_functions_alignment is not None:
+        overrides["align_functions_bytes"] = args.codegen_functions_alignment
+    if args.codegen_peephole_enabled is not None:
+        overrides["peephole"] = {"enabled": args.codegen_peephole_enabled}
+    if args.codegen_omit_unused_frame_pointers is not None:
+        overrides["omit_unused_frame_pointers"] = (
+            args.codegen_omit_unused_frame_pointers
+        )
+    if not overrides:
+        return {}
+    return {"codegen": overrides}
+
+
+def _debug_info_overrides(*, debug_info: bool | None) -> ConfigOverrides:
+    if debug_info is None:
+        return {}
+    return DEBUG_INFO_ENABLED if debug_info else DEBUG_INFO_DISABLED
+
+
+def _cfi_overrides(args: Namespace) -> ConfigOverrides:
+    if args.codegen_emit_cfi is None:
+        return {}
+    return {"codegen": {"emit_cfi": bool(args.codegen_emit_cfi)}}
 
 
 def _process_linker_config(args: Namespace) -> LinkerConfig:
@@ -97,7 +166,6 @@ def _process_linker_config(args: Namespace) -> LinkerConfig:
 
 def _process_assembler_config(args: Namespace) -> AssemblerConfig:
     return AssemblerConfig(
-        debug_symbols=bool(args.debug_symbols),
         additional_flags=cast("list[str]", args.assembler_additional_flags),
         timeout=60.0,
         executable=None,
@@ -227,45 +295,11 @@ def _process_include_paths(args: Namespace) -> list[Path]:
     return include_paths
 
 
-def _process_optimizer_config(
-    args: Namespace,
-    output_format: BuildOutputFormat,
-) -> OptimizerConfig:
-    """Process whole configuration of optimizer from CLI into config."""
-    config = build_default_optimizer_config_from_level(level=args.optimizer_level)
-    config = merge_into_optimizer_config(config, args, prefix="optimizer")
-    config.dead_code_aggressive_from_entry_point = (
-        output_format == BuildOutputFormat.EXECUTABLE
-    )
-    return config
-
-
-def _process_codegen_config(
-    args: Namespace,
-    optimizer: OptimizerConfig,
-) -> CodegenConfig:
-    debug_symbols = bool(args.debug_symbols)
-    codegen_emit_cfi = (
-        debug_symbols if args.codegen_emit_cfi is None else bool(args.codegen_emit_cfi)
-    )
-
-    return CodegenConfig(
-        no_compiler_comments=bool(args.codegen_no_compiler_comments),
-        emit_cfi=codegen_emit_cfi,
-        dwarf_emit_dies=debug_symbols,
-        dwarf_emit_locations=debug_symbols,
-        align_functions_bytes=args.codegen_functions_alignment,
-        omit_unused_frame_pointers=optimizer.codegen_omit_unused_frame_pointer,
-        peephole=PeepholeConfig(
-            enabled=optimizer.codegen_peephole_isa_optimizer,
-        ),
-    )
-
-
 def _process_output_path(
     source_filepath: Path,
     args: Namespace,
     target: Target,
+    output_format: BuildOutputFormat,
 ) -> Path:
     """Process output path with auto inference if not passed."""
     inferred_output_path = (
@@ -273,7 +307,7 @@ def _process_output_path(
         if args.output
         else _infer_output_filename(
             source_filepath,
-            output_format=args.output_format,
+            output_format=output_format,
             target=target,
         )
     )

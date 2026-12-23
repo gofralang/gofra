@@ -123,7 +123,7 @@ def _execute_after_compilation(args: RunArguments) -> NoReturn:
             text="Cannot execute after compilation due to output format is not set to an executable!",
         )
 
-    host_compliance = _can_run_native_on_host(args.parent.target)
+    host_compliance = _can_run_native_on_host(args.parent.config.target)
     if not host_compliance:
         cli_fatal_abort(
             "Target differs from host target, cannot execute on current host without emulation layer, please execute on your own!\nFile was compiled, please remove execute flag!",

@@ -16,7 +16,7 @@ from libgofra.codegen.backends.aarch64.peephole.patterns import (
 )
 
 # Local debug switch: print applied peephole statistics.
-SHOW_PEEPHOLE_STATS = True
+SHOW_PEEPHOLE_STATS = False
 
 _ALL_PATTERNS: tuple[PeepholePattern, ...] = (
     ("mov_self", match_mov_self),

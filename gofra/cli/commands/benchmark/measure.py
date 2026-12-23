@@ -27,6 +27,8 @@ from .types import (
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from libgofra.optimizer.config import OptLevel
+
 NANOS_TO_SECONDS = 1_000_000_000
 STAGE_TIMING_PATTERN = re.compile(r"\[INFO\] (?P<stage>.+?) took (?P<seconds>[0-9.]+)s")
 C_REFERENCE_OPT_LEVELS = ("O0",)
@@ -38,14 +40,14 @@ class GofraCompilationFailedError(DiagnosticSpec):
     code = "benchmark-gofra-compilation-failed"
 
     case_name: str
-    opt_level: int
+    opt_level: OptLevel
     returncode: int
     stdout_tail: str
     stderr_tail: str
 
     def message(self) -> str:
         return (
-            f"gofra compilation of '{self.case_name}' (O{self.opt_level}) "
+            f"gofra compilation of '{self.case_name}' (-O {self.opt_level.value}) "
             f"failed with exit code {self.returncode}"
         )
 
@@ -67,12 +69,12 @@ class GofraCompilationProducedNoBinaryError(DiagnosticSpec):
     code = "benchmark-gofra-compilation-produced-no-binary"
 
     case_name: str
-    opt_level: int
+    opt_level: OptLevel
     binary_path: str
 
     def message(self) -> str:
         return (
-            f"gofra compilation of '{self.case_name}' (O{self.opt_level}) "
+            f"gofra compilation of '{self.case_name}' (-O {self.opt_level.value}) "
             f"produced no binary"
         )
 
@@ -168,7 +170,7 @@ def find_c_compiler() -> str | None:
 def measure_case(  # noqa: PLR0913
     case: BenchmarkCase,
     *,
-    opt_level: int,
+    opt_level: OptLevel,
     repeats: int,
     warmup: int,
     timeout: float,
@@ -212,30 +214,30 @@ def measure_case(  # noqa: PLR0913
 def compile_case(  # noqa: PLR0913
     case: BenchmarkCase,
     *,
-    opt_level: int,
+    opt_level: OptLevel,
     include_paths: list[Path],
     defines: dict[str, str],
     workdir: Path,
     timeout: float,
 ) -> CompileMeasurement:
     """Compile a case with the Gofra CLI and measure wall-clock time and stages."""
-    binary = workdir / f"{case.name}-O{opt_level}"
+    binary = workdir / f"{case.name}-O{opt_level.value}"
     cache = workdir / "cache"
 
     command = [
         *gofra_command_line(),
         "build",
         str(case.source),
-        f"-O{opt_level}",
+        "-O",
+        opt_level.value,
         "-o",
         str(binary),
-        "-cd",
+        "--cache-dir",
         str(cache),
-        "-dc",
         "-v",
     ]
     for include in include_paths:
-        command += ["-i", str(include)]
+        command += ["-I", str(include)]
     for name, value in defines.items():
         command += ["-D", f"{name}={value}"]
 

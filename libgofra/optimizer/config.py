@@ -1,28 +1,27 @@
 from __future__ import annotations
 
-import dataclasses
 from dataclasses import dataclass
-from typing import Literal, assert_never
+from enum import StrEnum
+from typing import assert_never
 
-type OPTIMIZER_LEVEL = Literal[0, 1]
+
+class OptLevel(StrEnum):
+    """Named optimization preset."""
+
+    NONE = "none"
+    GENERAL = "general"
+    ALL = "all"
 
 
 @dataclass
 class OptimizerConfig:
     """Configuration for optimizer passes."""
 
-    level: OPTIMIZER_LEVEL = 0
+    level: OptLevel = OptLevel.NONE
 
     # Feature flags
     do_function_inlining: bool = False
     do_dead_code_elimination: bool = False
-    do_constant_folding: bool = False
-    do_algebraic_simplification: bool = False
-    do_strength_reduction: bool = False
-
-    # Codegen-specific
-    codegen_omit_unused_frame_pointer: bool = False
-    codegen_peephole_isa_optimizer: bool = False
 
     # Specific options
     dead_code_aggressive_from_entry_point: bool = False
@@ -34,46 +33,23 @@ class OptimizerConfig:
 
 
 def build_default_optimizer_config_from_level(
-    level: OPTIMIZER_LEVEL,
+    level: OptLevel,
 ) -> OptimizerConfig:
     """Construct optimizer config with default settings inferred from level."""
-    if level == 0:
-        return OptimizerConfig(
-            level=level,
-            do_function_inlining=False,
-            do_dead_code_elimination=False,
-            do_constant_folding=False,
-            do_algebraic_simplification=False,
-            do_strength_reduction=False,
-            codegen_omit_unused_frame_pointer=False,
-            codegen_peephole_isa_optimizer=False,
-        )
-    if level == 1:
-        return OptimizerConfig(
-            level=level,
-            do_dead_code_elimination=True,
-            do_function_inlining=True,
-            codegen_omit_unused_frame_pointer=True,
-            codegen_peephole_isa_optimizer=True,
-            # TODO(@kirillzhosul): Those optimizations are pending to be implemented.
-            do_constant_folding=False,
-            do_algebraic_simplification=False,
-            do_strength_reduction=False,
-        )
-
-    assert_never(level)
-
-
-def merge_into_optimizer_config(
-    config: OptimizerConfig,
-    from_object: object,
-    *,
-    prefix: str = "",
-) -> OptimizerConfig:
-    for field in dataclasses.fields(OptimizerConfig):
-        from_name = prefix + "_" + field.name
-        if hasattr(from_object, from_name):
-            arg_value = getattr(from_object, from_name)
-            if arg_value is not None:
-                setattr(config, field.name, arg_value)
-    return config
+    match level:
+        case OptLevel.NONE:
+            return OptimizerConfig(level=level)
+        case OptLevel.GENERAL:
+            return OptimizerConfig(
+                level=level,
+                do_dead_code_elimination=True,
+                do_function_inlining=False,
+            )
+        case OptLevel.ALL:
+            return OptimizerConfig(
+                level=level,
+                do_dead_code_elimination=True,
+                do_function_inlining=True,
+            )
+        case _:
+            assert_never(level)

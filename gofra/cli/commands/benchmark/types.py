@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from libgofra.optimizer.config import OptLevel
+
 
 @dataclass(slots=True, frozen=True)
 class BenchmarkCase:
@@ -75,7 +77,7 @@ class CaseMeasurement:
     """Everything measured for one case at one optimization level."""
 
     case: BenchmarkCase
-    opt_level: int
+    opt_level: OptLevel
     defines: dict[str, str] = field(default_factory=dict)
     compile: CompileMeasurement | None = None
     runtime: RuntimeMeasurement | None = None

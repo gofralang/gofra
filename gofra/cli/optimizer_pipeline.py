@@ -9,7 +9,7 @@ def cli_process_optimization_pipeline(
     args: BuildArguments,
 ) -> None:
     """Apply optimization pipeline for program according to CLI arguments."""
-    pipeline = create_optimizer_pipeline(args.optimizer)
+    pipeline = create_optimizer_pipeline(args.config.optimizer)
     for optimizer_pass, optimizer_pass_name in pipeline:
         cli_message(
             level="INFO",

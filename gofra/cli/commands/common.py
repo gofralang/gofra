@@ -14,6 +14,7 @@ from gofra.cli.commands.build.groups import (
     add_optimizer_group,
     add_output_group,
     add_preprocessor_group,
+    add_profile_group,
     add_target_group,
     add_toolchain_debug_group,
 )
@@ -74,6 +75,8 @@ ADVANCED_OPTIONS = frozenset(
         "--assembler",
         "--assembler-driver",
         "--rt-bounds-checks",
+        "-g0",
+        "--no-debug-symbols",
     },
 )
 
@@ -94,6 +97,7 @@ def add_common_compiler_groups(
     add_preprocessor_group(parser)
     add_cache_group(parser)
     add_linker_group(parser)
+    add_profile_group(parser)
     add_optimizer_group(parser)
     add_toolchain_debug_group(parser)
     add_codegen_group(parser)

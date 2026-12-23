@@ -20,10 +20,6 @@ def create_optimizer_pipeline(
     You must apply each optimization pass for program context, they will mutate it.
     Each pass from pipeline contains
     """
-    assert not config.do_algebraic_simplification, "TODO: do_algebraic_simplification!"
-    assert not config.do_constant_folding, "TODO: do_constant_folding!"
-    assert not config.do_strength_reduction, "TODO: do_strength_reduction!"
-
     pipeline: OPTIMIZER_PIPELINE_T = []
 
     if config.do_function_inlining:

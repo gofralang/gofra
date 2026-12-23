@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import sys
+from argparse import ArgumentTypeError
 from pathlib import Path
 from tempfile import mkdtemp
 from typing import TYPE_CHECKING, NoReturn
 
 from gofra.cli.error_handler import cli_gofra_error_handler
 from gofra.cli.output import cli_message
+from libgofra.optimizer.config import OptLevel
 from libgofra.preprocessor.include.distribution import (
     infer_distribution_library_paths,
 )
@@ -36,6 +38,24 @@ QUICK_REPEATS = 3
 QUICK_WARMUP = 1
 
 
+def _parse_opt_levels(raw: str) -> list[OptLevel]:
+    levels: list[OptLevel] = []
+    for raw_name in raw.split(","):
+        name = raw_name.strip()
+        if not name:
+            continue
+        try:
+            levels.append(OptLevel(name))
+        except ValueError:
+            choices = ", ".join(level.value for level in OptLevel)
+            msg = f"unknown optimization level '{name}' (choices: {choices})"
+            raise ArgumentTypeError(msg) from None
+    if not levels:
+        msg = "at least one optimization level is required"
+        raise ArgumentTypeError(msg)
+    return levels
+
+
 def build_parser(subparsers: _SubParsersAction[ArgumentParser]) -> ArgumentParser:
     """Build the parser of the `benchmark` command."""
     parser = subparsers.add_parser(
@@ -56,10 +76,11 @@ def build_parser(subparsers: _SubParsersAction[ArgumentParser]) -> ArgumentParse
     )
     parser.add_argument(
         "--opt-levels",
-        type=str,
-        default="0,1",
+        type=_parse_opt_levels,
+        default="none,general",
         dest="opt_levels",
-        help="Comma-separated Gofra optimization levels to measure (default: 0,1)",
+        metavar="LEVELS",
+        help="Comma-separated Gofra optimization levels to measure: none, general, all (default: none,general)",
     )
     parser.add_argument(
         "--repeats",
@@ -145,11 +166,11 @@ def _run_benchmarks_in_workdir(args: BenchmarkArguments, workdir: Path) -> int:
         )
         warmup = args.warmup if args.warmup is not None else warmup_default
 
-        for opt_level in (0, 1):
+        for opt_level in args.opt_levels:
             if args.verbose:
                 cli_message(
                     "INFO",
-                    f"Benchmarking '{case.name}' at O{opt_level} "
+                    f"Benchmarking '{case.name}' at -O {opt_level.value} "
                     f"(repeats={repeats}, warmup={warmup})...",
                     fd=sys.stderr,
                 )
@@ -213,7 +234,7 @@ def _display_stages(measurements: list[CaseMeasurement]) -> None:
             continue
         cli_message(
             "INFO",
-            f"Stage timings for '{measurement.case.name}' O{measurement.opt_level}:",
+            f"Stage timings for '{measurement.case.name}' -O {measurement.opt_level.value}:",
             fd=sys.stderr,
         )
         for stage, seconds in measurement.compile.stages.items():

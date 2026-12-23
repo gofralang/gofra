@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from argparse import Namespace
 
+    from libgofra.optimizer.config import OptLevel
+
     from .report import ReportFormat
 
 DEFAULT_REPEATS = 10
@@ -21,6 +23,8 @@ class BenchmarkArguments:
     """Parsed arguments of the benchmark command."""
 
     suite: Path | None
+
+    opt_levels: list[OptLevel]
 
     repeats: int | None
     warmup: int | None
@@ -41,6 +45,7 @@ def parse_arguments(namespace: Namespace) -> BenchmarkArguments:
     """Convert argparse namespace into typed arguments."""
     return BenchmarkArguments(
         suite=Path(namespace.suite) if namespace.suite else None,
+        opt_levels=list(namespace.opt_levels),
         repeats=namespace.repeats,
         warmup=namespace.warmup,
         quick=bool(namespace.quick),
