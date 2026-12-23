@@ -3,6 +3,7 @@
 // ==============================================
 
 #include "types.gof"
+#include "char.gof"
 #include "string.gof"
 #include "string_builder.gof"
 #include "math.gof"

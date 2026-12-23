@@ -57,3 +57,78 @@ pub func CStr int_to_cstr[int num]
     &int64_to_cstr_buf 
     return
 end
+
+// Compare two string views by content (lengths and bytes).
+pub func bool string_eq[*string a, *string b]
+    a.len b.len != if
+        false return
+    end
+    var n int;
+    &n a.len !<
+    b.len a.len < if
+        &n b.len !<
+    end
+    for i in 0..n do
+        a.data[i] typecast int b.data[i] typecast int != if
+           false return
+        end
+    end
+    true return
+end
+
+// Check whether a string view contains given character.
+pub func bool string_has_char[*string s, char c]
+    var n int;
+    &n s.len !<
+    for i in 0..n do
+        s.data[i] typecast int c typecast int == if
+            true return
+        end
+    end
+    false return
+end
+
+// Check whether a string view starts with given prefix.
+pub func bool string_starts_with[*string s, *string prefix]
+    prefix.len s.len > if
+        false return
+    end
+    var n int;
+    &n prefix.len !<
+    s.len prefix.len < if
+        &n s.len !<
+    end
+    for i in 0..n do
+        s.data[i] typecast int prefix.data[i] typecast int != if
+            false return
+        end
+    end
+    true return
+end
+
+// Count UTF-8 code points in the first `byte_len` bytes.
+// Continuation bytes (0b10xxxxxx) do not start a new code point.
+pub func int utf8_codepoints_upto[*char data, int byte_len]
+    var count int = 0;
+    var n int;
+    &n byte_len !<
+    for i in 0..n do
+        var b int;
+        &b data[i] typecast int !<
+        b 128 < if
+            &count count 1 + !<
+        else
+            b 192 < if
+                // Continuation byte, not a new code point
+            else
+                &count count 1 + !<
+            end
+        end
+    end
+    count return
+end
+
+// Count UTF-8 code points in a string view.
+pub func int utf8_codepoints_len[*string s]
+    s.data s.len call utf8_codepoints_upto return
+end

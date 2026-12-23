@@ -14,3 +14,75 @@ pub func int digit_to_int[char c]
     - return
 end
 
+pub func bool is_space[char c]
+    c typecast int ' ' == if
+        true return
+    end
+    c typecast int '\t' >= if
+        c typecast int '\r' <= if
+            true return
+        end
+    end
+    false return
+end
+
+pub func bool is_alpha[char c]
+    c typecast int 'A' >= if
+        c typecast int 'Z' <= if
+            true return
+        end
+    end
+    c typecast int 'a' >= if
+        c typecast int 'z' <= if
+            true return
+        end
+    end
+    false return
+end
+
+pub func bool is_alnum[char c]
+    c call is_alpha if
+      true return
+    end
+    c call is_digit if
+       true return
+    end
+    false return
+end
+
+pub func bool is_hex_digit[char c]
+    c call is_digit if
+        true return
+    end
+    c typecast int 'a' >= if
+        c typecast int 'f' <= if
+            true return
+        end
+    end
+    c typecast int 'A' >= if
+        c typecast int 'F' <= if
+            true return
+        end
+    end
+    false return
+end
+
+pub func bool is_ident_start[char c]
+    c call is_alpha if
+        true return
+    end
+    c typecast int '_' == if
+        true return
+    end
+    false return
+end
+
+pub func bool is_ident_part[char c]
+    c call is_alnum if
+        true return
+    end
+    c typecast int '_' == if
+        true return
+    end
+    false return
+end

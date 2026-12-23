@@ -1,0 +1,33 @@
+/// Test string and character helpers from the standard library.
+
+#include "std"
+
+#define TESTKIT_EXPECTED_EXIT_CODE 0
+
+func int main[]
+    "abc" "abc" call string_eq lnot if 1 return end
+    "abc" "abd" call string_eq if 2 return end
+    "abc" "ab" call string_eq if 3 return end
+
+    "abc" 'b' typecast char call string_has_char lnot if 4 return end
+    "abc" 'z' typecast char call string_has_char if 5 return end
+
+    "abcdef" "abc" call string_starts_with lnot if 6 return end
+    "ab" "abc" call string_starts_with if 7 return end
+    "abc" "abd" call string_starts_with if 8 return end
+
+    // "привет" is 12 bytes but 6 code points.
+    "привет" utf8_codepoints_len 6 != if 9 return end
+
+    ' ' typecast char call is_space lnot if 10 return end
+    'a' typecast char call is_space if 11 return end
+    'a' typecast char call is_alpha lnot if 12 return end
+    '1' typecast char call is_alpha if 13 return end
+    '_' typecast char call is_ident_start lnot if 14 return end
+    '1' typecast char call is_ident_start if 15 return end
+    '1' typecast char call is_ident_part lnot if 16 return end
+    'f' typecast char call is_hex_digit lnot if 17 return end
+    'g' typecast char call is_hex_digit if 18 return end
+
+    0 return
+end
