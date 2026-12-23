@@ -22,7 +22,7 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
     """Build the parser of the `lsp` command."""
     parser = subparsers.add_parser(
         "lsp",
-        help="Run the Gofra language server",
+        help="Start the language server",
         description="Run the Gofra language server (LSP) that serves language features to editors",
         allow_abbrev=False,
     )

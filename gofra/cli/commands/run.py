@@ -36,7 +36,7 @@ def parse_arguments(namespace: Namespace) -> RunArguments:
 def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentParser:
     parser = subparsers.add_parser(
         "run",
-        help="Compile and run Gofra source files",
+        help="Compile and run a program",
         description="Compile and run Gofra source files",
         allow_abbrev=False,
     )

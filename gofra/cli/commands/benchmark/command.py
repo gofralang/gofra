@@ -40,7 +40,7 @@ def build_parser(subparsers: _SubParsersAction[ArgumentParser]) -> ArgumentParse
     """Build the parser of the `benchmark` command."""
     parser = subparsers.add_parser(
         "benchmark",
-        help="Benchmark compiler and generated code",
+        help="Benchmark the compiler and generated code",
         description=(
             "Compile benchmark cases with the Gofra toolchain, measure compile "
             "stages and runtime, and optionally compare against C references"

@@ -24,7 +24,7 @@ def parse_arguments(namespace: Namespace) -> CleanArguments:
 def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentParser:
     parser = subparsers.add_parser(
         "clean",
-        help="Clean build cache and artifacts",
+        help="Remove build cache and artifacts",
         description="Remove build cache and intermediate artifacts from build cache directory",
         allow_abbrev=False,
     )

@@ -34,8 +34,8 @@ def parse_arguments(namespace: Namespace) -> DumpArguments:
 def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentParser:
     parser = subparsers.add_parser(
         "dump",
-        help="Dump internal representations (CFG, CG, HIR, ...) while compiling source files",
-        description="Dump internal representations",
+        help="Dump compiler IR (CFG, CG, HIR, ...)",
+        description="Dump internal representations (CFG, CG, HIR, ...) while compiling source files",
         allow_abbrev=False,
     )
 

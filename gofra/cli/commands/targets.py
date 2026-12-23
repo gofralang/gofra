@@ -21,7 +21,7 @@ def parse_arguments(namespace: Namespace) -> TargetsArguments:
 def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentParser:
     parser = subparsers.add_parser(
         "targets",
-        help="Get available targets",
+        help="List supported targets",
         description="List all targets supported by compiler, and their availability on host",
         allow_abbrev=False,
     )

@@ -20,7 +20,7 @@ def parse_arguments(namespace: Namespace) -> DevelArguments:
 def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentParser:
     parser = subparsers.add_parser(
         "devel",
-        help="Internal compiler development toolkit",
+        help="Compiler development tools",
         allow_abbrev=False,
     )
     subparsers = parser.add_subparsers(

@@ -38,7 +38,7 @@ def parse_arguments(namespace: Namespace) -> BuildArguments:
 def build_parser(subparsers: _SubParsersAction[ArgumentParser]) -> ArgumentParser:
     parser = subparsers.add_parser(
         "build",
-        help="Compile Gofra source files",
+        help="Compile a source file",
         description="Compile Gofra source files into executable, object, or library",
         allow_abbrev=False,
     )
