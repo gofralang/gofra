@@ -9,9 +9,9 @@ from libgofra.codegen.backends.aarch64.isa.arithmetic import (
     emit_arith,
     emit_bitwise,
     emit_cmp,
+    emit_logical_not,
     emit_mod,
     emit_shift,
-    emit_unary,
 )
 from libgofra.codegen.backends.aarch64.isa.calls import (
     emit_call,
@@ -216,7 +216,7 @@ def emit_lir_instr(  # noqa: PLR0913
                 alloc_register(b),
             )
         case Not(dst=d, a=a):
-            emit_unary(writer, "mvn", alloc_register(d), alloc_register(a))
+            emit_logical_not(writer, alloc_register(d), alloc_register(a))
         case Shl(dst=d, a=a, b=b):
             emit_shift(
                 writer,

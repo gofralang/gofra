@@ -37,13 +37,13 @@ def emit_bitwise(
     )
 
 
-def emit_unary(
+def emit_logical_not(
     writer: AssemblyWriter,
-    opcode: str,
     dst: AArch64Register,
     a: AArch64Register,
 ) -> None:
-    writer.instruction(opcode, f"{dst.view(64)}, {a.view(64)}")
+    # Booleans are 0/1, so logical not is xor with 1 (bitwise not would yield 0/-1).
+    writer.instruction("eor", f"{dst.view(64)}, {a.view(64)}, #1")
 
 
 def emit_shift(
