@@ -11,6 +11,7 @@ from gofra.cli.commands.dump.dumpers.cg import cli_dump_cg
 from gofra.cli.commands.dump.dumpers.config import cli_dump_config
 from gofra.cli.commands.dump.dumpers.hir import cli_dump_hir
 from gofra.cli.commands.dump.dumpers.preprocessor import cli_dump_preprocessor
+from gofra.cli.commands.dump.dumpers.tokens import cli_dump_tokens
 from gofra.cli.error_handler import cli_gofra_error_handler
 
 
@@ -22,6 +23,7 @@ class DumpArguments:
         "hir",
         "cg",
         "preprocessor",
+        "tokens",
         "config",
     ]
 
@@ -49,7 +51,7 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
     parser.add_argument(
         "--what",
         required=True,
-        choices=["hir", "cfg", "cg", "preprocessor", "config"],
+        choices=["hir", "cfg", "cg", "preprocessor", "config", "tokens"],
         help="What to dump",
     )
 
@@ -74,11 +76,14 @@ def execute(args: DumpArguments) -> NoReturn:
                     return cli_dump_hir(args.parent)
                 case "preprocessor":
                     return cli_dump_preprocessor(args.parent)
+                case "tokens":
+                    return cli_dump_tokens(args.parent)
                 case "config":
                     return cli_dump_config(args.parent)
+                case "tokens":
+                    return cli_dump_tokens(args.parent)
                 case _:
                     assert_never(args.what)
         except SystemExit as e:
-            if e.code != 0:
-                return sys.exit(e.code)
+            return sys.exit(e.code)
     return sys.exit(1)
