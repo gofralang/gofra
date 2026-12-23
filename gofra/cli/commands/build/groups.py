@@ -6,7 +6,7 @@ from libgofra.targets.target import get_target_choices
 
 def add_logging_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with debug options into given parser."""
-    group = parser.add_argument_group("Logging", "Configure logging severity")
+    group = parser.add_argument_group("Logging")
 
     group.add_argument(
         "--verbose",
@@ -27,7 +27,7 @@ def add_logging_group(parser: ArgumentParser) -> None:
 
 
 def add_features_group(parser: argparse.ArgumentParser) -> None:
-    group = parser.add_argument_group("feature flags")
+    group = parser.add_argument_group("Feature flags")
     group.add_argument(
         "--feature",
         "-F",
@@ -35,7 +35,7 @@ def add_features_group(parser: argparse.ArgumentParser) -> None:
         default=[],
         metavar="NAME",
         dest="features",
-        help="enable an experimental feature (repeatable, see --list-features)",
+        help="enable an experimental feature",
     )
     group.add_argument(
         "--no-feature",
@@ -49,10 +49,7 @@ def add_features_group(parser: argparse.ArgumentParser) -> None:
 
 def add_lint_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with lint options into given parser."""
-    group = parser.add_argument_group(
-        title="Lint",
-        description="Flags for the linter, fine control how lint rules are treated.",
-    )
+    group = parser.add_argument_group(title="Lint")
 
     group.add_argument(
         "--no-lint",
@@ -87,10 +84,7 @@ def add_lint_group(parser: ArgumentParser) -> None:
 
 def add_debug_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with debug options into given parser."""
-    group = parser.add_argument_group(
-        "Debug",
-        "Debug information and DWARF, unfortunately some options located in *Codegen* section",
-    )
+    group = parser.add_argument_group("Debug")
 
     group.add_argument(
         "--debug-symbols",
@@ -103,7 +97,7 @@ def add_debug_group(parser: ArgumentParser) -> None:
 
 def add_additional_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with extra options that does not hits any existent group into given parser."""
-    group = parser.add_argument_group("Additional", "Extra flags")
+    group = parser.add_argument_group("Additional")
     group.add_argument(
         "--assembler",
         "-Af",
@@ -146,10 +140,7 @@ def add_toolchain_debug_group(parser: ArgumentParser) -> None:
 
 def add_codegen_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with internal toolchain debug options into given parser."""
-    group = parser.add_argument_group(
-        "Codegen",
-        "Code generation fine-tuning and some optimizations/debugging",
-    )
+    group = parser.add_argument_group("Codegen")
 
     cfi_group = group.add_mutually_exclusive_group()
     cfi_group.add_argument(
@@ -196,149 +187,122 @@ def add_codegen_group(parser: ArgumentParser) -> None:
 
 def add_target_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with target options into given parser."""
-    group = parser.add_argument_group("Target", "Compilation target configuration")
-    choices = get_target_choices()
+    group = parser.add_argument_group("Target")
     group.add_argument(
         "--target",
-        type=str,
-        required=False,
-        dest="target",
-        help="Target compilation triplet. By default target is inferred from host system. Cross-compilation is not supported so that argument is a bit odd and cannot properly be used. (-t is allowed)",
-        choices=choices,
-    )
-    group.add_argument(
-        "-t",
-        type=str,
-        required=False,
-        dest="target",
-        help=argparse.SUPPRESS,
-        choices=choices,
+        metavar="TRIPLE",
+        help="Target triple (default: host), see `gofra targets`",
+        choices=get_target_choices(),
     )
 
 
-def add_output_group(parser: ArgumentParser) -> None:
+def add_output_group(parser: ArgumentParser, *, add_emit_argument: bool) -> None:
     """Construct and inject argument group with output options into given parser."""
-    group = parser.add_argument_group("Output", "Control compilation output")
+    group = parser.add_argument_group("Output")
     group.add_argument(
         "--output",
         "-o",
+        metavar="PATH",
         type=str,
         required=False,
-        help="Output file path to generate, by default will be inferred from first input filename",
+        help="Output file path (default: infer from input file path)",
     )
-    group.add_argument(
-        "--output-format",
-        "-of",
-        type=str,
-        required=False,
-        help="Compilation output format. Useful if you want to emit '.o' object-file.",
-        default="executable",
-        choices=["object", "executable", "library", "assembly"],
-    )
+
+    if add_emit_argument:
+        group.add_argument(
+            "--emit",
+            type=str,
+            required=False,
+            metavar="KIND",
+            dest="output_format",
+            help="executable (default), object, library, assembly",
+            default="executable",
+            choices=["object", "executable", "library", "assembly"],
+        )
+    else:
+        parser.set_defaults(output_format="executable")
 
     group.add_argument(
         "--entry-point",
         type=str,
+        metavar="FUNC_NAME",
         required=False,
         dest="executable_entry_point",
-        help="Function used as entry point for executable. By default will be 'main' function.",
+        help="Entry point function (default: %(default)s)",
         default="main",
     )
 
 
 def add_preprocessor_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with preprocessor options into given parser."""
-    group = parser.add_argument_group(
-        title="Preprocessor",
-        description="Flags for the preprocessor.",
-    )
+    group = parser.add_argument_group(title="Preprocessor")
     group.add_argument(
+        "-I",
         "--include",
-        "-i",
-        required=False,
-        help="Additional directories to search for include files.",
+        metavar="DIR",
+        help="Add include directory",
         action="append",
         default=[],
     )
     group.add_argument(
-        "--define",
         "-D",
-        required=False,
-        help="Define an macro (default value is '1') and propagate to all input source files",
-        action="append",
+        "--define",
         dest="definitions",
+        action="append",
         default=[],
-        metavar="DEFINITIONS",
+        metavar="NAME[=VALUE]",
+        help="Define a macro (default value: 1)",
     )
 
 
 def add_cache_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with cache options into given parser."""
-    group = parser.add_argument_group(
-        title="Cache",
-        description="Build cache and artifacts (incremental compilation)",
-    )
+    group = parser.add_argument_group(title="Cache")
 
     group.add_argument(
         "--cache-dir",
-        "-cd",
-        type=str,
         default="./.build",
-        required=False,
-        help="Path to directory where to store cache (defaults to `./.build`)",
-    )
-
-    group.add_argument(
-        "--delete-cache",
-        "-dc",
-        action="store_true",
-        required=False,
-        help="If passed, will delete cache after run (excludes final build artifact)",
+        metavar="DIR",
+        help="Cache directory (default: %(default)s)",
     )
 
 
 def add_linker_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with linker options into given parser."""
-    group = parser.add_argument_group(
-        title="Linker",
-        description="Flags for the linker, fine control how linker links your objects.",
-    )
-
-    group.add_argument(
-        "--library-search-path",
-        "-L",
-        dest="linker_libraries_search_paths",
-        required=False,
-        help="Paths where to search for linker libraries",
-        action="append",
-        default=[],
-        metavar="LIB",
-    )
-
-    group.add_argument(
-        "--linker-flag",
-        "-alf",
-        dest="linker_additional_flags",
-        required=False,
-        help="Additional flags passed to specified linker",
-        action="append",
-        default=[],
-    )
+    group = parser.add_argument_group(title="Linker")
 
     group.add_argument(
         "--library",
-        "--lib",
         "-l",
         dest="linker_libraries",
-        required=False,
-        help="Libraries against which to link",
+        help="Link with a library",
         action="append",
         default=[],
-        metavar="LIB",
+        metavar="NAME",
     )
 
     group.add_argument(
-        "--linker-driver",
+        "-L",
+        "--library-path",
+        metavar="DIR",
+        help="Add library search paths",
+        dest="linker_libraries_search_paths",
+        action="append",
+        default=[],
+    )
+
+    group.add_argument(
+        "--linker-arg",
+        dest="linker_additional_flags",
+        required=False,
+        help="Pass argument to the linker",
+        action="append",
+        metavar="ARG",
+        default=[],
+    )
+
+    group.add_argument(
+        "--linker-flavor",
         type=str,
         required=False,
         default="auto",
@@ -348,15 +312,16 @@ def add_linker_group(parser: ArgumentParser) -> None:
     )
 
     group.add_argument(
-        "--linker-executable",
+        "--linker",
         type=str,
         required=False,
         default=None,
+        metavar="PATH",
         dest="linker_executable",
         help="Linker backend executable path to use",
     )
     group.add_argument(
-        "--no-pkgconfig",
+        "--no-pkg-config",
         dest="linker_resolve_libraries_with_pkgconfig",
         default=True,
         action="store_false",
@@ -366,10 +331,7 @@ def add_linker_group(parser: ArgumentParser) -> None:
 
 def add_optimizer_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with optimizer options into given parser."""
-    group = parser.add_argument_group(
-        title="Optimizations",
-        description="Flags for the optimizer, fine control how compiler optimize your code.",
-    )
+    group = parser.add_argument_group(title="Optimizations")
 
     ###
     # Optimization level.

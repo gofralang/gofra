@@ -1,12 +1,12 @@
 import sys
-from argparse import REMAINDER, ArgumentParser, Namespace, _SubParsersAction
+from argparse import ArgumentParser, Namespace, _SubParsersAction
 from dataclasses import dataclass
 from typing import NoReturn
 
-from gofra.cli.commands.build import groups
 from gofra.cli.commands.build.arguments import BuildArguments, BuildOutputFormat
 from gofra.cli.commands.build.command import cli_perform_compile_goal
 from gofra.cli.commands.build.parser import parse_cli_arguments
+from gofra.cli.commands.common import add_common_compiler_groups
 from gofra.cli.driver_diag import CliDiagnosticSink
 from gofra.cli.error_handler import cli_gofra_error_handler
 from gofra.cli.is_segmentation_fault import is_segmentation_fault
@@ -43,7 +43,8 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
 
     parser.add_argument(
         "source_file",
-        help="Input source code file in Gofra to process (`.gof` files)",
+        metavar="<FILE>",
+        help="Source file (`.gof` / `.gf`)",
     )
 
     parser.add_argument(
@@ -54,28 +55,29 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
         help="If specified, will propagate exit status of child to parent compiler process",
     )
 
-    parser.add_argument(
-        "executable_args",
-        nargs=REMAINDER,
-        metavar="-- EXECUTABLE_ARGS",
-        help="Extra arguments passed to executable (after `--`)",
-    )
-    groups.add_target_group(parser)
-    groups.add_output_group(parser)
-    groups.add_logging_group(parser)
-    groups.add_lint_group(parser)
-
-    groups.add_features_group(parser)
-
-    groups.add_debug_group(parser)
-    groups.add_preprocessor_group(parser)
-    groups.add_cache_group(parser)
-    groups.add_linker_group(parser)
-    groups.add_optimizer_group(parser)
-    groups.add_toolchain_debug_group(parser)
-    groups.add_codegen_group(parser)
-    groups.add_additional_group(parser)
+    add_common_compiler_groups(parser, add_emit_argument=False)
+    _split_program_args(parser)
     return parser
+
+
+def _split_program_args(parser: ArgumentParser) -> None:
+    """Pass everything after `--` to the program, untouched by argparse."""
+    parse = parser.parse_known_args
+
+    def parse_known_args(
+        args: list[str] | None = None,
+        namespace: Namespace | None = None,
+    ) -> tuple[Namespace | None, list[str]]:
+        args = list(sys.argv[1:] if args is None else args)
+        program_args: list[str] = []
+        if "--" in args:
+            index = args.index("--")
+            args, program_args = args[:index], args[index + 1 :]
+        namespace, extra = parse(args, namespace)
+        namespace.executable_args = program_args  # pyright: ignore[reportOptionalMemberAccess]
+        return namespace, extra
+
+    parser.parse_known_args = parse_known_args  # pyright: ignore[reportAttributeAccessIssue]
 
 
 def execute(args: RunArguments) -> NoReturn:  # noqa: RET503

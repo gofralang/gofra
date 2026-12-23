@@ -25,7 +25,6 @@ class RuntimeConfig:
 @dataclass
 class CacheConfig:
     build_cache_dir: Path = field(default_factory=lambda: Path.cwd() / ".build")
-    delete_build_cache: bool = False
 
 
 @dataclass(frozen=False, slots=False)

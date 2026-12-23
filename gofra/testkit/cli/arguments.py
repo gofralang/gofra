@@ -31,7 +31,6 @@ class CLIArguments:
     build_only_no_execute: bool
     max_thread_workers: int
     delete_build_artifacts: bool
-    delete_build_cache: bool = True
 
 
 def parse_cli_arguments() -> CLIArguments:
@@ -137,7 +136,8 @@ def _construct_argument_parser() -> ArgumentParser:
         help="Target triplet to compile/run tests for (default: host). Choices: "
         + ", ".join(
             __import__(
-                "libgofra.targets.target", fromlist=["get_target_choices"],
+                "libgofra.targets.target",
+                fromlist=["get_target_choices"],
             ).get_target_choices(),
         ),
     )

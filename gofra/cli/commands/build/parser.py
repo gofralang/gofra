@@ -48,7 +48,6 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
     linker = _process_linker_config(args)
     cache = CacheConfig(
         build_cache_dir=Path(args.cache_dir),
-        delete_build_cache=bool(args.delete_cache),
     )
 
     with cli_gofra_error_handler():

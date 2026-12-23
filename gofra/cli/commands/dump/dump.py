@@ -3,9 +3,9 @@ from argparse import ArgumentParser, Namespace, _SubParsersAction
 from dataclasses import dataclass
 from typing import Literal, NoReturn, assert_never
 
-from gofra.cli.commands.build import groups
 from gofra.cli.commands.build.arguments import BuildArguments
 from gofra.cli.commands.build.parser import parse_cli_arguments
+from gofra.cli.commands.common import add_common_compiler_groups
 from gofra.cli.commands.dump.dumpers.cfg import cli_dump_cfg
 from gofra.cli.commands.dump.dumpers.cg import cli_dump_cg
 from gofra.cli.commands.dump.dumpers.hir import cli_dump_hir
@@ -51,21 +51,7 @@ def build_parser(subparsers: "_SubParsersAction[ArgumentParser]") -> ArgumentPar
         help="What to dump",
     )
 
-    groups.add_target_group(parser)
-    groups.add_output_group(parser)
-    groups.add_logging_group(parser)
-    groups.add_lint_group(parser)
-
-    groups.add_features_group(parser)
-
-    groups.add_debug_group(parser)
-    groups.add_preprocessor_group(parser)
-    groups.add_cache_group(parser)
-    groups.add_linker_group(parser)
-    groups.add_optimizer_group(parser)
-    groups.add_toolchain_debug_group(parser)
-    groups.add_codegen_group(parser)
-    groups.add_additional_group(parser)
+    add_common_compiler_groups(parser, add_emit_argument=False)
     return parser
 
 
