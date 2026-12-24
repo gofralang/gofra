@@ -2,8 +2,8 @@
 
 pub func *string os_strerror[int errno]
     #ifdef OS_DARWIN
-        errno call darwin_strerror return
+        errno call darwin_strerror
+    #else
+      "Unknown error" return
     #endif
-
-    "Unknown error" return
 end
