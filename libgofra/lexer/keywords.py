@@ -76,12 +76,16 @@ class PreprocessorKeyword(Enum):
 
     IF_DEFINED = auto()
     IF_NOT_DEFINED = auto()
+    ELIF = auto()
+    ELSE = auto()
     END_IF = auto()
 
 
 WORD_TO_PREPROCESSOR_KEYWORD = {
     "#ifdef": PreprocessorKeyword.IF_DEFINED,
     "#ifndef": PreprocessorKeyword.IF_NOT_DEFINED,
+    "#elifdef": PreprocessorKeyword.ELIF,
+    "#else": PreprocessorKeyword.ELSE,
     "#endif": PreprocessorKeyword.END_IF,
     "#include": PreprocessorKeyword.INCLUDE,
     "#define": PreprocessorKeyword.DEFINE,

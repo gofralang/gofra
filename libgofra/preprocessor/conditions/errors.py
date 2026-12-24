@@ -28,6 +28,28 @@ class ConditionalNoMacroName(DiagnosticSpec):
 
 
 @dataclass(frozen=True, slots=True)
+class StrayConditionalBranch(DiagnosticSpec):
+    code = "preprocessor-stray-conditional-branch"
+
+    branch_token: Token
+
+    def message(self) -> str:
+        return f"`{self.branch_token.text}` outside of any conditional block"
+
+    def labels(self) -> Sequence[Label]:
+        return (
+            Label(
+                self.branch_token.location,
+                "this branch has no matching `#ifdef` or `#ifndef`",
+                primary=True,
+            ),
+        )
+
+    def help(self) -> str | None:
+        return "open the branch with `#ifdef NAME` or `#ifndef NAME` first"
+
+
+@dataclass(frozen=True, slots=True)
 class UnclosedConditionalBlock(DiagnosticSpec):
     code = "preprocessor-unclosed-conditional-block"
 

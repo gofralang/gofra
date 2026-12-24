@@ -1,0 +1,53 @@
+/// Test that `#ifdef`/`#elifdef NAME`/`#else` chains pick exactly one branch
+
+#include "std"
+
+#define ALPHA 1
+#define BETA 1
+
+#define TESTKIT_EXPECTED_STDOUT "chain1=alpha\nchain2=fallback\nchain3=outer-inner-false\n"
+
+func void main[]
+    // First taken branch wins: `#elifdef` with an existing macro stays skipped
+    #ifdef ALPHA
+        "chain1=alpha" println
+    #elifdef BETA
+        "chain1=beta-leak" println
+    #else
+        "chain1=else-leak" println
+    #endif
+
+    // No branch matches: fallback to `#else`
+    #ifdef GAMMA_NOT_DEFINED
+        "chain2=gamma-leak" println
+    #elifdef DELTA_NOT_DEFINED
+        "chain2=delta-leak" println
+    #else
+        "chain2=fallback" println
+    #endif
+
+    "chain3=" print
+
+    // Nested blocks stay balanced inside an taken branch
+    #ifndef MISSING_OMEGA
+        #ifdef INNER_MISSING
+            "chain3-inner-true-leak" print
+        #else
+            "outer-inner-false" print
+        #endif
+    #elifdef OTHER_LEAK
+        "chain3-elif-leak" print
+    #else
+        "chain3-else-leak" print
+    #endif
+
+    "\n" print
+
+    // Directives inside skipped branches must not run their side effects
+    #ifdef NEVER_DEFINED_X
+        #define LEAKED_MACRO 1
+    #endif
+    #ifdef LEAKED_MACRO
+        "chain3-leaked-define" println
+    #endif
+end

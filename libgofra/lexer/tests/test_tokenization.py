@@ -175,6 +175,14 @@ def test_preprocessor_directive_is_a_keyword() -> None:
     )
 
 
+def test_elifdef_and_else_are_preprocessor_keywords() -> None:
+    assert_tokens(
+        "#elifdef OTHER",
+        [("KEYWORD", "#elifdef"), ("IDENTIFIER", "OTHER")],
+    )
+    assert_tokens("#else", [("KEYWORD", "#else")])
+
+
 def test_comment_is_skipped() -> None:
     assert_tokens("a // b c", [("IDENTIFIER", "a")])
 

@@ -1,0 +1,9 @@
+/// Test that an unclosed conditional block is reported at end of file
+
+#define TESTKIT_EXPECT_COMPILE_ERROR "preprocessor-unclosed-conditional-block"
+
+#ifndef SOMETHING_UNDEFINED
+
+func int main[]
+    0 return
+end

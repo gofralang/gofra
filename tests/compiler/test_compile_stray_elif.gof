@@ -1,0 +1,11 @@
+/// Test that `#elif`/`#else` outside of any conditional block is rejected
+
+#define TESTKIT_EXPECT_COMPILE_ERROR "preprocessor-stray-conditional-branch"
+
+func int main[]
+    #elifdef ORPHAN_MACRO
+        0 return
+    #endif
+
+    0 return
+end

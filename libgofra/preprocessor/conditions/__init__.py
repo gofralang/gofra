@@ -7,50 +7,83 @@ from typing import TYPE_CHECKING
 from libgofra.diagnostics.fatal import FatalError
 from libgofra.lexer.keywords import PreprocessorKeyword
 from libgofra.lexer.tokens import Token, TokenType
+from libgofra.preprocessor._state import ConditionalBlock
 
-from .errors import ConditionalNoMacroName, UnclosedConditionalBlock
+from .errors import ConditionalNoMacroName, StrayConditionalBranch
 
 if TYPE_CHECKING:
     from libgofra.preprocessor._state import PreprocessorState
     from libgofra.preprocessor.macros.macro import Macro
 
 
-def resolve_conditional_block_from_token(
+def resolve_conditional_block_open_from_token(
     token: Token,
     state: PreprocessorState,
 ) -> None:
-    macro = _consume_macro_from_token(token, state)
+    """Handle `#ifdef`/`#ifndef`: evaluate condition and push a block onto the stack."""
     match token:
         case Token(type=TokenType.KEYWORD, value=PreprocessorKeyword.IF_DEFINED):
-            if not macro:
-                _consume_until_endif(token, state)
+            condition_met = _is_macro_defined_from_token(token, state)
         case Token(type=TokenType.KEYWORD, value=PreprocessorKeyword.IF_NOT_DEFINED):
-            if macro:
-                _consume_until_endif(token, state)
+            condition_met = not _is_macro_defined_from_token(token, state)
         case _:
             msg = "Expected resolve conditional block to receive an known preprocessor keyword token"
             raise AssertionError(msg)
 
-
-def _consume_until_endif(from_token: Token, state: PreprocessorState) -> None:
-    blocks = 1
-    while token := next(state.tokenizer, None):
-        if token.type != TokenType.KEYWORD:
-            continue
-        if token.value in (
-            PreprocessorKeyword.IF_DEFINED,
-            PreprocessorKeyword.IF_NOT_DEFINED,
-        ):
-            blocks += 1
-        if token.value == PreprocessorKeyword.END_IF:
-            blocks -= 1
-            if blocks == 0:
-                return
-        if token.location.filepath != from_token.location.filepath:
-            raise FatalError(UnclosedConditionalBlock(conditional_token=from_token))
+    state.conditional_stack.append(
+        ConditionalBlock(
+            opening_token=token,
+            active=condition_met,
+            taken=condition_met,
+        ),
+    )
 
 
-def _consume_macro_from_token(token: Token, state: PreprocessorState) -> Macro | None:
+def resolve_elifdef_branch_from_token(token: Token, state: PreprocessorState) -> None:
+    """Handle `#elifdef NAME`: take this branch only if previous ones were skipped."""
+    block = _peek_current_conditional_block(token, state)
+    condition_met = not block.taken and _is_macro_defined_from_token(token, state)
+
+    block.active = condition_met
+    block.taken = block.taken or condition_met
+
+
+def resolve_else_branch_from_token(token: Token, state: PreprocessorState) -> None:
+    """Handle `#else`: take this branch only if no previous branch was taken."""
+    block = _peek_current_conditional_block(token, state)
+
+    block.active = not block.taken
+    block.taken = True
+
+
+def close_conditional_block(state: PreprocessorState) -> None:
+    """Close the innermost open conditional block on `#endif`.
+
+    A stray `#endif` without any open block is silently ignored for backwards
+    compatibility with sources predating this stack-driven resolver.
+    """
+    if state.conditional_stack:
+        state.conditional_stack.pop()
+
+
+def _is_macro_defined_from_token(token: Token, state: PreprocessorState) -> bool:
+    macro = _consume_macro_name_from_token(token, state)
+    return macro is not None
+
+
+def _peek_current_conditional_block(
+    token: Token,
+    state: PreprocessorState,
+) -> ConditionalBlock:
+    if not state.conditional_stack:
+        raise FatalError(StrayConditionalBranch(branch_token=token))
+    return state.conditional_stack[-1]
+
+
+def _consume_macro_name_from_token(
+    token: Token,
+    state: PreprocessorState,
+) -> Macro | None:
     macro_name = next(state.tokenizer, None)
     if not macro_name:
         raise FatalError(ConditionalNoMacroName(conditional_token=token))

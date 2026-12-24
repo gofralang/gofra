@@ -2,11 +2,18 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from libgofra.diagnostics.fatal import FatalError
 from libgofra.lexer.keywords import PreprocessorKeyword
 from libgofra.lexer.tokens import Token, TokenType
 
 from ._state import PreprocessorState
-from .conditions import resolve_conditional_block_from_token
+from .conditions import (
+    close_conditional_block,
+    resolve_conditional_block_open_from_token,
+    resolve_elifdef_branch_from_token,
+    resolve_else_branch_from_token,
+)
+from .conditions.errors import UnclosedConditionalBlock
 from .include import resolve_include_from_token_into_state
 from .macros.preprocessor import (
     consume_macro_definition_from_token,
@@ -39,30 +46,53 @@ def preprocess_file(
     )
 
     for token in state.tokenizer:
+        # Conditional directives are tracked unconditionally (also inside skipped
+        # branches) so nested blocks stay balanced for later `#elifdef`/`#else`
+        if token.type == TokenType.KEYWORD:
+            match token.value:
+                case (
+                    PreprocessorKeyword.IF_DEFINED | PreprocessorKeyword.IF_NOT_DEFINED
+                ):
+                    resolve_conditional_block_open_from_token(token, state)
+                    continue
+                case PreprocessorKeyword.ELIF:
+                    resolve_elifdef_branch_from_token(token, state)
+                    continue
+                case PreprocessorKeyword.ELSE:
+                    resolve_else_branch_from_token(token, state)
+                    continue
+                case PreprocessorKeyword.END_IF:
+                    # We dont yield preprocessor endif as preprocessor will resolve it by itself via conditional block resolver
+                    close_conditional_block(state)
+                    continue
+                case _:
+                    pass
+
+        # Skipped branch tokens never reach output and must not trigger any
+        # side effects (`#include`, `#define`, macro expansion)
+        if not state.emitting:
+            continue
+
         match token:
             case Token(type=TokenType.KEYWORD, value=PreprocessorKeyword.INCLUDE):
                 resolve_include_from_token_into_state(token, state)
             case Token(type=TokenType.KEYWORD, value=PreprocessorKeyword.DEFINE):
                 consume_macro_definition_from_token(token, state)
-            case (
-                Token(type=TokenType.KEYWORD, value=PreprocessorKeyword.IF_DEFINED)
-                | Token(
-                    type=TokenType.KEYWORD,
-                    value=PreprocessorKeyword.IF_NOT_DEFINED,
-                )
-            ):
-                resolve_conditional_block_from_token(token, state)
             case Token(type=TokenType.KEYWORD, value=PreprocessorKeyword.UNDEFINE):
                 consume_macro_undefine_from_token(token, state)
             case Token(type=TokenType.IDENTIFIER):
                 if try_resolve_and_expand_macro_reference_from_token(token, state):
                     continue
                 yield token
-            case Token(type=TokenType.KEYWORD, value=PreprocessorKeyword.END_IF):
-                # We dont yield preprocessor endif as preprocessor will resolve it by itself via conditional block resolver
-                pass
             case Token(type=TokenType.EOL):
                 # EOL is usable only by preprocessor, so we drop that
                 pass
             case _:
                 yield token
+
+    if state.conditional_stack:
+        raise FatalError(
+            UnclosedConditionalBlock(
+                conditional_token=state.conditional_stack[0].opening_token,
+            ),
+        )
