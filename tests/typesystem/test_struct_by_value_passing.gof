@@ -1,0 +1,90 @@
+/// Structs larger than 16 bytes pass to functions by value as invisible references
+/// (pointers), while the callee receives a private copy (mutations never leak out).
+///
+/// The calling convention is implemented for AArch64 only; on other targets the
+/// program degrades to a trivially-passing stub (see the `#else` branch below).
+
+#define TESTKIT_EXPECTED_EXIT_CODE 0
+
+#ifdef ARCH_ARM64
+
+struct Big
+    a int
+    b int
+    c int
+end
+
+struct Inner
+    x int
+    y int
+    z int
+end
+
+struct Outer
+    tag int
+    inner Inner
+end
+
+var g_big Big = Big { a = 1, b = 2, c = 3 }
+var g_outer Outer = Outer { tag = 77, inner = Inner { x = 4, y = 5, z = 6 } }
+
+// Mutates its own copy of the field and returns the sum read back from it
+func int mutate_and_read[Big v]
+    &v.a 999 !<
+    v.a v.b + v.c + return
+end
+
+func int take_inner[Inner p]
+    p.x p.y + p.z + return
+end
+
+// Scalar + aggregate + scalar: the aggregate occupies a middle register slot
+func int mixed[int k, Big v, int tail]
+    k v.a + tail + return
+end
+
+// Aggregate as the 9th parameter: passed through the machine stack area
+func int late_comp[int _, int _, int _, int _, int _, int _, int _, int _, Big v, int tail]
+    v.a tail + return
+end
+
+func int main[]
+    var r int;
+
+    // Global source, by value + mutation isolation
+    &r g_big call mutate_and_read !<
+    r 1004 != if 1 return end
+    g_big.a 1 != if 2 return end
+    g_big.b 2 != if 3 return end
+    g_big.c 3 != if 4 return end
+
+    // Local source (frame-slot addressing), isolation too
+    var loc Big = Big { a = 10, b = 20, c = 30 };
+    &r loc call mutate_and_read !<
+    r 1049 != if 5 return end
+    loc.a 10 != if 6 return end
+
+    // Aggregate reached through an accessor chain (spill keeps chain offsets)
+    &r g_outer.inner call take_inner !<
+    r 15 != if 7 return end
+    g_outer.tag 77 != if 8 return end
+    g_outer.inner.x 4 != if 9 return end
+
+    // Mixed signature around the aggregate argument
+    &r 1 g_big 2 call mixed !<
+    r 4 != if 10 return end
+
+    // Machine-stack passing path (aggregate beyond the register window)
+    &r 1 2 3 4 5 6 7 8 g_big 9 call late_comp !<
+    r 10 != if 11 return end
+
+    0 return
+end
+
+#else
+
+func int main[]
+    0 return
+end
+
+#endif

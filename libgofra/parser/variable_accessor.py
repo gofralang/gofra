@@ -11,6 +11,9 @@ from libgofra.hir.variable import (
 )
 from libgofra.lexer.tokens import Token, TokenLocation, TokenType
 from libgofra.parser._context import ParserContext
+from libgofra.parser.errors.composite_by_value_requires_aarch64 import (
+    CompositeByValueRequiresAArch64Error,
+)
 from libgofra.parser.errors.field_access_on_non_aggregate import (
     FieldAccessOnNonAggregateTypeError,
 )
@@ -24,7 +27,7 @@ from libgofra.parser.errors.unknown_field_accessor import (
 from libgofra.parser.runtime_oob_check import emit_runtime_hir_oob_check
 from libgofra.types._base import Type
 from libgofra.types.composite.array import ArrayType
-from libgofra.types.composite.pointer import PointerType
+from libgofra.types.composite.pointer import AggregateRefType, PointerType
 from libgofra.types.composite.slice import SliceType
 from libgofra.types.composite.structure import StructureType
 from libgofra.types.composite.union import UnionType
@@ -94,7 +97,11 @@ class ExpressionResultExceedsStackCellError(DiagnosticSpec):
         return ("a single expression result must fit into a stack cell (8 bytes)",)
 
     def help(self) -> str | None:
-        return "load the value through a pointer/reference instead"
+        return (
+            "load the value through a pointer/reference instead; aggregates larger than "
+            "16 bytes can be passed to functions by value on AArch64 targets, composites "
+            "of 9..16 bytes are not supported yet"
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -422,19 +429,52 @@ def _lower_field_accessor_expr(
     assert_never(bound_type)
 
 
+def _is_large_aggregate(t: Type) -> bool:
+    """Is this type an aggregate eligible for by-value invisible-reference passing.
+
+    The threshold is the AARCH64 (AAPCS64) composite boundary: structs/unions larger
+    than 16 bytes travel by invisible reference (pointer), matching the C ABI used by
+    extern functions. Smaller composites (9..16B, e.g. a `Vector3` mirror) would need
+    register-splitting marshalling instead and are deliberately rejected for now.
+    """
+    return t.size_in_bytes > 16 and isinstance(t, (StructureType, UnionType))
+
+
 def _lower_expr_into_offset_reference(
     context: ParserContext,
     token: Token,
     expr: _VariableAccessorExpr,
-) -> Type:
+    *,
+    allow_aggregate_ref: bool = False,
+) -> tuple[Type, bool]:
+    """Lower expression into operators.
+
+    :returns: Tuple of (result type, is-aggregate-reference). With `allow_aggregate_ref`,
+        a large aggregate result is spilled as a pointer to the object (marked with
+        `AggregateRefType` inside the emitted address operator's `tc_meta`) instead of
+        being loaded onto a stack cell — the invisible-reference calling convention.
+    """
+    first_op_idx = len(context.operators)
+
     if expr.is_direct_expr():
         # var x; x;
+        if allow_aggregate_ref and _is_large_aggregate(expr.variable.type):
+            context.push_new_operator(
+                type=OperatorType.PUSH_VARIABLE_ADDRESS,
+                token=token,
+                operand=expr.variable,
+            )
+            context.operators[first_op_idx].tc_meta = AggregateRefType(
+                points_to=expr.variable.type,
+            )
+            return expr.variable.type, True
+
         context.push_new_operator(
             type=OperatorType.PUSH_VARIABLE_VALUE,
             token=token,
             operand=expr.variable,
         )
-        return expr.variable.type
+        return expr.variable.type, False
 
     context.push_new_operator(
         type=OperatorType.PUSH_VARIABLE_ADDRESS,
@@ -461,13 +501,21 @@ def _lower_expr_into_offset_reference(
                     token,
                 )
     if not expr.is_reference:
+        if allow_aggregate_ref and _is_large_aggregate(bound_type):
+            # Keep the computed address (base plus accessor chain offsets) as an
+            # aggregate standing in for its value on the operand stack
+            context.operators[first_op_idx].tc_meta = AggregateRefType(
+                points_to=bound_type,
+            )
+            return bound_type, True
+
         context.push_new_operator(
             type=OperatorType.MEMORY_VARIABLE_READ,
             token=token,
         )
-        return bound_type
+        return bound_type, False
 
-    return PointerType(bound_type)
+    return PointerType(bound_type), False
 
 
 def try_parse_variable_accessor_expr(
@@ -498,7 +546,19 @@ def try_parse_variable_accessor_expr(
             ),
         )
 
-    bound_type = _lower_expr_into_offset_reference(context, token, expr)
+    bound_type, is_aggregate_ref = _lower_expr_into_offset_reference(
+        context,
+        token,
+        expr,
+        allow_aggregate_ref=True,
+    )
+    if is_aggregate_ref:
+        if context.config.target.architecture != "ARM64":
+            raise FatalError(
+                CompositeByValueRequiresAArch64Error(at=token.location),
+            )
+        return True
+
     if bound_type.size_in_bytes > 8:
         raise FatalError(
             ExpressionResultExceedsStackCellError(

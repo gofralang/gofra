@@ -15,6 +15,7 @@ from libgofra.codegen.backends.aarch64.frame import (
 )
 from libgofra.codegen.backends.aarch64.registers import (
     AARCH64_STACK_ALIGNMENT,
+    X9,
     X16,
     X17,
     X29,
@@ -205,11 +206,16 @@ def _emit_parameters_into_frame(  # noqa: PLR0913
         if src is not None:
             assert isinstance(src, AArch64Register)
             if param.size_in_bytes > 8:
-                msg = (
-                    f"Composite parameter {param} requires multiple registers! "
-                    "Not implemented in AARCH64 codegen!"
+                # Invisible-reference convention: the register holds an ADDRESS of
+                # the aggregate — copy the whole block into the private frame slot
+                # to preserve by-value semantics
+                _copy_composite_block_from_pointer_register_into_frame_slot(
+                    writer,
+                    source=src,
+                    offset=offsets[name],
+                    size_in_bytes=param.size_in_bytes,
                 )
-                raise NotImplementedError(msg)
+                continue
             _store_register_into_frame_slot(
                 writer,
                 source=src,
@@ -218,17 +224,24 @@ def _emit_parameters_into_frame(  # noqa: PLR0913
             )
             continue
 
-        if param.size_in_bytes > 8:
-            msg = (
-                f"Composite stack parameter {param} is too big! "
-                "Not implemented in AARCH64 codegen!"
-            )
-            raise NotImplementedError(msg)
-
         stack_offset = (
             16
             + (stack_arguments_count - 1 - stack_index) * AARCH64_STACK_ALIGNMENT
         )
+        if param.size_in_bytes > 8:
+            # Same convention for machine-stack-passed composites: the caller pushed
+            # an address there; load it into a temporary (X9 — the block-copy helper
+            # clobbers X16/X17 itself) and copy the block into the private slot
+            writer.instruction("ldr", f"{X9}, [{X29}, #{stack_offset}]")
+            _copy_composite_block_from_pointer_register_into_frame_slot(
+                writer,
+                source=X9,
+                offset=offsets[name],
+                size_in_bytes=param.size_in_bytes,
+            )
+            stack_index += 1
+            continue
+
         bits = 32 if param.size_in_bytes <= 4 else 64
         writer.instruction("ldr", f"{X17.view(bits)}, [{X29}, #{stack_offset}]")
         _store_register_into_frame_slot(
@@ -238,6 +251,48 @@ def _emit_parameters_into_frame(  # noqa: PLR0913
             size_in_bytes=param.size_in_bytes,
         )
         stack_index += 1
+
+
+def _copy_composite_block_from_pointer_register_into_frame_slot(
+    writer: AssemblyWriter,
+    *,
+    source: AArch64Register,
+    offset: int,
+    size_in_bytes: int,
+) -> None:
+    """Block-copy `size_in_bytes` from `[source]` (pointer) into `X29 - offset` slot.
+
+    Implements the callee side of the composite by-value calling convention: incoming
+    register carries the address of the aggregate, while the frame slot receives a
+    private copy. Uses IP0/IP1 (X16/X17) as scratch registers, matching surrounding
+    prologue conventions.
+    """
+    assert offset > 0, "Frame slot offsets are counted downwards from X29"
+    assert size_in_bytes > 8, size_in_bytes
+
+    writer.instruction("mov", f"{X16}, {X29}")
+    writer.instruction("sub", f"{X16}, {X16}, #{offset}")
+
+    chunks, remainder = divmod(size_in_bytes, 8)
+    for chunk_idx in range(chunks):
+        byte_offset = chunk_idx * 8
+        writer.instruction("ldr", f"{X17.view(64)}, [{source}, #{byte_offset}]")
+        writer.instruction("str", f"{X17.view(64)}, [{X16}, #{byte_offset}]")
+
+    tail_offset = chunks * 8
+    if remainder >= 4:
+        writer.instruction("ldr", f"{X17.view(32)}, [{source}, #{tail_offset}]")
+        writer.instruction("str", f"{X17.view(32)}, [{X16}, #{tail_offset}]")
+        tail_offset += 4
+        remainder -= 4
+    if remainder >= 2:
+        writer.instruction("ldrh", f"{X17.view(32)}, [{source}, #{tail_offset}]")
+        writer.instruction("strh", f"{X17.view(32)}, [{X16}, #{tail_offset}]")
+        tail_offset += 2
+        remainder -= 2
+    if remainder == 1:
+        writer.instruction("ldrb", f"{X17.view(32)}, [{source}, #{tail_offset}]")
+        writer.instruction("strb", f"{X17.view(32)}, [{X16}, #{tail_offset}]")
 
 
 def _store_register_into_frame_slot(

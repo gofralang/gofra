@@ -35,3 +35,16 @@ class PointerType(CompositeType):
 
     def __repr__(self) -> str:
         return f"*{self.points_to}"
+
+
+class AggregateRefType(PointerType):
+    """Pointer standing in for an aggregate value passed by value.
+
+    The operand stack carries the address of the aggregate (invisible-reference
+    convention used for aggregates larger than 16 bytes), while call-argument
+    matching treats it as the underlying value type. Being a subclass of
+    `PointerType`, it keeps working seamlessly wherever plain pointers are expected.
+    """
+
+    def __repr__(self) -> str:
+        return f"aggregate-ref {self.points_to}"

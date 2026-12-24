@@ -28,7 +28,7 @@ func void main[]
         x N <= if
             ", " print
         end
-    end 
+    end
 
     "\n" print
 end

@@ -1,0 +1,25 @@
+/// An aggregate value cannot be stored onto cell-sized storage: it travels as an
+/// address (invisible reference), so assigning it through a scalar-sized store
+/// must be rejected instead of silently corrupting data.
+///
+/// On non-AArch64 targets the same source fails earlier, at the calling-convention
+/// gate, hence the per-architecture expected diagnostic code below.
+
+#ifdef ARCH_ARM64
+    #define TESTKIT_EXPECT_COMPILE_ERROR "aggregate-value-not-storable"
+#else
+    #define TESTKIT_EXPECT_COMPILE_ERROR "composite-by-value-requires-aarch64"
+#endif
+
+struct Big
+    a int
+    b int
+    c int
+end
+
+var g_big Big = Big { a = 1, b = 2, c = 3 }
+
+func void main[]
+    var dst Big;
+    &dst g_big !<
+end

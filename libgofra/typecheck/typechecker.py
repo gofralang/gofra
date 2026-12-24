@@ -17,6 +17,9 @@ from libgofra.parser.errors.variable_with_void_type import (
     VariableCannotHasVoidTypeParserError,
 )
 from libgofra.typecheck.casts import resolve_type_cast_to_kind
+from libgofra.typecheck.errors.aggregate_value_not_storable import (
+    AggregateValueNotStorableError,
+)
 from libgofra.typecheck.errors.cannot_cast_to_given_type import (
     CannotCastToGivenTypeError,
 )
@@ -37,7 +40,11 @@ from libgofra.types import Type
 from libgofra.types.comparison import is_types_same, is_typestack_same
 from libgofra.types.composite.array import ArrayType
 from libgofra.types.composite.function import FunctionType
-from libgofra.types.composite.pointer import PointerMemoryLocation, PointerType
+from libgofra.types.composite.pointer import (
+    AggregateRefType,
+    PointerMemoryLocation,
+    PointerType,
+)
 from libgofra.types.composite.string import StringType
 from libgofra.types.composite.structure import StructureType
 from libgofra.types.primitive.boolean import BoolType
@@ -599,11 +606,18 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
             }[variable.storage_class]
 
             t = variable.type
-            ptr = PointerType(
-                points_to=t,
-                memory_location=memory_location,
-            )
-            scope.push_types(ptr)
+            if isinstance(operator.tc_meta, AggregateRefType):
+                # Invisible reference: stack holds the address of an aggregate
+                # standing in for its value in call-argument position
+                scope.push_types(
+                    AggregateRefType(points_to=t, memory_location=memory_location),
+                )
+            else:
+                ptr = PointerType(
+                    points_to=t,
+                    memory_location=memory_location,
+                )
+                scope.push_types(ptr)
         case OperatorType.PUSH_INTEGER:
             scope.push_types(I64Type())
         case OperatorType.PUSH_FLOAT:
@@ -820,6 +834,14 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                 raise FatalError(
                     ReadOnlyMemoryAssignmentError(at=operator.location),
                 )
+
+            if isinstance(store_type, AggregateRefType):
+                # Aggregates travel as addresses (invisible reference), never as raw
+                # cell-sized values — refuse silently-corrupting scalar stores
+                raise FatalError(
+                    AggregateValueNotStorableError(at=operator.location),
+                )
+
             value_type = value_holder_type.points_to
             base_type_is_same = type(value_type) == type(store_type)  # noqa: E721
             if base_type_is_same and not is_types_same(
@@ -1032,12 +1054,23 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                     ),
                 )
 
-            scope.push_types(
-                PointerType(
-                    points_to=struct_type.get_field_type(struct_field),
-                    memory_location=struct_pointer_type.memory_location,
-                ),
-            )
+            field_type = struct_type.get_field_type(struct_field)
+            if isinstance(struct_pointer_type, AggregateRefType):
+                # Invisible reference: accessor chain keeps standing in for
+                # the (new) aggregate value on the operand stack — preserve the class
+                scope.push_types(
+                    AggregateRefType(
+                        points_to=field_type,
+                        memory_location=struct_pointer_type.memory_location,
+                    ),
+                )
+            else:
+                scope.push_types(
+                    PointerType(
+                        points_to=field_type,
+                        memory_location=struct_pointer_type.memory_location,
+                    ),
+                )
 
         case OperatorType.FUNCTION_CALL_FROM_STACK_POINTER:
             scope.raise_for_enough_arguments(operator, required_args=1)

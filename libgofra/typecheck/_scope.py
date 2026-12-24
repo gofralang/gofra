@@ -9,7 +9,9 @@ from libgofra.typecheck.errors import (
     ParameterTypeMismatchTypecheckError,
 )
 from libgofra.types.comparison import is_types_same
-from libgofra.types.composite.pointer import PointerType
+from libgofra.types.composite.pointer import AggregateRefType, PointerType
+from libgofra.types.composite.structure import StructureType
+from libgofra.types.composite.union import UnionType
 from libgofra.types.primitive.void import VoidType
 
 from .exceptions import (
@@ -91,6 +93,19 @@ class TypecheckScope:
                 expected_type,
                 strategy="strict-same-type",
             ):
+                continue
+
+            if (
+                isinstance(argument_type, AggregateRefType)
+                and isinstance(expected_type, (StructureType, UnionType))
+                and is_types_same(
+                    argument_type.points_to,
+                    expected_type,
+                    strategy="strict-same-type",
+                )
+            ):
+                # Invisible reference: an aggregate carried by pointer
+                # matches its by-value parameter type
                 continue
 
             if (
