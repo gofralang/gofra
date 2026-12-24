@@ -46,4 +46,7 @@ extern pub func bool IsKeyPressed[int key]
 extern pub func bool IsKeyDown[int key]                       
 extern pub func bool IsKeyReleased[int key]                    
 
+extern pub func bool IsMouseButtonPressed[int button]
+extern pub func void SetMouseCursor[int cursor]
+
 extern func int GetRandomValue[int min, int max]

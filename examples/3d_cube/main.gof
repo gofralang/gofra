@@ -1,0 +1,45 @@
+#include "bindings/raylib"
+
+const SCREEN_W = 800
+const SCREEN_H = 600
+
+const TITLE = "Gofra 3D"
+const TARGET_FPS = 120
+
+const COL_BG      Color = { r = 12,  g = 12,  b = 16,  a = -1 }
+const COL_CUBE    Color = { r = -21, g = -21, b = -21, a = -1 }
+const COL_WIRE    Color = { r = 0,   g = 0,   b = 0,   a = -1 }
+
+var cam Camera3D = {
+    position = { x = 6.0, y = 6.0, z = 6.0 },
+    target = { x = 0.0, y = 0.0, z = 0.0 },
+    up = { x = 0.0, y = 1.0, z = 0.0 },
+    fovy = 50.0,
+    projection = CAMERA_PERSPECTIVE,
+}
+
+func void main[]
+    SCREEN_W SCREEN_H TITLE.data call InitWindow
+    TARGET_FPS call SetTargetFPS
+
+    while call WindowShouldClose lnot do
+        &cam CAMERA_ORBITAL call UpdateCamera
+
+        call BeginDrawing
+          COL_BG call ClearBackground
+            cam call BeginMode3D
+
+            0.0 typecast f32 1.2 typecast f32 0.0 typecast f32
+            2.0 typecast f32 2.0 typecast f32 2.0 typecast f32
+            COL_CUBE call DrawCube
+
+            0.0 typecast f32 1.2 typecast f32 0.0 typecast f32
+            2.04 typecast f32 2.04 typecast f32 2.04 typecast f32
+            COL_WIRE call DrawCubeWires
+
+            call EndMode3D
+        call EndDrawing
+    end
+
+    call CloseWindow
+end

@@ -1,0 +1,37 @@
+#include "std/types"
+#include "./_types"
+
+struct Vector3
+    x f32
+    y f32
+    z f32
+end
+
+struct Camera3D
+    position   Vector3
+    target     Vector3
+    up         Vector3
+    fovy       f32
+    projection i32
+end
+
+// Camera projection types
+#define CAMERA_PERSPECTIVE   0
+#define CAMERA_ORTHOGRAPHIC  1
+
+// Camera update modes
+#define CAMERA_CUSTOM        0
+#define CAMERA_FREE          1
+#define CAMERA_ORBITAL       2
+#define CAMERA_FIRST_PERSON  3
+#define CAMERA_THIRD_PERSON  4
+
+extern pub func void BeginMode3D[Camera3D camera]
+extern pub func void EndMode3D[]
+
+extern pub func void UpdateCamera[*Camera3D camera, int mode]
+
+extern pub func void DrawGrid[int slices, f32 spacing]
+
+extern pub func void DrawCube[f32 px, f32 py, f32 pz, f32 w, f32 h, f32 l, Color color]
+extern pub func void DrawCubeWires[f32 px, f32 py, f32 pz, f32 w, f32 h, f32 l, Color color]
