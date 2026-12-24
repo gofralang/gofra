@@ -1,0 +1,14 @@
+#include "std/os/native/_posix/types.gof"
+#include "./syscalls.gof"
+
+pub func int sc_connect[int socket, *sockaddr_in address, int address_len]
+  // Connect a socket to the given address.
+  socket address address_len LINUX_SYSCALL_CODE.CONNECT syscall3
+end
+
+pub func int sc_shutdown[int fd, int how] 
+  // Gracefully shutdown a socket connection.
+  // Discards the not-yet-read data and sends a FIN to the peer, so the connection
+  // is closed cleanly (a plain close of a socket with pending data sends a RST).
+  fd how LINUX_SYSCALL_CODE.SHUTDOWN syscall2 
+end

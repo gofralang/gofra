@@ -1,63 +1,19 @@
 // ==============================================
 // Process control primitives
 // Crossplatform layer over raw system calls
-//
-// Provides: process creation (fork), waiting for a child (waitpid),
-// wait status decoding, pipes and file descriptor duplication.
-//
-// NOTE: C `int` is 4 bytes long, while Gofra `int` is 8 bytes long, so
-// all the C `int` values are handled as `i32` here (and results of the system
-// calls are sign-extended back to the 64-bit `int`).
-//
-// NOTE: the raw system calls are used here instead of the POSIX libc, because
-// the Gofra standard library does not use libc at all (all the IO, memory and
-// process exit are done through raw system calls), so there is no reason to
-// depend on libc and to inherit its state into a forked child process.
 // ==============================================
 
-#include "std/types.gof"
 #include "std/os/general.gof"
 
-// --- Signals (same numbers on Darwin and Linux) ---
-#define PROC_SIGHUP  1  // Hangup
-#define PROC_SIGINT  2  // Interrupt
-#define PROC_SIGQUIT 3  // Quit
-#define PROC_SIGILL  4  // Illegal instruction
-#define PROC_SIGABRT 6  // Abort (e.g raised by `abort`)
-#define PROC_SIGFPE  8  // Floating point exception
-#define PROC_SIGKILL 9  // Kill (cannot be caught or ignored)
-#define PROC_SIGSEGV 11 // Invalid memory reference
-#define PROC_SIGPIPE 13 // Write on a closed pipe
-#define PROC_SIGTERM 15 // Terminate
-
-// --- Wait status decoding (POSIX) ---
-// Low 7 bits of a wait status hold a terminating signal (0 when a process
-// exited normally, 0x7F when a process is stopped), bits 8..15 hold an exit code.
-#define PROC_STATUS_SIGNAL_MASK    0x7F
-#define PROC_STATUS_EXITCODE_MASK  0xFF
-#define PROC_STATUS_EXITCODE_SHIFT 8
-#define PROC_STATUS_STOPPED        0x7F
 
 // A function that may be executed inside a forked child process.
 // It is called without arguments and its result is used as an exit code.
 type ProcessFunc func int _[]
 
-
-
-// Create a child process (fork).
-// Returns the PID of the child process in the parent process, or -1 on error.
-//
-// WARNING: on Darwin (arm64) the raw `fork` system call returns the PID of the
-// child in the child process itself (instead of 0 as POSIX requires), so the
-// return value must not be compared with zero to detect a child process -
-// use `proc_is_child` instead.
-//
-// NOTE: the raw system call does not perform the bookkeeping which the libc
-// `fork` does (TLS/stdio state of the child), so a child process must not use
-// any libc function (e.g `printf` or `malloc`) after the fork. The Gofra
-// standard library does not use libc at all, so it is safe to use it there.
 pub func int proc_fork[]
-    call sc_fork
+  // Create a child process (fork).
+  // Returns the PID of the child process in the parent process, or -1 on error.
+  call sc_fork
 end
 
 // Check if the current process is a child process of the given `fork` result.
@@ -65,7 +21,7 @@ end
 // This works on all the supported platforms: on Linux the `fork` returns 0 in
 // a child process, and on Darwin (arm64) it returns the PID of the child in the
 // child process itself (which is the PID of the current process).
-pub func bool proc_is_child[int fork_result]
+pub func bool proc_is_child[pid_t fork_result]
     fork_result 0 == if
         true return
     end
@@ -78,12 +34,12 @@ pub func bool proc_is_child[int fork_result]
 end
 
 // Get PID of the current process.
-pub func int proc_getpid[]
+pub func pid_t proc_getpid[]
     call sc_getpid
 end
 
 // Get PID of the parent process.
-pub func int proc_getppid[]
+pub func pid_t proc_getppid[]
     call sc_getppid
 end
 
@@ -119,8 +75,8 @@ pub func int proc_status_exit_code[int status]
     status PROC_STATUS_EXITCODE_SHIFT >> PROC_STATUS_EXITCODE_MASK & return
 end
 
-// Extract a terminating signal number from the given wait status.
 pub func int proc_status_signal[int status]
+  // Extract a terminating signal number from the given wait status.
     status PROC_STATUS_SIGNAL_MASK & return
 end
 
@@ -146,23 +102,22 @@ pub func int proc_wait_exit_code[int pid]
     code call proc_status_exit_code return
 end
 
-// Send a signal to a process.
-// Returns 0 on success, or a negative errno on error.
-pub func int proc_kill[int pid, int signal]
+pub func int proc_kill[pid_t pid, int signal]
+  // Send a signal to a process.
+  // Returns 0 on success, or a negative errno on error.
     pid signal call sc_kill
 end
 
-// Create a pipe (a unidirectional data channel).
-// fds: an array of two `i32` elements, where read and write ends are placed
-// Returns 0 on success, or a negative errno on error.
-pub func int proc_pipe[*i32 fds]
-    fds call sc_pipe
+pub func int proc_pipe[*i32[] fds]
+  // Create a pipe (a unidirectional data channel).
+  // Returns 0 on success, or a negative errno on error.
+  fds call sc_pipe
 end
 
-// Duplicate a file descriptor, makes `new_fd` refer to the same object as `old_fd`.
-// Returns `new_fd` on success, or a negative errno on error.
-pub func int proc_dup2[int old_fd, int new_fd]
-    old_fd new_fd call sc_dup2
+pub func int proc_dup2[fd_t old_fd, fd_t new_fd]
+  // Duplicate a file descriptor, makes `new_fd` refer to the same object as `old_fd`.
+  // Returns `new_fd` on success, or a negative errno on error.
+  old_fd new_fd call sc_dup2
 end
 
 // Execute the given function inside a forked child process and wait for it.

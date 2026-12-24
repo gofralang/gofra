@@ -7,55 +7,99 @@
 
 #include "types.gof"
 
-// TODO: Probably this may be inlined into compiler and language itself: 
-// https://github.com/gofralang/gofra/issues/27
 pub func CStr string_to_cstr[*string sv]
-    sv.data return
+  // TODO: Probably this may be inlined into compiler and language itself: 
+  // https://github.com/gofralang/gofra/issues/27
+  sv.data return
 end
 
-// Convert int64 to string
-// TODO: negative numbers is not supported
-// TODO: remove these weird af numbers
-var int64_to_cstr_swap_buf char[20] // Max 64 bit cap
-var int64_to_cstr_buf      char[20] // Max 64 bit cap
+pub func int int_to_string[int value, CStr buffer, int buffer_len, *string out]
+  // Format an integer (negative values supported) into `buffer` and point
+  // `out` at the written text. Returns bytes written, or -1 if the buffer is too small.
+  var reversed char[20];
+  var idx int = 0;
+  var is_negative bool = false;
+
+  value 0 < if
+    &is_negative true !<
+  end
+
+  value 0 == if
+    &reversed[0] '0' !<
+    &idx 1 !<
+  end
+
+  // Consume digits without negating: negation overflows for the smallest int.
+  while value 0 != do
+    var digit int;
+    &digit value 10 % !<
+    digit 0 < if
+      &digit digit -1 * !<
+    end
+    &reversed[idx] digit '0' + !<
+    &value value 10 / !<
+    &idx idx 1 + !<
+  end
+
+  var total int;
+  &total idx !<
+  is_negative if
+    &total total 1 + !<
+  end
+
+  var result int;
+  &result -1 !<
+  buffer_len total >= if
+    var pos int = 0;
+    is_negative if
+      &buffer[0] '-' !<
+      &pos 1 !<
+    end
+
+    var i int;
+    &i idx 1 - !<
+    while i 0 >= do
+      &buffer[pos] reversed[i] !<
+      &pos pos 1 + !<
+      &i i 1 - !<
+    end
+
+    &out.data buffer !<
+    &out.len total !<
+    &result total !<
+  end
+  result return
+end
+
+// TODO: remove these weird buffer
+var int64_to_cstr_buf char[21] // Max 64 bit cap + NUL terminator
 pub func CStr int_to_cstr[int num]
-    var idx int = 0;
+  // Convert int64 to c-string
+  var out string;
+  num
+  &int64_to_cstr_buf
+  20
+  &out
+  call int_to_string
+  drop
 
-    num 0 < if
-        0 typecast CStr return // TODO: negative numbers is not supported
+  var idx int;
+  &idx out.len !<
+  &int64_to_cstr_buf[idx] '\0' !<
+  &int64_to_cstr_buf return
+end
+
+pub func int cstr_len[CStr text]
+    var length int = 0;
+    var scanning bool = true;
+    while scanning do
+        text[length] typecast int 0 == if
+            &scanning false !<
+        else
+            &length length 1 + !<
+        end
     end
-
-    num 0 == if
-        // Direct zero
-        &int64_to_cstr_buf[0] '0'  !<
-        &int64_to_cstr_buf[1] '\0' !<
-        &int64_to_cstr_buf return
-    end
-
-    // TODO: for loop
-    while num 0 > do
-        &int64_to_cstr_swap_buf[idx]
-            num 10 % // Get last digit of an number 
-            '0' + // real `cast` to char (e.g digit + 48 => char code) 
-        !<
-
-        // Shift number from right to left (drop last digit)
-        &num num 10 / !< 
-
-        &idx idx 1 + !< // Increment IDX
-    end
-
-    // Swap buffers as in reverse order
-    var a int;
-    for b in 0..idx do
-        // Push LTR, load RTL
-        &a idx b - 1 - !< // Minus one so we trim last increment from previous loop: a = idx - b - 1;
-        &int64_to_cstr_buf[b] int64_to_cstr_swap_buf[a] typecast int !<
-    end
-
-    &int64_to_cstr_buf[idx] '\0' !< // Null terminate
-    &int64_to_cstr_buf 
-    return
+    length return
 end
 
 // Compare two string views by content (lengths and bytes).
@@ -104,31 +148,4 @@ pub func bool string_starts_with[*string s, *string prefix]
         end
     end
     true return
-end
-
-// Count UTF-8 code points in the first `byte_len` bytes.
-// Continuation bytes (0b10xxxxxx) do not start a new code point.
-pub func int utf8_codepoints_upto[*char data, int byte_len]
-    var count int = 0;
-    var n int;
-    &n byte_len !<
-    for i in 0..n do
-        var b int;
-        &b data[i] typecast int !<
-        b 128 < if
-            &count count 1 + !<
-        else
-            b 192 < if
-                // Continuation byte, not a new code point
-            else
-                &count count 1 + !<
-            end
-        end
-    end
-    count return
-end
-
-// Count UTF-8 code points in a string view.
-pub func int utf8_codepoints_len[*string s]
-    s.data s.len call utf8_codepoints_upto return
 end

@@ -1,0 +1,30 @@
+/// Test int_to_string conversion (including negative values and the minimum int).
+
+#include "std"
+
+#define TESTKIT_EXPECTED_EXIT_CODE 0
+
+var failures int;
+
+func void check[int value, *string expected]
+    var buf char[20];
+    var out string;
+    var written int;
+    &written value &buf 20 &out call int_to_string !<
+
+    written 0 < if
+        &failures failures 1 + !<
+    end
+    &out expected call string_eq 0 == if
+        &failures failures 1 + !<
+    end
+end
+
+func int main[]
+    -5 "-5" call check
+    0 "0" call check
+    123 "123" call check
+    -10 "-10" call check
+    -9223372036854775808 "-9223372036854775808" call check
+    failures return
+end

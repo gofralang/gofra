@@ -1,18 +1,20 @@
 // ==============================================
 // General operating system interactions
-// TODO: must infer no return ?
 // ==============================================
 
-// OS-dependant native abstraction layer
-#ifdef OS_WINDOWS  #include "std/os/native/windows.gof" #endif
-#ifdef OS_DARWIN   #include "std/os/native/darwin.gof"  #endif
-#ifdef OS_LINUX    #include "std/os/native/linux.gof"   #endif
-#ifdef __WASM      #include "std/os/native/wasm32.gof"  #endif
+#include "./native"
 
-// Exit an program with given exit code
-#ifdef OS_LINUX   no_return func void exit[int code] code call sc_exit  end #endif 
-#ifdef OS_DARWIN  no_return func void exit[int code] code call sc_exit  end #endif
-#ifdef OS_WINDOWS no_return func void exit[int code] code call win_exit end #endif
+no_return pub func void exit[int code]
+  // Exit a program with given exit code
+  code
+  #ifdef   OS_LINUX   call sc_exit 
+  #elifdef OS_DARWIN  call sc_exit  
+  #elifdef OS_WINDOWS call win_exit 
+  #else               compile_error "No target implementation for exit" 
+  #endif
+end 
 
-// Exit an program with error (1) exit code
-#ifndef __WASM no_return inline func void abort[] 1 call exit end #endif
+no_return pub func void abort[] 
+  // Exit an program with error (1) exit code
+    1 call exit end 
+#endif

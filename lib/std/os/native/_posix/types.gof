@@ -1,0 +1,22 @@
+#include "std/types.gof"
+
+// Network socket address in structure
+struct sockaddr_in
+    sin_family char[2]
+    sin_port   char[2]
+    sin_addr   char[4]
+    sin_zero   int   // zero padding
+end
+
+struct sc_timeval_t
+    tv_sec int
+    tv_usec int
+end
+
+type sc_timezone_t char[16]
+
+type sc_argvp_t *CStr // Arguments vector pointer
+type sc_envp_t *CStr // Environment pointer
+
+type fd_t int // File descriptor
+type pid_t int // Process ID

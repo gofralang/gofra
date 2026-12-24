@@ -1,51 +1,73 @@
 // ==============================================
 // Input manipulations based on operating system (wrapper)
+// TODO: Add proper OR to preprocessor
 // ==============================================
 
-#include "std/os/general.gof"
-#include "std/types.gof"
+#include "std/os/native"
 
-// TODO: Add proper OR to preprocessor
-// TODO: Inline functions has bad debug options and produce improper error messages
-// TODO: Test and implement missing features for Windows
-// TODO: Allow forward referencing functions
+pub func int write_fd[fd_t fd, *string str]
+  // Write a string into given file descriptor
+  fd; str.data; str.len
+  call write_fd_cstr
+end 
 
-// Print an string into given file descriptor / handle and return bytes written
-#ifdef OS_DARWIN  pub func int print_fd[int fd, *string str] fd; str.data; str.len call sc_write  end #endif
-#ifdef OS_LINUX   pub func int print_fd[int fd, *string str] fd; str.data; str.len call sc_write  end #endif
-#ifdef OS_WINDOWS pub func int print_fd[int fd, *string str] fd; str.data; str.len call win_write end #endif
-#ifdef __WASM
-    extern func int wasm32_print_fd[int fd, *string str]
-    func int print_fd[int fd, *string str] fd str call wasm32_print_fd end
-#endif #endif
+pub func int write_fd_cstr[fd_t fd, CStr ptr, int len]
+  // Write a c-string into given file descriptor
+  fd; ptr; len
+  #ifdef   OS_LINUX   call sc_write 
+  #elifdef OS_DARWIN  call sc_write  
+  #elifdef OS_WINDOWS call win_write 
+  #else               compile_error "No target implementation for write_fd_cstr" 
+  #endif
+end 
 
-// Input a string from given file descriptor and returns number of bytes read
-#ifdef OS_LINUX   pub func int input_fd[int fd, CStr data, int len] fd data len call sc_read end #endif
-#ifdef OS_DARWIN  pub func int input_fd[int fd, CStr data, int len] fd data len call sc_read end #endif
+#ifndef OS_WINDOWS
+  pub func int read_fd[fd_t fd, *string str]
+    // Read a string from given file descriptor and returns number of bytes read
+    fd; str.data; str.len
+    call read_fd_cstr
+  end
+  
+  pub func int read_fd_cstr[fd_t fd, CStr ptr, int len]
+    // Read a c-string from given file descriptor and returns number of bytes read
+    fd; ptr; len
+    #ifdef   OS_LINUX   call sc_read 
+    #elifdef OS_DARWIN  call sc_read  
+    #else               compile_error "No target implementation for read_fd_cstr" 
+    #endif
+  end
+  
+  pub func int open_fd[*string path, int flags, int mode] 
+    // Open file as file descriptor from path as string
+    path.data flags mode call open_fd_cstr end 
+  #endif
+  
+  pub func int open_fd_cstr[CStr path, int flags, int mode] 
+    // Open file as file descriptor from path as c-string
+    path flags mode call sc_open end 
+  #endif
+  
+  pub func int close_fd[fd_t fd]
+    // Close a file descriptor. Returns 0 on success or a negative errno.
+    fd call sc_close
+  end
 
-// Open file as file descriptor
-#ifdef OS_LINUX  pub func int open_file_fd_raw[*string sv, int f, int p] sv.data f p call sc_open end #endif
-#ifdef OS_DARWIN pub func int open_file_fd_raw[*string sv, int f, int p] sv.data f p call sc_open end #endif
+  pub func int seek_fd[fd_t fd, int offset, int whence]
+    // Move the file offset. Returns the new offset or a negative errno.
+    fd offset whence call sc_lseek
+  end
+#endif
 
 #ifdef OS_WINDOWS
     #define STD_IN  STD_INPUT_HANDLE
     #define STD_OUT STD_OUTPUT_HANDLE
     #define STD_ERR STD_ERROR_HANDLE
-#endif // OS_WINDOWS
-#ifdef OS_DARWIN
+#elifdef OS_DARWIN
     #define STD_IN  STD_IN_FD
     #define STD_OUT STD_OUT_FD
     #define STD_ERR STD_ERR_FD
-#endif // OS_DARWIN
-#ifdef OS_LINUX
+#elifdef OS_LINUX
     #define STD_IN  STD_IN_FD
     #define STD_OUT STD_OUT_FD
     #define STD_ERR STD_ERR_FD
-#endif // OS_LINUX
-#ifdef ARCH_WASM32
-    #ifdef OS_NONE
-        #define STD_IN  0
-        #define STD_OUT 1
-        #define STD_ERR 2
-    #endif // OS_NONE
-#endif //ARCH_WASM32
+#endif

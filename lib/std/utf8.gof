@@ -1,0 +1,188 @@
+// ==============================================
+// UTF-8 helpers
+//
+// Code points are plain `int` values. Byte views are `CStr` + length.
+// ==============================================
+
+#include "types.gof"
+
+func bool is_continuation[int b]
+    b 128 >= if
+        b 192 < if
+            true return
+        end
+    end
+    false return
+end
+
+// Byte at `index`, or -1 when out of bounds.
+func int utf8_byte_at[CStr data, int length, int index]
+    var result int = -1;
+    index length < if
+        &result data[index] typecast int !<
+    end
+    result return
+end
+
+// Encode `codepoint` into `buffer`.
+// Returns the number of bytes written, or -1 for an invalid code point or a small buffer.
+pub func int utf8_encode[int codepoint, CStr buffer, int buffer_len]
+    var needed int = 1;
+    codepoint 128 >= if
+        &needed 2 !<
+    end
+    codepoint 2048 >= if
+        &needed 3 !<
+    end
+    codepoint 65536 >= if
+        &needed 4 !<
+    end
+
+    var result int;
+    &result needed !<
+    buffer_len needed < if
+        &result -1 !<
+    end
+    codepoint 0 < if
+        &result -1 !<
+    end
+    codepoint 1114111 > if
+        &result -1 !<
+    end
+
+    result 0 > if
+        codepoint 128 < if
+            &buffer[0] codepoint typecast char !<
+        else
+            codepoint 2048 < if
+                &buffer[0] codepoint 64 / 192 + typecast char !<
+                &buffer[1] codepoint 64 % 128 + typecast char !<
+            else
+                codepoint 65536 < if
+                    &buffer[0] codepoint 4096 / 224 + typecast char !<
+                    &buffer[1] codepoint 64 / 64 % 128 + typecast char !<
+                    &buffer[2] codepoint 64 % 128 + typecast char !<
+                else
+                    &buffer[0] codepoint 262144 / 240 + typecast char !<
+                    &buffer[1] codepoint 4096 / 64 % 128 + typecast char !<
+                    &buffer[2] codepoint 64 / 64 % 128 + typecast char !<
+                    &buffer[3] codepoint 64 % 128 + typecast char !<
+                end
+            end
+        end
+    end
+    result return
+end
+
+// Decode the first code point of `data` at `offset`.
+// Returns the code point, or -1 for an invalid or truncated sequence.
+pub func int utf8_decode[CStr data, int length, int offset]
+    var result int = -1;
+    offset length < if
+        var b0 int;
+        &b0 data length offset call utf8_byte_at !<
+        b0 128 < if
+            &result b0 !<
+        else
+            var b1 int;
+            &b1 data length offset 1 + call utf8_byte_at !<
+
+            b0 194 >= if
+                b0 223 <= if
+                    b1 call is_continuation if
+                        &result b0 32 % 64 * b1 64 % + !<
+                    end
+                end
+            end
+
+            var b2 int;
+            &b2 data length offset 2 + call utf8_byte_at !<
+            b0 224 >= if
+                b0 239 <= if
+                    b1 call is_continuation if
+                        b2 call is_continuation if
+                            var valid bool = true;
+                            b0 224 == if
+                                b1 160 < if
+                                    &valid false !<
+                                end
+                            end
+                            b0 237 == if
+                                b1 159 > if
+                                    &valid false !<
+                                end
+                            end
+                            valid if
+                                &result
+                                    b0 16 % 4096 *
+                                    b1 64 % 64 * +
+                                    b2 64 % +
+                                !<
+                            end
+                        end
+                    end
+                end
+            end
+
+            var b3 int;
+            &b3 data length offset 3 + call utf8_byte_at !<
+            b0 240 >= if
+                b0 244 <= if
+                    b1 call is_continuation if
+                        b2 call is_continuation if
+                            b3 call is_continuation if
+                                var valid4 bool = true;
+                                b0 240 == if
+                                    b1 144 < if
+                                        &valid4 false !<
+                                    end
+                                end
+                                b0 244 == if
+                                    b1 143 > if
+                                        &valid4 false !<
+                                    end
+                                end
+                                valid4 if
+                                    &result
+                                        b0 8 % 262144 *
+                                        b1 64 % 4096 * +
+                                        b2 64 % 64 * +
+                                        b3 64 % +
+                                    !<
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    result return
+end
+
+// Count UTF-8 code points in the first `byte_len` bytes.
+// Continuation bytes (0b10xxxxxx) do not start a new code point.
+pub func int utf8_codepoints_upto[*char data, int byte_len]
+    var count int = 0;
+    var n int;
+    &n byte_len !<
+    for i in 0..n do
+        var b int;
+        &b data[i] typecast int !<
+        b 128 < if
+            &count count 1 + !<
+        else
+            b 192 < if
+                // Continuation byte, not a new code point
+            else
+                &count count 1 + !<
+            end
+        end
+    end
+    count return
+end
+
+// Count UTF-8 code points in a string view.
+pub func int utf8_codepoints_len[*string s]
+    s.data s.len call utf8_codepoints_upto return
+end

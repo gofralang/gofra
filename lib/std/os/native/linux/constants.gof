@@ -1,0 +1,15 @@
+#include "std/os/native/_posix/constants.gof"
+
+// File access mode flags
+#define O_RDONLY   0x0000  // Open for reading only
+#define O_WRONLY   0x0001  // Open for writing only
+#define O_RDWR     0x0002  // Open for reading and writing O_RDONLY | O_WRONLY
+
+// Standard file descriptors
+#define STD_IN_FD  0
+#define STD_OUT_FD 1
+#define STD_ERR_FD 2
+
+// Other
+#define SOMAXCONN 128
+#define SOL_SOCKET 1

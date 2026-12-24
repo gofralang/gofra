@@ -1,0 +1,37 @@
+// Socket types
+#define SOCK_STREAM    1 
+#define SOCK_DGRAM     2
+#define SOCK_RAW       3
+#define SOCK_RDM       4
+#define SOCK_SEQPACKET 5
+
+// Shutdown modes (used to gracefully close a connection)
+#define SHUT_RD   0 // No more reads are allowed
+#define SHUT_WR   1 // No more writes are allowed
+#define SHUT_RDWR 2 // Both read and write are disallowed
+
+// Standard file descriptors
+#define STD_IN_FD  0
+#define STD_OUT_FD 1
+#define STD_ERR_FD 2
+
+// --- Signals ---
+#define PROC_SIGHUP  1  // Hangup
+#define PROC_SIGINT  2  // Interrupt
+#define PROC_SIGQUIT 3  // Quit
+#define PROC_SIGILL  4  // Illegal instruction
+#define PROC_SIGABRT 6  // Abort (e.g raised by `abort`)
+#define PROC_SIGFPE  8  // Floating point exception
+#define PROC_SIGKILL 9  // Kill (cannot be caught or ignored)
+#define PROC_SIGSEGV 11 // Invalid memory reference
+#define PROC_SIGPIPE 13 // Write on a closed pipe
+#define PROC_SIGTERM 15 // Terminate
+
+
+// --- Wait status decoding (POSIX) ---
+// Low 7 bits of a wait status hold a terminating signal (0 when a process
+// exited normally, 0x7F when a process is stopped), bits 8..15 hold an exit code.
+#define PROC_STATUS_SIGNAL_MASK    0x7F
+#define PROC_STATUS_EXITCODE_MASK  0xFF
+#define PROC_STATUS_EXITCODE_SHIFT 8
+#define PROC_STATUS_STOPPED        0x7F

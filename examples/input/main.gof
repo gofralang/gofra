@@ -10,7 +10,7 @@ func void main[]
     var sv string;
     
     "Enter something: " print
-    &buf sizeof buf input
+    &buf sizeof buf input_cstr
 
     &sv.data &buf !<
     &sv.len sizeof buf !<

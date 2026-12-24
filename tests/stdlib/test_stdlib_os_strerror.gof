@@ -1,5 +1,5 @@
 #include "std"
-#include "std/os/error.gof"
+#include "std/os/errno.gof"
 
 #define TESTKIT_EXPECTED_EXIT_CODE 0
 

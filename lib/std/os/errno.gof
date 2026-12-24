@@ -1,0 +1,9 @@
+#include "std/os/native"
+
+pub func *string os_strerror[int errno]
+    #ifdef OS_DARWIN
+        errno call darwin_strerror return
+    #endif
+
+    "Unknown error" return
+end

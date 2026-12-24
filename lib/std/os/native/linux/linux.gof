@@ -1,0 +1,17 @@
+// ==============================================
+// Linux native system interaction layer and constant
+// Interacts with kernel via syscalls
+// ==============================================
+
+#include "std/types.gof"
+#include "std/os/native/_posix/types.gof"
+
+#include "./constants.gof"
+#include "./sc_io.gof"
+#include "./sc_net.gof"
+#include "./sc_process.gof"
+
+
+pub func void sc_gettimeofday[*sc_timeval_t tv, *sc_timezone_t tz] 
+  tv tz LINUX_SYSCALL_CODE.GETTIMEOFDAY syscall2 drop 
+end

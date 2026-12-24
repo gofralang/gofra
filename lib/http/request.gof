@@ -1,3 +1,5 @@
+#include "std/net/socket.gof"
+
 // IO RX/TX buffer capacity expected
 // Must be large enough to hold the request header block of a real world client
 // (browsers send a few hundred bytes of headers, sometimes even more)

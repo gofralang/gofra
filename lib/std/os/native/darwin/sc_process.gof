@@ -1,0 +1,54 @@
+#include "std/os/native/_posix/types.gof"
+
+#include "./syscalls.gof"
+
+pub no_return func void sc_exit[int exit_code] 
+  // Terminates the current process. Must not return.
+  exit_code DARWIN_SYSCALL_CODE.EXIT syscall1 drop 
+end
+
+pub func pid_t sc_fork[] 
+  // Create a new process. Returns 0 to child, PID to parent, or -1 on error.
+  //
+  // WARNING: on Darwin (arm64) this raw system call returns the PID of the child
+  // in the child process itself (instead of 0 as POSIX requires), so a child is
+  // not able to detect that it is a child by the return value only.
+  // Use `proc_is_child` (see `std/os/process.gof`) to detect a child process.
+  //
+  // NOTE: the raw system call does not perform the bookkeeping which the libc
+  // `fork` does (TLS/stdio state of the child), so the child process must not
+  // use any libc function (e.g `printf` or `malloc`) after the fork.
+  DARWIN_SYSCALL_CODE.FORK syscall0 
+end
+
+pub func pid_t sc_getpid[] 
+  // Get PID of current process
+  DARWIN_SYSCALL_CODE.GETPID syscall0 
+end
+
+pub func pid_t sc_getppid[] 
+  // Get PID of parent process
+  DARWIN_SYSCALL_CODE.GETPPID syscall0 
+end
+
+pub func int sc_waitpid[int pid, *i32 status, int options]
+  // Waits for a child process to change its state (e.g terminated or stopped).
+  // Signature: [pid, status_ptr, options, rusage_ptr]
+  // pid: process to wait for (-1 means "any child process")
+  // status_ptr: where to place the wait status (may be NULL)
+  // options: wait options (0 for default behaviour)
+  // Returns PID of the changed child process, or a negative errno on error.
+  pid status options 0 DARWIN_SYSCALL_CODE.WAIT4 syscall4
+end
+
+pub func int sc_kill[pid_t pid, int signal]
+  // Sends a signal to a process.
+  // Returns 0 on success, or a negative errno on error.
+  pid signal DARWIN_SYSCALL_CODE.KILL syscall2
+end
+
+pub func int sc_execve[CStr pathname, sc_argvp_t argv, sc_envp_t envp] 
+  // Abort current process execution (process suicide) and reincarnation as specified executable
+  // Does not returns anything unless no errors occurred, otherwise always returns -1
+  pathname argv envp DARWIN_SYSCALL_CODE.EXECVE syscall3
+end

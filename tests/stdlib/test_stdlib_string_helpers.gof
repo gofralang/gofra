@@ -1,6 +1,7 @@
 /// Test string and character helpers from the standard library.
 
 #include "std"
+#include "std/utf8"
 
 #define TESTKIT_EXPECTED_EXIT_CODE 0
 

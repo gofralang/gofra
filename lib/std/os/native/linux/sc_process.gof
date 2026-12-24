@@ -1,0 +1,28 @@
+#include "std/os/native/_posix/types.gof"
+#include "./syscalls.gof"
+
+no_return pub func void sc_exit[int exit_code] 
+  // Terminate the current process. Must not return.
+  exit_code LINUX_SYSCALL_CODE.EXIT syscall1 drop 
+end
+
+pub func pid_t sc_fork[] 
+  // Create a new process. Returns 0 to child, PID to parent, or negative errno on error.
+  LINUX_SYSCALL_CODE.FORK syscall0 
+end
+
+pub func pid_t sc_getpid[] 
+  // Get PID of current process
+  LINUX_SYSCALL_CODE.GETPID syscall0 
+end
+
+pub func pid_t sc_getppid[] 
+  // Get PID of parent process
+  LINUX_SYSCALL_CODE.GETPPID syscall0 
+end
+
+pub func int sc_kill[int pid, int signal] 
+  // Sends a signal to a process.
+  // Returns 0 on success, or a negative errno on error.
+  pid signal LINUX_SYSCALL_CODE.KILL syscall2 
+end

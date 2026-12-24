@@ -1,0 +1,38 @@
+// Darwin (xnu) BSD syscall numbers
+//
+// Source of truth: xnu `bsd/kern/syscalls.master`
+// (https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/syscalls.master)
+
+enum DARWIN_SYSCALL_CODE
+  NOSYS         = 0
+  EXIT          = 1
+  FORK          = 2
+  READ          = 3
+  WRITE         = 4
+  OPEN          = 5
+  CLOSE         = 6
+  WAIT4         = 7
+  LINK          = 9
+  UNLINK        = 10
+  GETPID        = 20
+  ACCEPT        = 30
+  KILL          = 37
+  GETPPID       = 39
+  PIPE          = 42
+  EXECVE        = 59
+  MUNMAP        = 73
+  DUP2          = 90
+  SELECT        = 93
+  SOCKET        = 97
+  CONNECT       = 98
+  BIND          = 104
+  SETSOCKOPT    = 105
+  LISTEN        = 106
+  GETTIMEOFDAY  = 116
+  GETSOCKOPT    = 118
+  SHUTDOWN      = 134
+  MKDIR         = 136
+  MMAP          = 197
+  LSEEK         = 199
+  POLL          = 230
+end

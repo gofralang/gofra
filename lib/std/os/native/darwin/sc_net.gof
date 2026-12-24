@@ -1,0 +1,39 @@
+#include "std/os/native/_posix/types.gof"
+
+#include "./syscalls.gof"
+
+pub func int sc_accept[fd_t socket, *sockaddr_in address, *int address_len] 
+  // Accept pending connections on given socket and return client socket
+  socket address address_len DARWIN_SYSCALL_CODE.ACCEPT syscall3
+end
+
+pub func fd_t sc_socket[int domain, int type_, int protocol] 
+  // Creates a socket FD
+  domain type_ protocol DARWIN_SYSCALL_CODE.SOCKET syscall3 
+end
+
+pub func int sc_bind[fd_t socket, *sockaddr_in address, int address_len] 
+  // Bind given socket to given address
+  socket address address_len DARWIN_SYSCALL_CODE.BIND syscall3 
+end
+
+pub func int sc_connect[fd_t socket, *sockaddr_in address, int address_len] 
+  // Connects a socket to the given address
+  socket address address_len DARWIN_SYSCALL_CODE.CONNECT syscall3 
+end
+
+pub func int sc_listen[fd_t socket, int backlog] 
+  // Listen to an socket with specified backlog
+  socket backlog DARWIN_SYSCALL_CODE.LISTEN syscall2 
+end
+
+pub func int sc_shutdown[fd_t fd, int how]
+  // Gracefully shutdown a socket connection.
+  // Discards the not-yet-read data and sends a FIN to the peer, so the connection
+  // is closed cleanly (a plain close of a socket with pending data sends a RST).
+  fd how DARWIN_SYSCALL_CODE.SHUTDOWN syscall2
+end
+
+pub func int sc_setsockopt[fd_t fd, int level, int optname, *void optval, int optlen]
+  fd level optname optval optlen DARWIN_SYSCALL_CODE.SETSOCKOPT syscall5
+end

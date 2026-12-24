@@ -1,6 +1,10 @@
 // ==============================================
 // Operating system interactions wrapper
-// TODO: Probably would be cool and more user friendly if including something like `file` will include `file.gof` if there is no variants for module include
 // ==============================================
 
-#include "general.gof"
+#include "./general.gof"
+#include "./errno.gof"
+#include "./io.gof"
+#include "./network.gof"
+#include "./process.gof"
+

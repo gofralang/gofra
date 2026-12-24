@@ -1,0 +1,30 @@
+#include "std/math.gof"
+
+enum DARWIN_ERRNO
+  EPERM = 1
+  ENOENT = 2
+  ESRCH = 3
+  EINTR = 4
+  EIO = 5
+  EBADF = 9
+  EFAULT = 14
+  EADDRNOTAVAIL = 49
+  EADDRINUSE = 48
+end
+
+
+pub func *string darwin_strerror[int errno]
+    &errno errno call abs !<
+
+    errno DARWIN_ERRNO.EADDRNOTAVAIL == if "Can't assign requested address" return end
+    errno DARWIN_ERRNO.EADDRINUSE == if "Address already in use" return end
+    errno DARWIN_ERRNO.EPERM == if "Operation not permitted" return end
+    errno DARWIN_ERRNO.ENOENT == if "No such file or directory" return end
+    errno DARWIN_ERRNO.ESRCH == if "No such process" return end
+    errno DARWIN_ERRNO.EFAULT == if "Bad address" return end
+    errno DARWIN_ERRNO.EINTR == if "Interrupted system call" return end
+    errno DARWIN_ERRNO.EIO == if "Input/output error" return end
+    errno DARWIN_ERRNO.EBADF == if "Bad file descriptor" return end
+
+    "Unknown error" return
+end

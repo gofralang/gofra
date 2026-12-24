@@ -1,0 +1,80 @@
+#include "std/os/native/_posix/types.gof"
+
+#include "./syscalls.gof"
+
+pub func int sc_read[fd_t fd, CStr buf, int count] 
+  // Read given amount of bytes from given file descriptor
+  // Returns number of bytes read, 0 on EOF or -1 on error.
+  fd buf count DARWIN_SYSCALL_CODE.READ syscall3 
+end
+
+pub func int sc_write[fd_t fd, CStr buf, int count] 
+  // Write to a file descriptor specified data.
+  // Returns number of bytes written or -1 on error.
+  fd buf count DARWIN_SYSCALL_CODE.WRITE syscall3 
+end
+
+pub func fd_t sc_open[CStr path, int flags, int mode] 
+  // Open a file descriptor.
+  // Returns file descriptor or -1 on error.
+  path flags mode DARWIN_SYSCALL_CODE.OPEN syscall3
+end
+
+pub func int sc_close[fd_t fd] 
+  // Close file descriptor.
+  fd DARWIN_SYSCALL_CODE.CLOSE syscall1 
+end
+
+pub func int sc_select[int nfds, *fd_t[] readfds, *fd_t[] writefds, *fd_t[] exceptfds, *sc_timeval_t timeout]
+  // Await given descriptors to be ready
+  nfds readfds writefds exceptfds timeout DARWIN_SYSCALL_CODE.SELECT syscall5 
+end
+
+pub func int sc_lseek[fd_t fd, int offset, int whence]
+  // Reposition read/write file offset
+  fd offset whence DARWIN_SYSCALL_CODE.LSEEK syscall3
+end
+
+pub func fd_t sc_dup2[fd_t old_fd, fd_t new_fd]
+  // Duplicates a file descriptor.
+  // Makes `new_fd` refer to the same object as `old_fd`.
+  // Returns `new_fd` on success, or a negative errno on error.
+  old_fd new_fd DARWIN_SYSCALL_CODE.DUP2 syscall2
+end
+
+// Create a pipe (a unidirectional data channel).
+// Returns 0 on success, or a negative errno on error.
+// The `pipe` system call returns its two file descriptors in REG0/REG1 registers 
+//instead of writing them into the passed-in array. The `syscall1` intrinsic only returns one value!
+// TODO (@kirillzhosul): refactor that leaked abstraction:
+// I wish we introduce internal `syscall` wrapper beside syscall keyword
+#ifdef ARCH_ARM64
+  naked pub func int sc_pipe[*i32[] fds]
+      inline_raw_asm "mov x9, x0"
+      inline_raw_asm "mov x16, #42"
+      inline_raw_asm "mov x17, #2"
+      inline_raw_asm "svc #0x80"
+      inline_raw_asm "b.cs 1f"
+      inline_raw_asm "stp w0, w1, [x9]"
+      inline_raw_asm "mov x0, #0"
+      inline_raw_asm "b 2f"
+      inline_raw_asm "1:"
+      inline_raw_asm "cneg x0, x0, cs"
+      inline_raw_asm "2:"
+      inline_raw_asm "ret"
+  end
+#elifdef ARCH_AMD64
+  naked pub func int sc_pipe[*fd_t[] fds]
+      inline_raw_asm "movq $42, %rax"
+      inline_raw_asm "orq $0x2000000, %rax"
+      inline_raw_asm "syscall"
+      inline_raw_asm "movl %edx, 4(%rdi)"
+      inline_raw_asm "movl %eax, (%rdi)"
+      inline_raw_asm "xorl %eax, %eax"
+      inline_raw_asm "retq"
+  end
+#else
+  pub func int sc_pipe[*fd_t[] fds]
+      fds DARWIN_SYSCALL_CODE.PIPE syscall1
+  end
+#endif

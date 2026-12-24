@@ -1,0 +1,24 @@
+// ==============================================
+// Darwin native system interaction layer and constant
+// Must work on any Darwin kernel
+// Interacts with kernel via system/supervisor calls
+// ==============================================
+
+#include "std/types.gof"
+#include "std/os/native/_posix/types.gof"
+
+#include "./syscalls.gof"
+#include "./constants.gof"
+#include "./errno.gof"
+
+#include "./sc_io.gof"
+#include "./sc_mem.gof"
+#include "./sc_net.gof"
+#include "./sc_process.gof"
+
+pub func void sc_gettimeofday[*sc_timeval_t tv, *sc_timezone_t tz] 
+  // Get current time of day
+  // Notice that timezone usage is discouraged so pass NULL always
+  tv tz DARWIN_SYSCALL_CODE.GETTIMEOFDAY 
+  syscall2 drop 
+end

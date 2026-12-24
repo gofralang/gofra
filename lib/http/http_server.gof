@@ -4,7 +4,7 @@
 // ==============================================
 
 #include "std/types"
-#include "std/os/error"
+#include "std/os/errno"
 #include "std/net"
 #include "std/memory/static_heap"
 #include "std/io"

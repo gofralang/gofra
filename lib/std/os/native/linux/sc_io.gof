@@ -1,0 +1,43 @@
+#include "std/os/native/_posix/types.gof"
+#include "./syscalls.gof"
+
+pub func int sc_read[fd_t fd, CStr buf, int count] 
+  // Read file descriptor.
+  // Returns number of bytes read, 0 on EOF, or -1 on error.
+  fd buf count LINUX_SYSCALL_CODE.READ syscall3 
+end
+
+pub func int sc_write[fd_t fd, CStr buf, int count] 
+  // Write to a descriptor.
+  // Returns number of bytes written, or -1 on error.
+  fd buf count LINUX_SYSCALL_CODE.WRITE syscall3 
+end
+
+pub func fd_t sc_open[CStr path, int flags, int mode] 
+  // Open a file.
+  // Returns file descriptor, or -1 on error.
+  path flags mode LINUX_SYSCALL_CODE.OPEN syscall3 
+end
+
+pub func int sc_close[fd_t fd] 
+  // Close a file descriptor.
+  fd LINUX_SYSCALL_CODE.CLOSE syscall1 
+end
+
+pub func int sc_waitpid[int pid, *i32 status, int options]
+  // Wait for a child process to change its state (e.g terminated or stopped).
+  // Returns PID of the changed child process, or a negative errno on error.
+  pid status options 0 LINUX_SYSCALL_CODE.WAIT4 syscall4
+end
+
+// Creates a pipe (a unidirectional data channel).
+// Returns 0 on success, or a negative errno on error.
+pub func int sc_pipe[*fd_t[] fds] 
+  fds LINUX_SYSCALL_CODE.PIPE syscall1 
+end
+
+pub func fd_t sc_dup2[int old_fd, int new_fd]
+  // Duplicate a file descriptor.
+  // Returns `new_fd` on success, or a negative errno on error.
+  old_fd new_fd LINUX_SYSCALL_CODE.DUP2 syscall2
+end

@@ -7,6 +7,7 @@
 // TODO: Check that this layer actually working
 // TODO: Add input, network functions as in POSIX
 #include "std/types.gof"
+#include "./constants.gof"
 
 // Windows API sometimes requires something name _LP_RESERVED
 // This is mostly will be not required by user-end code

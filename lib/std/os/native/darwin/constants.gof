@@ -1,0 +1,40 @@
+#include "std/os/native/_posix/constants.gof"
+
+// File access mode flags
+#define O_RDONLY   0x0000  // Open for reading only
+#define O_WRONLY   0x0001  // Open for writing only
+#define O_RDWR     0x0002  // Open for reading and writing
+#define O_CREAT    0x0200  // Create the file if it does not exist
+#define O_TRUNC    0x0400  // Truncate the file to zero length
+#define O_APPEND   0x0008  // Append writes at the end of the file
+#define O_EXCL     0x0800  // Fail if the file already exists
+
+// Memory protection flags (mmap)
+#define PROT_READ  0x0001
+#define PROT_WRITE 0x0002
+
+// Memory flags (mmap) 
+#define MAP_SHARED  0x0001
+#define MAP_PRIVATE 0x0002
+#define MAP_ANONYMOUS 0x1000
+
+// Address family
+#define AF_UNSPEC  0
+#define AF_UNIX    1
+#define AF_INET    2
+#define AF_INET6   30
+#define AF_NETBIOS 33
+
+// Socket option flags
+#define SO_DEBUG        0x0001
+#define SO_ACCEPTCONN   0x0002
+#define SO_REUSEADDR    0x0004
+#define SO_KEEPALIVE    0x0008
+#define SO_REUSEPORT    0x0200
+
+// Other
+#define SOMAXCONN  128   
+#define SOL_SOCKET 0xFFFF
+
+// Line separator
+#define OS_LINESEP "\n"

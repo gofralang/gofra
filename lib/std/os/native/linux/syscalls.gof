@@ -1,0 +1,17 @@
+enum LINUX_SYSCALL_CODE
+    READ         = 0
+    WRITE        = 1
+    OPEN         = 2
+    CLOSE        = 3
+    CONNECT      = 42
+    PIPE         = 22
+    DUP2         = 33
+    GETPID       = 39
+    FORK         = 57
+    EXIT         = 60
+    WAIT4        = 61
+    KILL         = 62
+    GETTIMEOFDAY = 96
+    SHUTDOWN     = 48
+    GETPPID      = 110
+end

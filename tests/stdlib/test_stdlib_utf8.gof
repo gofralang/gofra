@@ -1,0 +1,35 @@
+/// Test UTF-8 encode/decode helpers.
+
+#include "std"
+#include "std/utf8"
+
+#define TESTKIT_EXPECTED_EXIT_CODE 0
+
+var failures int;
+
+func void check[int codepoint, int expected_len]
+    var buf char[4];
+    var written int;
+    &written codepoint &buf 4 call utf8_encode !<
+    written expected_len != if
+        &failures failures 1 + !<
+    end
+
+    var decoded int;
+    &decoded &buf written 0 call utf8_decode !<
+    decoded codepoint != if
+        &failures failures 1 + !<
+    end
+end
+
+func int main[]
+    65 1 call check        // A
+    169 2 call check       // ©
+    8364 3 call check      // €
+    128512 4 call check    // 😀
+
+    "привет" call utf8_codepoints_len 6 != if
+        &failures failures 1 + !<
+    end
+    failures return
+end

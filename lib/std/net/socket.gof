@@ -2,6 +2,7 @@
 #include "std/memory/static_heap.gof"
 #include "std/os/network.gof"
 #include "std/net/address.gof"
+#include "std/os/io.gof"
 
 // Network socket
 // wrapper around OS socket system
@@ -217,7 +218,7 @@ pub func int net_read_socket[*NetSocket socket, CStr buffer, int buffer_len]
         socket.fd
         buffer
         buffer_len
-    call os_read !<
+    call read_fd_cstr !<
 
     bytes_read return
 end
@@ -234,7 +235,7 @@ end
 // which the peer reports as a dropped connection.
 pub func int net_close_socket[*NetSocket socket]
     socket call net_shutdown_socket drop
-    socket.fd call os_close_socket
+    socket.fd call close_fd
     socket sizeof NetSocket STD_NET_SOCKET_DEALLOCATOR
     socket.addr typecast int 0 != if
         socket.addr sizeof NetSocket STD_NET_SOCKET_DEALLOCATOR
