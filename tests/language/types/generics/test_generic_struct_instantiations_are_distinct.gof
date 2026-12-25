@@ -1,0 +1,24 @@
+/// Test that distinct instantiations of the same generic struct are distinct
+/// types: passing `Pair{T = *int}` where `Pair{T = int}` is expected must be
+/// rejected at compile time.
+/// Regression (soundness): all instantiations shared one mangled name and were
+/// compared by name+order+size only, so a pointer-typed field was silently
+/// accepted as an integer-typed one (type confusion at runtime).
+
+#define TESTKIT_EXPECT_COMPILE_ERROR "parameter-type-mismatch"
+
+struct Pair{T}
+    a T
+end
+
+func int use_int_pair[Pair{T = int} p]
+    p.a return
+end
+
+func int main[]
+    var p Pair{T = *int};
+    var v int = 42;
+    &p.a &v !<
+    p call use_int_pair drop
+    0 return
+end

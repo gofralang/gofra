@@ -206,5 +206,14 @@ def get_generic_type_parameters(
                 tp.update(get_generic_type_parameters(f))
             return tp
 
+        case GenericFunctionType():
+            tp = set()
+            if isinstance(t.return_value, GenericParametrizedType):
+                tp.update(get_generic_type_parameters(t.return_value))
+            for p in t.parameters:
+                if isinstance(p, GenericParametrizedType):
+                    tp.update(get_generic_type_parameters(p))
+            return tp
+
         case _:
             return set()

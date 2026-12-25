@@ -1,0 +1,18 @@
+/// Test that a generic function type alias can be instantiated and used
+/// as a function pointer type.
+/// Regression: `get_generic_type_parameters` missed the `GenericFunctionType`
+/// case, so any instantiation failed with "expects 0 type parameter(s)".
+
+#define TESTKIT_EXPECTED_EXIT_CODE 42
+
+type F{T} func T _[]
+
+func int answer[]
+    42 return
+end
+
+func int main[]
+    var f F{T = int};
+    &f pointer_of_proc answer !<
+    call f return
+end
