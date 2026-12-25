@@ -1,0 +1,29 @@
+#define TESTKIT_EXPECTED_EXIT_CODE 0
+
+func int test_add_i16[]
+    var a i16 = 1000
+    var b i16 = 2000
+    a b + 3000 != if 1 return end
+    0 return
+end
+
+func int test_add_i32[]
+    var a i32 = 100000
+    var b i32 = 200000
+    a b + 300000 != if 1 return end
+    0 return
+end
+
+func int test_add_i64[]
+    var a i64 = 1000000000
+    var b i64 = 2000000000
+    a b + 3000000000 != if 1 return end
+    0 return
+end
+
+func int main[]
+    call test_add_i16 0 != if 1 return end
+    call test_add_i32 0 != if 2 return end
+    call test_add_i64 0 != if 3 return end
+    0 return
+end

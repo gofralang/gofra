@@ -1,0 +1,36 @@
+/// Test that using `for-in` expression works
+
+#define TESTKIT_EXPECTED_EXIT_CODE 200
+
+#define XS [10, 20, 20, 50]
+
+var xs_global = XS;
+
+func int test_for_in_sum_global[]
+  var sum = 0;
+
+  for x in xs_global do
+      &sum x ?> sum + !<
+  end
+
+  sum return
+end
+
+func int test_for_in_sum_stack[]
+  var sum = 0;
+  var xs_stack = XS;
+  
+  for x in xs_stack do
+      &sum x ?> sum + !<
+  end
+
+  sum return
+end
+
+func int main[]
+  call test_for_in_sum_global
+  call test_for_in_sum_stack
+
+
+  + return
+end
