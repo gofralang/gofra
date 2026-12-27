@@ -56,8 +56,6 @@ class Keyword(Enum):
     OFFSET_OF = auto()
     SIZEOF = auto()
 
-    SYSCALL = auto()
-
     COPY = auto()
     DROP = auto()
     SWAP = auto()
@@ -136,13 +134,6 @@ WORD_TO_KEYWORD: dict[str, Keyword | PreprocessorKeyword] = {
     "packed": Keyword.ATTR_STRUCT_PACKED,
     "reorder": Keyword.ATTR_STRUCT_REORDER,
     "copy": Keyword.COPY,
-    "syscall0": Keyword.SYSCALL,
-    "syscall1": Keyword.SYSCALL,
-    "syscall2": Keyword.SYSCALL,
-    "syscall3": Keyword.SYSCALL,
-    "syscall4": Keyword.SYSCALL,
-    "syscall5": Keyword.SYSCALL,
-    "syscall6": Keyword.SYSCALL,
     "drop": Keyword.DROP,
     "swap": Keyword.SWAP,
     **WORD_TO_PREPROCESSOR_KEYWORD,

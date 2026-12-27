@@ -6,9 +6,6 @@ from typing import IO, TYPE_CHECKING, assert_never, override
 
 from libgofra.codegen.abi import AMD64ABI
 from libgofra.codegen.abi.getter import get_amd64_abi
-from libgofra.codegen.backends.amd64.executable_entry_point import (
-    amd64_program_entry_point,
-)
 from libgofra.codegen.backends.amd64.registers import R10, RAX, RBX
 from libgofra.codegen.backends.base import CodeGeneratorBackend
 from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
@@ -33,7 +30,6 @@ from .assembly import (
     evaluate_conditional_block_on_stack_with_jump,
     function_call,
     function_call_from_pointer,
-    ipc_syscall_linux,
     load_memory_from_stack_arguments,
     perform_operation_onto_stack,
     pop_cells_from_stack_into_registers,
@@ -89,13 +85,6 @@ class AMD64CodegenBackend(CodeGeneratorBackend[AMD64ABI]):
         """AMD64 code generation backend."""
         self.context.section(SectionType.INSTRUCTIONS)
         amd64_executable_functions(self.context, self.module)
-        if self.module.entry_point_ref:
-            amd64_program_entry_point(
-                self.context,
-                entry_point=self.module.entry_point_ref,
-                target=self.target,
-                system_entry_point_name=self.context.config.system_entry_point_name,
-            )
         amd64_data_section(self.context, self.module)
 
     @override
@@ -307,17 +296,6 @@ def amd64_operator_instructions(
                 operation=operator.type,
                 is_fp=bool(_tc is not None and getattr(_tc, "is_fp", False)),
                 is_f32=bool(_tc is not None and isinstance(_tc, F32Type)),
-            )
-        case OperatorType.SYSCALL:
-            if context.target.operating_system == "Windows":
-                msg = "Usage of syscalls is discouraged on Windows, use WINAPI"
-                raise ValueError(msg)
-            assert isinstance(operator.operand, int)
-            ipc_syscall_linux(
-                context,
-                arguments_count=operator.operand,
-                store_retval_onto_stack=True,
-                injected_args=[],
             )
         case OperatorType.MEMORY_VARIABLE_READ:
             assert operator.tc_meta

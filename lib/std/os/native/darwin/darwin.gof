@@ -19,6 +19,6 @@
 pub func void sc_gettimeofday[*sc_timeval_t tv, *sc_timezone_t tz]
     // Get current time of day
     // Notice that timezone usage is discouraged so pass NULL always
-    tv tz DARWIN_SYSCALL_CODE.GETTIMEOFDAY
-    syscall2 drop
+    tv typecast int tz typecast int DARWIN_SYSCALL_CODE.GETTIMEOFDAY
+    call __syscall2 drop
 end

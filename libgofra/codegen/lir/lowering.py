@@ -212,9 +212,7 @@ def _lower_block(
         # prologue, so mirror them as virtual placeholders to keep the lowering
         # stack bookkeeping balanced.
         stack.extend(
-            builder.vreg()
-            for parameter in function.parameters
-            if parameter.name == "_"
+            builder.vreg() for parameter in function.parameters if parameter.name == "_"
         )
 
     lir_block = LIRBlock(id=block.id, is_reachable=block.is_reachable)
@@ -372,17 +370,6 @@ def _lower_operator(  # noqa: PLR0913
 
         case OperatorType.STATIC_TYPE_CAST:
             _lower_typecast(b, stack, op)
-        case OperatorType.SYSCALL:
-            assert isinstance(op.operand, int)
-            argc = op.operand
-            # Stack top-to-bottom in HIR: number, argN-1, ..., arg0
-            number = stack.pop()
-            args = [stack.pop() for _ in range(argc)][
-                ::-1
-            ]  # reverse -> arg0, arg1, ...
-            retval = b.vreg()
-            b.syscall(number=number, args=args, dst=retval, arg_count=argc)
-            stack.append(retval)
         case OperatorType.MEMORY_VARIABLE_READ:
             assert isinstance(op.tc_meta, Type)
             type = op.tc_meta  # noqa: A001

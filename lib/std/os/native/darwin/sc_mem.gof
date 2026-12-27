@@ -5,10 +5,10 @@
 pub func *void sc_mmap[int address, int size, int prot, int flags, fd_t fd, int offset]
     // Map memory (allocate it)
     address size prot flags fd offset DARWIN_SYSCALL_CODE.MMAP
-    syscall6 typecast *void
+    call __syscall6 typecast *void
 end
 
 pub func int sc_munmap[*void addr, int length]
     // Unmap memory (deallocate it)
-    addr length DARWIN_SYSCALL_CODE.MUNMAP syscall2
+    addr typecast int length DARWIN_SYSCALL_CODE.MUNMAP call __syscall2
 end

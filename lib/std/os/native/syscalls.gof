@@ -1,0 +1,117 @@
+/// Platform-dependent low-level layer for system calls (supervisor calls).
+/// Supports x86-64 and ARM64 on Unix-like systems.
+///
+/// Windows is not supported: its system call numbers are not a stable
+/// interface and change between builds. Use the system libraries instead.
+
+// TODO(@kirillzhosul): Improve raw assembly clobbering / operand support
+// TODO(@kirillzhosul): Validate error codes
+#ifdef ARCH_ARM64 #ifdef OS_DARWIN
+
+pub naked func int __syscall0[int number]
+    inline_raw_asm "mov x16, x0"
+    inline_raw_asm "svc #0x80"
+    inline_raw_asm "cneg x0, x0, cs"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall1[int arg0, int number]
+    inline_raw_asm "mov x16, x1"
+    inline_raw_asm "svc #0x80"
+    inline_raw_asm "cneg x0, x0, cs"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall2[int arg0, int arg1, int number]
+    inline_raw_asm "mov x16, x2"
+    inline_raw_asm "svc #0x80"
+    inline_raw_asm "cneg x0, x0, cs"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall3[int arg0, int arg1, int arg2, int number]
+    inline_raw_asm "mov x16, x3"
+    inline_raw_asm "svc #0x80"
+    inline_raw_asm "cneg x0, x0, cs"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall4[int arg0, int arg1, int arg2, int arg3, int number]
+    inline_raw_asm "mov x16, x4"
+    inline_raw_asm "svc #0x80"
+    inline_raw_asm "cneg x0, x0, cs"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall5[int arg0, int arg1, int arg2, int arg3, int arg4, int number]
+    inline_raw_asm "mov x16, x5"
+    inline_raw_asm "svc #0x80"
+    inline_raw_asm "cneg x0, x0, cs"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall6[int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int number]
+    inline_raw_asm "mov x16, x6"
+    inline_raw_asm "svc #0x80"
+    inline_raw_asm "cneg x0, x0, cs"
+    inline_raw_asm "ret"
+end
+
+#endif #endif // ARCH_ARM64, OS_DARWIN
+
+#ifdef ARCH_AMD64 #ifdef OS_DARWIN
+
+pub naked func int __syscall0[int number]
+    inline_raw_asm "movq %rdi, %rax"
+    inline_raw_asm "orq $0x2000000, %rax"
+    inline_raw_asm "syscall"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall1[int arg0, int number]
+    inline_raw_asm "movq %rsi, %rax"
+    inline_raw_asm "orq $0x2000000, %rax"
+    inline_raw_asm "syscall"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall2[int arg0, int arg1, int number]
+    inline_raw_asm "movq %rdx, %rax"
+    inline_raw_asm "orq $0x2000000, %rax"
+    inline_raw_asm "syscall"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall3[int arg0, int arg1, int arg2, int number]
+    inline_raw_asm "movq %rcx, %rax"
+    inline_raw_asm "orq $0x2000000, %rax"
+    inline_raw_asm "syscall"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall4[int arg0, int arg1, int arg2, int arg3, int number]
+    inline_raw_asm "movq %r8, %rax"
+    inline_raw_asm "movq %rcx, %r10"
+    inline_raw_asm "orq $0x2000000, %rax"
+    inline_raw_asm "syscall"
+    inline_raw_asm "ret"
+end
+
+pub naked func int __syscall5[int arg0, int arg1, int arg2, int arg3, int arg4, int number]
+    inline_raw_asm "movq %r9, %rax"
+    inline_raw_asm "movq %rcx, %r10"
+    inline_raw_asm "orq $0x2000000, %rax"
+    inline_raw_asm "syscall"
+    inline_raw_asm "ret"
+end
+
+
+pub naked func int __syscall6[int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int number]
+    inline_raw_asm "movq 8(%rsp), %rax"
+    inline_raw_asm "movq %rcx, %r10"
+    inline_raw_asm "orq $0x2000000, %rax"
+    inline_raw_asm "syscall"
+    inline_raw_asm "ret"
+end
+
+#endif #endif// ARCH_AMD64, OS_DARWIN

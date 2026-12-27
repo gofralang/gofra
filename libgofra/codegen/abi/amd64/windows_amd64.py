@@ -25,9 +25,6 @@ class WindowsAMD64ABI(AMD64ABI):
 
     retval_fp_register: AMD64Register = XMM0
 
-    syscall_arguments_registers: Sequence[AMD64Register] = (RCX, RDX, R8, R9)
-
-    syscall_number_register: AMD64Register = RAX
     retval_primitive_register: AMD64Register = RAX
     retval_composite_register: AMD64Register = RDX
     retval_indirect_pointer_register: AMD64Register = RCX  # noqa: vulture

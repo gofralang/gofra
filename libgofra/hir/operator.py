@@ -74,10 +74,6 @@ class OperatorType(Enum):
     CONDITIONAL_ELSE = auto()
     CONDITIONAL_END = auto()
 
-    # System calls for architectures and operating system which supports them
-    # Has number of the arguments as operand
-    SYSCALL = auto()
-
     # On-stack operations
     # TODO(@kirillzhosul): Proper inference of operand size (e.g stack with [A:8B, A:8B, B:8BIT] is meant to deal with A, B or only most significant bytes?)
     STACK_COPY = auto()

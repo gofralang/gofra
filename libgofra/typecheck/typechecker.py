@@ -953,22 +953,6 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
         case OperatorType.STACK_DROP:
             scope.raise_for_enough_arguments(operator, 1)
             scope.consume_n_arguments(1)
-        case OperatorType.SYSCALL:
-            args_count = operator.operand
-            assert isinstance(args_count, int)
-
-            argument_types = (
-                (
-                    IntegerType,
-                    PointerType,
-                )
-                for _ in range(args_count + 1)
-            )
-            scope.raise_for_operator_arguments(
-                operator,
-                *argument_types,
-            )
-            scope.push_types(I64Type())
         case OperatorType.STACK_SWAP:
             scope.raise_for_enough_arguments(operator, required_args=2)
             b, a = (

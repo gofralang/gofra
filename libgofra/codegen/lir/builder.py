@@ -44,7 +44,6 @@ from .types import (
     Shr,
     Store,
     Sub,
-    Syscall,
     Xor,
 )
 
@@ -258,22 +257,6 @@ class LIRBuilder:
         self.emit(Ret(val=retval))
 
     # --- Misc ---
-
-    def syscall(
-        self,
-        *,
-        number: VReg,
-        args: list[VReg],
-        dst: VReg,
-        arg_count: int,
-    ) -> None:
-        self.emit(
-            Syscall(
-                dst=dst,
-                args=(number, *args),
-                arg_count=arg_count,
-            ),
-        )
 
     def breakpoint(self, imm: int = 0xDEAD) -> None:
         self.emit(Breakpoint(code=imm))

@@ -2,7 +2,7 @@
 
 The pass is intentionally conservative:
 
-- only leaf functions (no calls/syscalls/raw asm) are handled, so ABI argument
+- only leaf functions (no calls/raw asm) are handled, so ABI argument
   registers are never clobbered;
 - only read-only parameters are promoted;
 - a parameter is promoted only when its frame slot is accessed exclusively via
@@ -29,7 +29,6 @@ from libgofra.codegen.lir.types import (
     MovFrameAddr,
     RawAsm,
     Store,
-    Syscall,
     instr_uses,
 )
 from libgofra.codegen.registers import RegisterClass
@@ -59,7 +58,7 @@ def promote_leaf_parameters(
 
     for block in blocks:
         for ins in block.instructions:
-            if isinstance(ins, (Call, CallIndirect, Syscall, RawAsm)):
+            if isinstance(ins, (Call, CallIndirect, RawAsm)):
                 return result
 
     offsets = build_local_variables_frame_offsets(function.variables).offsets

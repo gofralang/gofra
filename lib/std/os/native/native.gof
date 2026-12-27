@@ -1,4 +1,6 @@
 // OS-dependant native abstraction layer
-#ifdef OS_DARWIN   #include "std/os/native/darwin"  #endif
-#ifdef OS_WINDOWS  #include "std/os/native/windows" #endif
-#ifdef OS_LINUX    #include "std/os/native/linux"   #endif
+#include "./syscalls.gof"
+
+#ifdef OS_DARWIN   #include "./darwin"  #endif
+#ifdef OS_WINDOWS  #include "./windows" #endif
+#ifdef OS_LINUX    #include "./linux"   #endif

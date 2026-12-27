@@ -24,23 +24,6 @@ class AMD64Register(Register):
                 raise ValueError
 
 
-####
-# Bare AMD64 related
-####
-
-
-# Registers specification for AMD64
-# Skips some of registers due to currently being unused
-
-####
-# Linux related
-####
-
-# Epilogue
-AMD64_LINUX_EPILOGUE_EXIT_CODE = 0
-AMD64_LINUX_EPILOGUE_EXIT_SYSCALL_NUMBER = 60
-
-
 GP, FP = RegisterClass.GP, RegisterClass.FP
 RAX = AMD64Register(GP, 0, 64)
 RCX = AMD64Register(GP, 1, 64)

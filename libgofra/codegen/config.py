@@ -28,10 +28,6 @@ class CodegenConfig:
     # None: use target default
     align_functions_bytes: int | None = field(default=None)
 
-    # If module specifies an entry point ref
-    # define system one with this name
-    system_entry_point_name: str = field(default="_start")
-
     # If specified, and function does not require proper frame (e.g is leaf) - omit setup
     # False means even if frame pointer is unused - do setup
     omit_unused_frame_pointers: bool = field(default=False)

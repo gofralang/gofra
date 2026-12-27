@@ -12,5 +12,5 @@
 #include "./sc_process.gof"
 
 pub func void sc_gettimeofday[*sc_timeval_t tv, *sc_timezone_t tz]
-    tv tz LINUX_SYSCALL_CODE.GETTIMEOFDAY syscall2 drop
+    tv typecast int tz typecast int LINUX_SYSCALL_CODE.GETTIMEOFDAY call __syscall2 drop
 end

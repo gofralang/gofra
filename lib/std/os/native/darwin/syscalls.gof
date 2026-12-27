@@ -3,6 +3,8 @@
 // Source of truth: xnu `bsd/kern/syscalls.master`
 // (https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/syscalls.master)
 
+#include "std/os/native/syscalls.gof"
+
 enum DARWIN_SYSCALL_CODE
     NOSYS        = 0
     EXIT         = 1

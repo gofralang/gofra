@@ -101,54 +101,6 @@ def push_static_address_onto_stack(
     push_register_onto_stack(context, register=RAX)
 
 
-def ipc_syscall_linux(
-    context: AMD64CodegenContext,
-    *,
-    arguments_count: int,
-    store_retval_onto_stack: bool,
-    injected_args: list[int | None] | None,
-) -> None:
-    """Call system (syscall) and apply IPC ABI convention to arguments."""
-    assert not injected_args or len(injected_args) == arguments_count + 1
-    assert context.target.operating_system != "Windows", (
-        "Windows Syscall usage is discouraged"
-    )
-
-    if not injected_args:
-        injected_args = [None for _ in range(arguments_count + 1)]
-
-    abi = context.abi
-    registers_to_load = (
-        abi.syscall_number_register,
-        *abi.syscall_arguments_registers[:arguments_count][::-1],
-    )
-
-    for injected_argument, register in zip(
-        injected_args,
-        registers_to_load,
-        strict=False,
-    ):
-        if injected_argument is not None:
-            # Register injected and inferred from stack
-            store_integer_into_register(
-                context,
-                register=register,
-                value=injected_argument,
-            )
-            continue
-        pop_cells_from_stack_into_registers(context, register)
-
-    if context.target.operating_system == "Darwin":
-        # TODO: BSD/MACH kernel weirdness, must be implemented not in compiler itself?
-        context.write("orq $0x2000000, %rax")
-
-    context.write("syscall")
-
-    if store_retval_onto_stack:
-        # Mostly related to optimizations above if we dont want to store result
-        push_register_onto_stack(context, abi.retval_primitive_register)
-
-
 def amd64_abi_argument_target_registers(
     context: AMD64CodegenContext,
     parameters: Sequence[Type],

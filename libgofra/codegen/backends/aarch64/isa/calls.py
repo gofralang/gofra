@@ -1,4 +1,4 @@
-"""AArch64 call, syscall and argument setup helpers."""
+"""AArch64 call and argument setup helpers."""
 
 from collections import Counter
 
@@ -9,7 +9,6 @@ from libgofra.codegen.backends.aarch64.abi_call_convention import (
 )
 from libgofra.codegen.backends.aarch64.isa.moves import is_same_register
 from libgofra.codegen.backends.aarch64.primitive_instructions import drop_stack_slots
-from libgofra.codegen.backends.aarch64.registers import X0
 from libgofra.codegen.lir.register_allocator import RegisterAssignment
 from libgofra.codegen.lir.types import (
     Call,
@@ -20,7 +19,6 @@ from libgofra.codegen.lir.types import (
     MovImm,
     PushStack,
     RawAsm,
-    Syscall,
     instr_uses,
 )
 from libgofra.codegen.registers import VirtualRegister
@@ -111,7 +109,7 @@ def _fold_constant_argument_moves(instructions: list[LIRInstr]) -> list[LIRInstr
         if definition_index is None or use_counts[ins.src.index] != 1:
             continue
         if any(
-            isinstance(instructions[between], (Call, CallIndirect, Syscall, RawAsm))
+            isinstance(instructions[between], (Call, CallIndirect, RawAsm))
             for between in range(definition_index + 1, index)
         ):
             # The target ABI register may be clobbered by an intervening call.
@@ -155,29 +153,6 @@ def _emit_argument_setup(
         bits = 32 if param_type.size_in_bytes <= 4 else 64
         out.append(MoveToRegister(src=arg, target=target, bits=bits))
     return stack_arguments
-
-
-def emit_syscall(  # noqa: PLR0913, PLR0917
-    writer: AssemblyWriter,
-    abi: AARCH64ABI,
-    dst: VirtualRegister | None,
-    args: tuple[VirtualRegister, ...],
-    arg_count: int,
-    alloc_register: RegisterAssignment,
-) -> None:
-    assert len(args) == arg_count + 1, (
-        f"SYSCALL expects {arg_count + 1} srcs (number + args), got {len(args)}"
-    )
-    number = args[0]
-    rest = args[1:]
-    num_reg = str(abi.syscall_number_register)
-    writer.instruction("mov", f"{num_reg}, {alloc_register(number)}")
-    for arg, target in zip(rest, abi.syscall_arguments_registers, strict=False):
-        writer.instruction("mov", f"{target}, {alloc_register(arg)}")
-    writer.instruction("svc", "#0x80")
-    writer.instruction("cneg", f"{X0}, {X0}, cs")
-    if dst is not None:
-        writer.instruction("mov", f"{alloc_register(dst)}, {X0}")
 
 
 def emit_call(  # noqa: PLR0913

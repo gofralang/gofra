@@ -16,7 +16,6 @@ from libgofra.codegen.backends.aarch64.isa.arithmetic import (
 from libgofra.codegen.backends.aarch64.isa.calls import (
     emit_call,
     emit_call_indirect,
-    emit_syscall,
 )
 from libgofra.codegen.backends.aarch64.isa.casts import (
     emit_cast_extend,
@@ -86,7 +85,6 @@ from libgofra.codegen.lir.types import (
     SourceLocation,
     Store,
     Sub,
-    Syscall,
     Xor,
 )
 from libgofra.hir.function import Function
@@ -347,8 +345,6 @@ def emit_lir_instr(  # noqa: PLR0913
             emit_normalize_bool(writer, alloc_register(d), alloc_register(a))
 
         # --- Misc ---
-        case Syscall(dst=d, args=args, arg_count=argc):
-            emit_syscall(writer, abi, d, args, argc, alloc_register)
         case Breakpoint(code=code):
             assert 0 < code < 0xFFFF
             writer.instruction("brk", f"#{hex(code)}")

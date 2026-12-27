@@ -3,14 +3,6 @@ from typing import Protocol
 
 
 class ABI[T](Protocol):
-    # Register that holds number of system call
-    # e.g exit (number is 4 for linux) and this register holds 4
-    syscall_number_register: T
-
-    # Same as `arguments_64bit_registers` but for system calls
-    # As for System-V AMD64 ABI for example, system call arguments is a bit different
-    syscall_arguments_registers: Sequence[T]
-
     # Return value specification
     # 32/64 bits: if value is less or equals to 32 bits, store that in less significant bytes register
     # primitive/composite: if an return value is structure and it fits in 8-16 bytes, fit bytes above 8 initial bytes into second register (e.g 8B + 8B or 4B + 8B)

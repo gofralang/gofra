@@ -393,16 +393,6 @@ class CastNormalizeBool:
 
 
 @dataclass(frozen=True, slots=True)
-class Syscall:
-    dst: VirtualRegister | None
-    args: tuple[VirtualRegister, ...]
-    arg_count: int
-
-    def __str__(self) -> str:
-        return f"SYSCALL argc={self.arg_count} args={self.args} dst={self.dst}"
-
-
-@dataclass(frozen=True, slots=True)
 class Breakpoint:
     code: int
 
@@ -519,7 +509,6 @@ type LIRInstr = (
     | CastExtend
     | CastTruncate
     | CastNormalizeBool
-    | Syscall
     | Breakpoint
     | RawAsm
     | Comment
@@ -568,7 +557,7 @@ def instr_dst(ins: LIRInstr) -> VirtualRegister | None:
             | CastNormalizeBool(dst=d)
         ):
             return d
-        case Call(dst=d) | CallIndirect(dst=d) | Syscall(dst=d):
+        case Call(dst=d) | CallIndirect(dst=d):
             return d
         case PopStack(dst=d):
             return d
@@ -641,8 +630,6 @@ def instr_uses(ins: LIRInstr) -> tuple[VirtualRegister, ...]:
             return (t, *args)
         case Ret(val=val):
             return (val,) if val is not None else ()
-        case Syscall(args=args):
-            return args
         case PushStack(src=src) | MoveToRegister(src=src):
             return (src,)
         case PopStack():

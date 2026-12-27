@@ -1,3 +1,5 @@
+#include "std/os/native/syscalls.gof"
+
 enum LINUX_SYSCALL_CODE
     READ         = 0
     WRITE        = 1

@@ -15,7 +15,6 @@ from libgofra.codegen.lir.types import (
     LIRInstr,
     RawAsm,
     Ret,
-    Syscall,
     instr_dst,
     instr_uses,
 )
@@ -48,7 +47,7 @@ def _uses(ins: LIRInstr) -> Generator[Register]:
 
 def _is_call_like(ins: LIRInstr) -> bool:
     # Anything which may clobber caller-saved registers and the link register.
-    return isinstance(ins, (Call, CallIndirect, Syscall))
+    return isinstance(ins, (Call, CallIndirect))
 
 
 def assign_block_registers[R: Register](
@@ -101,11 +100,7 @@ def assign_block_registers[R: Register](
         cls: list(register_file.caller_saved.get(cls, ())) for cls in RegisterClass
     }
     callee_free = {
-        cls: (
-            list(register_file.callee_saved.get(cls, ()))
-            if use_callee_saved
-            else []
-        )
+        cls: (list(register_file.callee_saved.get(cls, ())) if use_callee_saved else [])
         for cls in RegisterClass
     }
     mapping: dict[int, int] = {

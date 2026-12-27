@@ -569,9 +569,6 @@ class WASM32CodegenBackend(CodeGeneratorBackend):
             case OperatorType.INLINE_RAW_ASM:
                 assert isinstance(op.operand, str)
                 yield InstructionNode(op.operand)
-            case OperatorType.SYSCALL:
-                msg = f"Syscall at {op.location} is not supported by WASM target, please use system function calls!"
-                raise ValueError(msg)
             case OperatorType.DEBUGGER_BREAKPOINT:
                 yield InstructionNode("unreachable")
             case OperatorType.COMPILE_TIME_ERROR:

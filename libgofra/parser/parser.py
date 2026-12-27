@@ -66,7 +66,6 @@ from .intrinsics.inline_assembly import parse_inline_assembly_intrinsic
 from .intrinsics.offset_of import parse_offset_of_intrinsic
 from .intrinsics.pointer_of_proc import parse_pointer_of_proc_intrinsic
 from .intrinsics.size_of import parse_size_of_intrinsic
-from .intrinsics.syscall import parse_syscall_intrinsic
 from .intrinsics.typecast import parse_typecast_intrinsic
 from .operators import IDENTIFIER_TO_OPERATOR_TYPE, OperatorType
 from .statements.control_flow import (
@@ -414,8 +413,6 @@ def _consume_keyword_token(context: ParserContext, token: Token) -> None:
             return parse_enum_definition(context)
         case Keyword.COMPILE_TIME_ERROR:
             return parse_compile_time_error_rintrinsic(context, token)
-        case Keyword.SYSCALL:
-            return parse_syscall_intrinsic(context, token)
         case Keyword.ALIGN_OF:
             return parse_align_of_intrinsic(context, token)
         case Keyword.SIZEOF:
