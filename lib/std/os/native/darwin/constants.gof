@@ -13,7 +13,7 @@
 #define PROT_READ  0x0001
 #define PROT_WRITE 0x0002
 
-// Memory flags (mmap) 
+// Memory flags (mmap)
 #define MAP_SHARED  0x0001
 #define MAP_PRIVATE 0x0002
 #define MAP_ANONYMOUS 0x1000
@@ -33,7 +33,7 @@
 #define SO_REUSEPORT    0x0200
 
 // Other
-#define SOMAXCONN  128   
+#define SOMAXCONN  128
 #define SOL_SOCKET 0xFFFF
 
 // Line separator

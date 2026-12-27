@@ -5,29 +5,28 @@
 
 #include "general.gof"
 
-
 #ifdef OS_DARWIN
-    pub func fd_t os_socket[int domain, int type_, int protocol]
-        domain type_ protocol call sc_socket 
-    end
+pub func fd_t os_socket[int domain, int type_, int protocol]
+    domain type_ protocol call sc_socket
+end
 
-    pub func int os_bind[fd_t socket, *sockaddr_in address, int address_len]   
-        socket address address_len call sc_bind
-    end
+pub func int os_bind[fd_t socket, *sockaddr_in address, int address_len]
+    socket address address_len call sc_bind
+end
 
-    pub func int os_listen[fd_t socket, int backlog]
-        socket backlog call sc_listen 
-    end
+pub func int os_listen[fd_t socket, int backlog]
+    socket backlog call sc_listen
+end
 
-    pub func int os_accept[fd_t socket, *sockaddr_in address, *int address_len] 
-        socket address address_len call sc_accept 
-    end
+pub func int os_accept[fd_t socket, *sockaddr_in address, *int address_len]
+    socket address address_len call sc_accept
+end
 
-    pub func int os_setsockopt[fd_t fd, int level, int optname, *void optval, int optlen]
-        fd level optname optval optlen sc_setsockopt return
-    end
+pub func int os_setsockopt[fd_t fd, int level, int optname, *void optval, int optlen]
+    fd level optname optval optlen sc_setsockopt return
+end
 
-    pub func int os_shutdown[fd_t fd, int how]
-        fd how call sc_shutdown
-    end
+pub func int os_shutdown[fd_t fd, int how]
+    fd how call sc_shutdown
+end
 #endif

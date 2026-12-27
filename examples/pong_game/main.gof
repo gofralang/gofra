@@ -9,7 +9,7 @@
 #include "std"
 #include "runtime"
 
-const PADDLE_WIDTH = 25
+const PADDLE_WIDTH  = 25
 const PADDLE_HEIGHT = 120
 struct Paddle
     speed int
@@ -17,23 +17,23 @@ struct Paddle
     x int y int
 end
 
-#define PADDLE_DEFAULT_SPEED 3 
-var player Paddle = Paddle {
-    speed = PADDLE_DEFAULT_SPEED,
-    score = 0,
-    x = 0, y = 0,
+#define PADDLE_DEFAULT_SPEED 3
+var player Paddle = Paddle{
+    speed         = PADDLE_DEFAULT_SPEED,
+    score         = 0,
+    x             = 0, y = 0,
 }
-var enemy Paddle = Paddle {
-    speed = PADDLE_DEFAULT_SPEED,
-    score = 0,
-    x = 0, y = 0,
+var enemy Paddle = Paddle{
+    speed        = PADDLE_DEFAULT_SPEED,
+    score        = 0,
+    x            = 0, y = 0,
 }
 #define BALL_COLOR WHITE
-const BALL_SIZE = 20
+const BALL_SIZE  = 20
 const BALL_SPEED = 3
 struct Ball
     speed_x int
-    speed_y int 
+    speed_y int
     x int y int
 end
 
@@ -81,7 +81,7 @@ func void init_game[]
 
     &player.x WINDOW_WIDTH PADDLE_WIDTH - 10 - !<
     &player.y WINDOW_HEIGHT 2 / PADDLE_HEIGHT 2 / - !<
-    
+
     &enemy.x 10 !<
     &enemy.y WINDOW_HEIGHT 2 / PADDLE_HEIGHT 2 / - !<
 
@@ -89,64 +89,64 @@ func void init_game[]
 end
 
 func void reset_ball_position[]
-    &ball.x WINDOW_WIDTH  2 / BALL_SIZE - !<
+    &ball.x WINDOW_WIDTH 2 / BALL_SIZE - !<
     &ball.y WINDOW_HEIGHT 2 / BALL_SIZE - !<
 end
 
 func void init_raylib[]
-     WINDOW_WIDTH
-     WINDOW_HEIGHT
-     WINDOW_NAME.data
+    WINDOW_WIDTH
+    WINDOW_HEIGHT
+    WINDOW_NAME.data
     call InitWindow
 
-     WINDOW_FPS
+    WINDOW_FPS
     call SetTargetFPS
 end
 
 func void draw_game[]
-     BACKGROUND_COLOR
+    BACKGROUND_COLOR
     call ClearBackground
 
-     enemy.score call int_to_cstr
-     WINDOW_WIDTH 4 / 20 -
-     20
-     FONT_SIZE 
-     WHITE
+    enemy.score call int_to_cstr
+    WINDOW_WIDTH 4 / 20 -
+    20
+    FONT_SIZE
+    WHITE
     call DrawText
 
-     player.score call int_to_cstr
-     WINDOW_WIDTH 4 / 20 - 3 *
-     20
-     FONT_SIZE 
-     WHITE
+    player.score call int_to_cstr
+    WINDOW_WIDTH 4 / 20 - 3 *
+    20
+    FONT_SIZE
+    WHITE
     call DrawText
 
-     WINDOW_WIDTH 2 / 
-     0
-     WINDOW_WIDTH 2 /
-     WINDOW_HEIGHT
-     WHITE
+    WINDOW_WIDTH 2 /
+    0
+    WINDOW_WIDTH 2 /
+    WINDOW_HEIGHT
+    WHITE
     call DrawLine
 
-     ball.x BALL_SIZE 2 / +
-     ball.y BALL_SIZE 2 / +
-     BALL_SIZE
-     BALL_SIZE
-     BALL_COLOR
+    ball.x BALL_SIZE 2 / +
+    ball.y BALL_SIZE 2 / +
+    BALL_SIZE
+    BALL_SIZE
+    BALL_COLOR
     call DrawRectangle
 
-     player.x
-     player.y
-     PADDLE_WIDTH
-     PADDLE_HEIGHT
-     WHITE
+    player.x
+    player.y
+    PADDLE_WIDTH
+    PADDLE_HEIGHT
+    WHITE
     call DrawRectangle
 
-     enemy.x
-     enemy.y
-     PADDLE_WIDTH
-     PADDLE_HEIGHT
-     WHITE
+    enemy.x
+    enemy.y
+    PADDLE_WIDTH
+    PADDLE_HEIGHT
+    WHITE
     call DrawRectangle
 end
 
@@ -182,16 +182,16 @@ func void handle_player_movement[]
     player.y 0 < if
         &player.y 0 !<
     end
-    
+
     player.y PADDLE_HEIGHT + WINDOW_HEIGHT > if
         &player.y WINDOW_HEIGHT PADDLE_HEIGHT - !<
     end
 end
 
 func void handle_ball_paddle_bounce[]
-    ball.x player.x PADDLE_WIDTH - >= 
+    ball.x player.x PADDLE_WIDTH - >=
     ball.y player.y >=
-    ball.y player.y PADDLE_HEIGHT + <= 
+    ball.y player.y PADDLE_HEIGHT + <=
     && && if
         &ball.speed_x call inverse_speed
         &ball.speed_y call inverse_speed
@@ -207,28 +207,27 @@ func void handle_ball_paddle_bounce[]
 end
 
 func void handle_ball_wall_bounce[]
-    ball.x BALL_SIZE 2 * + WINDOW_WIDTH >= if 
+    ball.x BALL_SIZE 2 * + WINDOW_WIDTH >= if
         // Bounce of right corner
         &enemy call increase_score
         &ball.speed_x call inverse_speed
     end
 
-    ball.y BALL_SIZE 2 * + WINDOW_HEIGHT >= if 
+    ball.y BALL_SIZE 2 * + WINDOW_HEIGHT >= if
         // Bounce of bottom corner
         &ball.speed_y call inverse_speed
     end
-    ball.y 0 <= if 
+    ball.y 0 <= if
         // Bounce of top corner
         &ball.speed_y call inverse_speed
     end
 
-    ball.x 0 <= if 
+    ball.x 0 <= if
         // Bounce of left corner
         &player call increase_score
         &ball.speed_x call inverse_speed
     end
 end
-
 
 func void game_loop[]
     call handle_player_movement
@@ -243,10 +242,10 @@ func void main[]
     call init_game
     call init_raylib
 
-    while call WindowShouldClose lnot do 
+    while call WindowShouldClose lnot do
         call BeginDrawing
         call game_loop
-        call EndDrawing 
+        call EndDrawing
     end
 
     call CloseWindow

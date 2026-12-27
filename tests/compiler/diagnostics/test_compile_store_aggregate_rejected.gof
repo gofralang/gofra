@@ -17,7 +17,7 @@ struct Big
     c int
 end
 
-var g_big Big = Big { a = 1, b = 2, c = 3 }
+var g_big Big = Big{a = 1, b = 2, c = 3}
 
 func void main[]
     var dst Big;

@@ -9,7 +9,7 @@
 #define TESTKIT_EXPECTED_EXIT_CODE 0
 
 func void main[]
-    var a i8 = 100;
+    var a i8  = 100;
     var b i16 = 30000;
     var c i32 = 65536;
     var d i64 = 8589934592;

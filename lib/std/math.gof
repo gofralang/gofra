@@ -29,9 +29,9 @@ pub func int isqrt[int n]
     // TODO: X64/AARCH64 has direct machine ops to perform FSQRT, probably at some time we introduce injected SQRT when done with FPU/FP and need fast SQRT (e.g 3D renderers)
     &x n !< // x = n
 
-    while x y > do 
+    while x y > do
         &x x y + 2 / !<
-        &y n x /     !<
+        &y n x / !<
     end
 
     x return
@@ -78,7 +78,7 @@ pub func int factorial[int n]
     var r = 1;
 
     for i in 1..n do
-        &r r i 1 + * !< 
+        &r r i 1 + * !<
     end
 
     r return

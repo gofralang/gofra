@@ -14,21 +14,20 @@ const PATH = "test.txt"
 // Global one as capacity is too big for stack (heap)
 var buf char[1024]
 
-
 func void main[]
     var sv string;
     var fd int;
 
     &sv.data &buf !<
     &sv.len sizeof buf !<
-    
+
     &fd PATH 0 0 call open_fd !<
-    fd 0 < if 
-        "Unable to open given file\n" eprint_fatal 
+    fd 0 < if
+        "Unable to open given file\n" eprint_fatal
     end
 
-    fd &sv call read_fd 0 < if 
-        "Unable to read given file\n" eprint_fatal 
+    fd &sv call read_fd 0 < if
+        "Unable to read given file\n" eprint_fatal
     end
 
     &sv call print

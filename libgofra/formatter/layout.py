@@ -6,10 +6,15 @@ in the output too. What is normalized:
 
 - indentation of every line, driven by a block stack of `func`/`struct`/
   `enum`/`union`/`if`/`while`/`for` ... `end` keywords (with `else`/`do`
-  aligned to the parent block) and bracket-like groups (`[...]`, `{...}`,
-  `(...)`) that span multiple lines;
+  aligned to the parent block);
+- multi-line bracket-like groups (`[...]`, `{...}`, `(...)`) are indented
+  relative to the line their opening bracket is on (content one level deeper,
+  closing bracket aligned with the opening line), e.g wrapped function
+  signatures;
 - spacing between tokens of a line (see `spacing.py`);
 - runs of blank lines (collapsed to `FormatterConfig.max_consecutive_blank_lines`);
+- `=` signs of consecutive assignment lines are aligned to a common column
+  (see `alignment.py`);
 - trailing whitespace of lines and the final newline of the file.
 
 Comments are preserved: own-line comments keep their line (indented to the
@@ -17,15 +22,19 @@ current block), trailing comments stay trailing. Preprocessor directive lines
 (`#include`, `#define`, ...) are copied verbatim, as the preprocessor treats
 them as raw text.
 
-`extern func` declarations and `type X func ...` aliases do not have an `end`
-block, so a `func` keyword following `extern`/`type` does not open one.
+A `func` keyword opens a block only when the line is still a
+definition-qualifier prefix (start of line or after `pub`/`inline`/`extern`/
+`lambda`/... keywords): `extern func` declarations, `type X func ...` aliases,
+`var f func ...` annotations and struct fields like `cb func ...` are type or
+declaration positions without an `end` body.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from libgofra.formatter.alignment import FormattedLine, align_lines
 from libgofra.formatter.config import FormatterConfig
 from libgofra.formatter.spacing import separator_between
 from libgofra.lexer.keywords import Keyword, PreprocessorKeyword
@@ -64,6 +73,20 @@ _PARENT_ALIGNED_KEYWORDS: frozenset[Keyword] = frozenset(
     },
 )
 
+# Keywords that may precede a `func` keyword of a function definition
+# (a `func` after any other token is in a type position and has no body)
+_FUNCTION_QUALIFIER_KEYWORDS: frozenset[Keyword] = frozenset(
+    {
+        Keyword.ATTR_PUBLIC,
+        Keyword.ATTR_FUNC_INLINE,
+        Keyword.ATTR_FUNC_EXTERN,
+        Keyword.ATTR_FUNC_NO_RETURN,
+        Keyword.ATTR_FUNC_NAKED,
+        Keyword.ATTR_FUNC_NO_MANGLE,
+        Keyword.LAMBDA_DEF,
+    },
+)
+
 # Bracket-like tokens that open/close an indented group when they span
 # multiple lines (single-line groups are depth-neutral)
 _BRACKET_OPENING_TOKEN_TYPES: frozenset[TokenType] = frozenset(
@@ -87,12 +110,22 @@ _BRACKET_CLOSING_TOKEN_TYPES: frozenset[TokenType] = frozenset(
 class _LayoutState:
     """Mutable layout state carried between lines of a single source file."""
 
-    # Current indentation depth (in block levels)
+    # Current indentation depth of keyword blocks (in block levels)
     depth: int = 0
 
-    # Set by `extern`/`type` keywords: the next `func` keyword is a declaration
-    # (or a function type alias) and does not open a block
+    # Stack of indentation levels of the lines where bracket-like groups
+    # (`[...]`, `{...}`, `(...)`) opened; group content is indented one level
+    # above the opening line and the closing bracket aligns with it
+    bracket_stack: list[int] = field(default_factory=list[int])
+
+    # Set by `extern` keyword: the `func` keyword of the declaration has no body
     suppresses_func_block: bool = False
+
+    # True while the line is still a definition-qualifier prefix: a `func`
+    # keyword opens a block only when this is true (value tokens like
+    # identifiers or other keywords end the prefix, e.g `var f func ...`
+    # and struct fields `cb func ...` are type positions without a body)
+    func_block_allowed: bool = True
 
     # Amount of consecutive blank lines seen so far
     blank_run: int = 0
@@ -121,7 +154,7 @@ def format_source(
         tokenizer = tokenize_from_raw(path, lines, emit_comments=True)
 
     state = _LayoutState()
-    output_lines: list[str] = []
+    formatted_lines: list[FormattedLine] = []
     current_line: list[Token] = []
 
     for token in tokenizer:
@@ -130,7 +163,7 @@ def format_source(
         if token.type == TokenType.EOL:
             formatted = _format_line(current_line, lines, state, resolved_config)
             if formatted is not None:
-                output_lines.append(formatted)
+                formatted_lines.append(formatted)
             current_line = []
             continue
         current_line.append(token)
@@ -138,14 +171,14 @@ def format_source(
     if current_line:  # pragma: no cover  # tokenizer always ends lines with EOL
         formatted = _format_line(current_line, lines, state, resolved_config)
         if formatted is not None:
-            output_lines.append(formatted)
+            formatted_lines.append(formatted)
 
-    while output_lines and output_lines[-1] == "":
-        output_lines.pop()
+    while formatted_lines and formatted_lines[-1].text == "":
+        formatted_lines.pop()
 
-    if not output_lines:
+    if not formatted_lines:
         return ""
-    return "\n".join(output_lines) + "\n"
+    return "\n".join(align_lines(formatted_lines, resolved_config)) + "\n"
 
 
 def _format_line(
@@ -153,86 +186,136 @@ def _format_line(
     lines: list[str],
     state: _LayoutState,
     config: FormatterConfig,
-) -> str | None:
+) -> FormattedLine | None:
     """Format a single source line into its canonical representation.
 
-    :returns: Formatted line, an empty string for a kept blank line, or None
-        when the line must be omitted (an excess blank line).
+    :returns: Formatted line, a blank `FormattedLine` for a kept blank line,
+        or None when the line must be omitted (an excess blank line).
     """
+    # Per-line definition flags: a fresh line can start a qualified definition
+    state.func_block_allowed = True
+    state.suppresses_func_block = False
+
     if not items:
         state.blank_run += 1
         if state.blank_run > config.max_consecutive_blank_lines:
             return None
-        return ""
+        return FormattedLine(text="", comment_only=False, equals_index=None)
 
     state.blank_run = 0
 
     # Preprocessor directive lines are copied verbatim
     if _is_preprocessor_directive(items[0]):
-        state.suppresses_func_block = False
-        return lines[items[0].location.line_number].rstrip()
+        return FormattedLine(
+            text=lines[items[0].location.line_number].rstrip(),
+            comment_only=False,
+            equals_index=None,
+        )
 
     first_code_token = next(
         (item for item in items if item.type != TokenType.COMMENT),
         None,
     )
 
-    line_depth = state.depth
+    # Lines inside a bracket-like group are indented relative to the line
+    # where the group opened; otherwise by the keyword block depth
+    line_depth = state.bracket_stack[-1] + 1 if state.bracket_stack else state.depth
+
     if first_code_token is not None:
         keyword = _keyword_of(first_code_token)
-        closes_block = (
+        if (
             keyword is not None
             and keyword in _BLOCK_CLOSING_KEYWORDS | _PARENT_ALIGNED_KEYWORDS
-        ) or first_code_token.type in _BRACKET_CLOSING_TOKEN_TYPES
-        if closes_block:
-            # `end`/`else`/`do`/closing brackets belong to the parent block indentation
+        ):
+            # `end`/`else`/`do` belong to the parent block indentation
             line_depth = state.depth - 1
+        elif first_code_token.type in _BRACKET_CLOSING_TOKEN_TYPES:
+            # Closing brackets align with the line their group opened on
+            line_depth = (
+                state.bracket_stack[-1] if state.bracket_stack else state.depth - 1
+            )
 
     indent = " " * max(line_depth, 0) * config.indent_width
 
     parts: list[str] = []
     previous: Token | None = None
+    char_count = len(indent)
+    local_bracket_depth = 0
+    equals_index: int | None = None
+
     for item in items:
         if item.type == TokenType.COMMENT:
             comment = item.text.rstrip()
-            parts.append(comment if previous is None else f" {comment}")
+            if previous is None:
+                parts.append(comment)
+                char_count += len(comment)
+            else:
+                parts.append(f" {comment}")
+                char_count += len(comment) + 1
             continue
 
         if previous is not None:
-            parts.append(separator_between(previous, item))
+            separator = separator_between(previous, item)
+            parts.append(separator)
+            char_count += len(separator)
+
+        if (
+            equals_index is None
+            and item.type == TokenType.ASSIGNMENT
+            and local_bracket_depth == 0
+        ):
+            # First alignment candidate `=` of the line (not inside a group)
+            equals_index = char_count
+
+        if item.type in _BRACKET_OPENING_TOKEN_TYPES:
+            local_bracket_depth += 1
+        elif item.type in _BRACKET_CLOSING_TOKEN_TYPES:
+            local_bracket_depth = max(local_bracket_depth - 1, 0)
+
         parts.append(item.text)
-        _update_state(item, state)
+        char_count += len(item.text)
+        _update_state(item, state, line_depth)
         previous = item
 
-    # Directive suppressor flags do not leak across lines
-    state.suppresses_func_block = False
-    return indent + "".join(parts)
+    return FormattedLine(
+        text=indent + "".join(parts),
+        comment_only=first_code_token is None,
+        equals_index=equals_index,
+    )
 
 
-def _update_state(item: Token, state: _LayoutState) -> None:
-    """Update block depth and directive flags after emitting a token."""
+def _update_state(item: Token, state: _LayoutState, line_depth: int) -> None:
+    """Update block depth, bracket stack and definition flags after a token."""
     if item.type in _BRACKET_OPENING_TOKEN_TYPES:
-        state.depth += 1
+        state.bracket_stack.append(line_depth)
         return
     if item.type in _BRACKET_CLOSING_TOKEN_TYPES:
-        state.depth = max(state.depth - 1, 0)
+        if state.bracket_stack:
+            state.bracket_stack.pop()
         return
 
     keyword = _keyword_of(item)
     if keyword is None:
+        # Any value token (identifier, literal, operator spelling) ends the
+        # definition-qualifier prefix of the line
+        state.func_block_allowed = False
         return
 
-    if keyword in (Keyword.ATTR_FUNC_EXTERN, Keyword.TYPE_DEFINE):
-        # `extern func ...` declarations and `type X func ...` aliases have no body
-        state.suppresses_func_block = True
+    if keyword in _FUNCTION_QUALIFIER_KEYWORDS:
+        # Qualifiers keep a `func` definition allowed; `extern` declarations
+        # have no body
+        state.func_block_allowed = True
+        if keyword == Keyword.ATTR_FUNC_EXTERN:
+            state.suppresses_func_block = True
         return
 
     if keyword == Keyword.FUNCTION:
-        if state.suppresses_func_block:
-            state.suppresses_func_block = False
-        else:
+        if state.func_block_allowed and not state.suppresses_func_block:
             state.depth += 1
         return
+
+    # Any other keyword (`type`, `var`, `if`, ...) ends the qualifier prefix
+    state.func_block_allowed = False
 
     if keyword in _BLOCK_OPENING_KEYWORDS:
         state.depth += 1

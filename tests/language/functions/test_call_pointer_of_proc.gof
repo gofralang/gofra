@@ -1,15 +1,12 @@
 /// Tests that calling and obtaining function proc type is valid
 
-
 #define TESTKIT_EXPECTED_EXIT_CODE 32
 
 func int f[]
     32 return
 end
 
-
 type CallbackF func int _[]
-
 
 func int main[]
     var x CallbackF;

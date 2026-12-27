@@ -16,7 +16,6 @@ pub func void main[]
     sb "Bla-bla-bla\n" sb_append
 
     sb &sv_out sb_to_string
-    
+
     &sv_out print
 end
-

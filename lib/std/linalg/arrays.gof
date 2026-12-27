@@ -40,9 +40,9 @@ pub func int array_dot[_IVec A, _IVec B, int n]
 
     for i in 0..n do
         &s // s = s + a[i] * b[i]
-            s 
-            A[i] B[i] * 
-            + 
+        s
+        A[i] B[i] *
+        +
         !<
     end
 
@@ -89,7 +89,7 @@ pub func int array_argmax[_IVec arr, int n]
     var best_idx int = 0;
     var best_val int;
     var v int;
-    
+
     &best_val arr ?> !<
     for i in 1..n do
         &v arr[i] !<
@@ -128,7 +128,7 @@ pub func int array_var[_IVec A, int n]
     // Variance: Σ(A[i] - mean)² / n
     var mean int;
     &mean A n array_mean !<
-    
+
     var sum int = 0;
     var d int;
     for i in 0..n do

@@ -1,5 +1,5 @@
 // Socket types
-#define SOCK_STREAM    1 
+#define SOCK_STREAM    1
 #define SOCK_DGRAM     2
 #define SOCK_RAW       3
 #define SOCK_RDM       4
@@ -26,7 +26,6 @@
 #define PROC_SIGSEGV 11 // Invalid memory reference
 #define PROC_SIGPIPE 13 // Write on a closed pipe
 #define PROC_SIGTERM 15 // Terminate
-
 
 // --- Wait status decoding (POSIX) ---
 // Low 7 bits of a wait status hold a terminating signal (0 when a process

@@ -4,7 +4,7 @@
 #define TESTKIT_EXPECTED_EXIT_CODE 0
 
 var total int = 0
-var values = [1, 2, 3, 4]
+var values    = [1, 2, 3, 4]
 
 func void add_item[int item]
     &total total item + !<

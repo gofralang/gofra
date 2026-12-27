@@ -7,8 +7,8 @@
 
 func int main[]
     var counter = 0;
-    var a = 0;
-    var b = 0;
+    var a       = 0;
+    var b       = 0;
 
     while a A < do
         while b B < do
@@ -19,6 +19,6 @@ func int main[]
         &b 0 !<
         &a a 1 + !<
     end
-    
+
     counter return
 end

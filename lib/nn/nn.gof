@@ -14,11 +14,11 @@ pub func void matrix_mul_scaled[_IMatrix A, _IMatrix B, _IMatrix C, int M, int N
         for j in 0..N do
             &sum 0 !<
             for k in 0..K do
-                &sum 
-                    sum 
-                    A sizeof int i K * k + * + ?> 
-                    B sizeof int k N * j + * + ?> 
-                    * + 
+                &sum
+                sum
+                A sizeof int i K * k + * + ?>
+                B sizeof int k N * j + * + ?>
+                * +
                 !<
             end
             C sizeof int i N * j + * + sum 1000 / !<
@@ -33,34 +33,33 @@ end
 pub func int exp_approx[int x]
     var x2 int;
 
-    x -10000 < if 0 return end   // exp(-10) ≈ 0
+    x -10000 < if 0 return end // exp(-10) ≈ 0
     x 0 > if 0 return end
-    
+
     x -100 > if
         &x2 x x * 2000 / !<
         1000 x + x2 + return
     end
-    
 
     var count int = 0;
     var cur int;
     &cur x !<
-    
+
     while cur -100 < do
         &cur cur 2 / !<
         &count count 1 + !<
     end
-    
+
     &x2 cur cur * 2000 / !<
     var result int;
     &result 1000 cur + x2 + !<
-    
+
     var i int = 0;
     while i count < do
         &result result result * 1000 / !<
         &i i 1 + !<
     end
-    
+
     result return
 end
 
@@ -77,7 +76,7 @@ pub func int neuron[_IVec w, _IVec x, int n, int b]
     w x n b call array_linear_scaled call relu return
 end
 
-/// === Normalization === 
+/// === Normalization ===
 
 pub func void softmax[_IVec x, int n]
     var M int;
@@ -88,18 +87,18 @@ pub func void softmax[_IVec x, int n]
     var d int;
     var e int;
     for i in 0..n do
-        &d x[i]  M - !<
+        &d x[i] M - !<
 
         &e d call exp_approx !<
 
         &x[i] e !<
         &sum sum e + !<
     end
-    
+
     // 3. Normalize
     for i in 0..n do
         &x[i]
-            x[i] 1000 * sum / 
+        x[i] 1000 * sum /
         !<
     end
 end
@@ -126,8 +125,8 @@ pub func void softmax_strided[_IVec x, int n, int stride]
     end
 
     for i in 0..n do
-        x sizeof int stride i * * + 
-            x sizeof int stride i * * + ?> 1000 * sum / 
+        x sizeof int stride i * * +
+        x sizeof int stride i * * + ?> 1000 * sum /
         !<
     end
 end
@@ -142,25 +141,25 @@ end
 pub func void layernorm[_IVec x, _IVec g, _IVec b, _IVec out, int n]
     var mean int;
     &mean x n call array_mean !<
-    
+
     var variance int;
     &variance x n call array_var !<
-    
+
     var std int;
     &std variance call isqrt !<
-    
+
     std 0 == if
         &std 1 !<
     end
-    
+
     for i in 0..n do
         &out[i]
-            x[i] mean - 
-            1000 *
-            std / 
-            g[i] * 
-            1000 /
-            b[i] + 
+        x[i] mean -
+        1000 *
+        std /
+        g[i] *
+        1000 /
+        b[i] +
         !<
     end
 end
@@ -176,7 +175,7 @@ pub func void layernorm_rows[_IMatrix X, _IVec g, _IVec b, _IMatrix out, int T, 
     end
 end
 
-// === Attention === 
+// === Attention ===
 
 pub func void attention_q[_IMatrix x, _IMatrix Wq, _IVec bq, _IMatrix Q, int T, int d]
     // Q = x · Wq / 1000 + bq
@@ -210,7 +209,7 @@ pub func void attention_out[_IMatrix attn, _IMatrix V, _IMatrix out, int T, int 
     attn V out T d T matrix_mul_scaled
 end
 
-/// === Embeddings === 
+/// === Embeddings ===
 
 pub func void embedding_lookup[_IMatrix table, int d, _IVec tokens, _IMatrix out, int T]
     var tok int;
@@ -218,8 +217,8 @@ pub func void embedding_lookup[_IMatrix table, int d, _IVec tokens, _IMatrix out
     for i in 0..T do
         &tok tokens[i] !<
         for j in 0..d do
-            out sizeof int i d * j + * + 
-                table sizeof int tok d * j + * + ?> 
+            out sizeof int i d * j + * +
+            table sizeof int tok d * j + * + ?>
             !<
         end
     end

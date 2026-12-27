@@ -23,10 +23,10 @@ func void check[int codepoint, int expected_len]
 end
 
 func int main[]
-    65 1 call check        // A
-    169 2 call check       // ©
-    8364 3 call check      // €
-    128512 4 call check    // 😀
+    65 1 call check // A
+    169 2 call check // ©
+    8364 3 call check // €
+    128512 4 call check // 😀
 
     "привет" call utf8_codepoints_len 6 != if
         &failures failures 1 + !<

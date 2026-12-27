@@ -13,8 +13,8 @@ end
 #define SB_DEFAULT_CAP 1024
 pub func *StringBuilder sb_new[]
     var sb *StringBuilder;
-    
-    &sb sizeof StringBuilder 
+
+    &sb sizeof StringBuilder
     call static_heap_alloc typecast *StringBuilder !<
 
     &sb.data SB_DEFAULT_CAP static_heap_alloc typecast CStr !<
@@ -26,9 +26,9 @@ pub func *StringBuilder sb_new[]
 end
 
 pub func void sb_append[*StringBuilder sb, *string sv]
-        sb.data sb.len +
-        sv.data
-        sv.len
+    sb.data sb.len +
+    sv.data
+    sv.len
     call memcpy drop
 
     &sb.len sb.len sv.len + !<

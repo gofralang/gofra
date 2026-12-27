@@ -13,12 +13,12 @@ struct Outer
     arr Inner[2]
 end
 
-var g Outer = Outer {
-  a = 1, 
-  b = {x = 2, y = 3}, 
-  arr = [
-    Inner {x = 4, y = 5}, 
-    Inner {x = 6, y = 7}]
+var g Outer = Outer{
+    a       = 1,
+    b       = {x = 2, y = 3},
+    arr     = [
+        Inner{x = 4, y = 5},
+        Inner{x = 6, y = 7}]
 }
 
 func int main[]

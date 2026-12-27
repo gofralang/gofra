@@ -114,9 +114,9 @@ pub func int utf8_decode[CStr data, int length, int offset]
                             end
                             valid if
                                 &result
-                                    b0 16 % 4096 *
-                                    b1 64 % 64 * +
-                                    b2 64 % +
+                                b0 16 % 4096 *
+                                b1 64 % 64 * +
+                                b2 64 % +
                                 !<
                             end
                         end
@@ -144,10 +144,10 @@ pub func int utf8_decode[CStr data, int length, int offset]
                                 end
                                 valid4 if
                                     &result
-                                        b0 8 % 262144 *
-                                        b1 64 % 4096 * +
-                                        b2 64 % 64 * +
-                                        b3 64 % +
+                                    b0 8 % 262144 *
+                                    b1 64 % 4096 * +
+                                    b2 64 % 64 * +
+                                    b3 64 % +
                                     !<
                                 end
                             end

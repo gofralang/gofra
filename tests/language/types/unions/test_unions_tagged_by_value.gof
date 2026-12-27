@@ -1,7 +1,7 @@
 #include "std"
 #define TESTKIT_EXPECTED_STDOUT "is it string?\n42\n"
 
-const VALUE_INT = 1
+const VALUE_INT    = 1
 const VALUE_STRING = 2
 
 union ValueTagged
@@ -40,7 +40,7 @@ var values Value[2];
 
 func void main[]
     &values[0] "is it string?" call set_string
-    &values[1] 42              call set_int
+    &values[1] 42 call set_int
 
     &values[0] call print_any_value
     &values[1] call print_any_value

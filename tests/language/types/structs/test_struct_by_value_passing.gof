@@ -25,8 +25,8 @@ struct Outer
     inner Inner
 end
 
-var g_big Big = Big { a = 1, b = 2, c = 3 }
-var g_outer Outer = Outer { tag = 77, inner = Inner { x = 4, y = 5, z = 6 } }
+var g_big Big     = Big{a = 1, b = 2, c = 3}
+var g_outer Outer = Outer{tag = 77, inner = Inner{x = 4, y = 5, z = 6}}
 
 // Mutates its own copy of the field and returns the sum read back from it
 func int mutate_and_read[Big v]
@@ -59,7 +59,7 @@ func int main[]
     g_big.c 3 != if 4 return end
 
     // Local source (frame-slot addressing), isolation too
-    var loc Big = Big { a = 10, b = 20, c = 30 };
+    var loc Big = Big{a = 10, b = 20, c = 30};
     &r loc call mutate_and_read !<
     r 1049 != if 5 return end
     loc.a 10 != if 6 return end

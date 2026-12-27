@@ -41,5 +41,5 @@ func int main[]
         11 return
     end
 
-  0 return
+    0 return
 end

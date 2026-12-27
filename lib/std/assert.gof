@@ -13,8 +13,8 @@
 pub func void runtime_assert[int a, int b, *string sv]
     a b != if
         "runtime_assert: Assertion failed, " eprint
-        sv      call eprint
-        "\n"    call eprint
+        sv call eprint
+        "\n" call eprint
         call abort
     end
 end

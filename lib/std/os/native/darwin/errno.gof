@@ -1,17 +1,16 @@
 #include "std/math.gof"
 
 enum DARWIN_ERRNO
-  EPERM = 1
-  ENOENT = 2
-  ESRCH = 3
-  EINTR = 4
-  EIO = 5
-  EBADF = 9
-  EFAULT = 14
-  EADDRNOTAVAIL = 49
-  EADDRINUSE = 48
+    EPERM         = 1
+    ENOENT        = 2
+    ESRCH         = 3
+    EINTR         = 4
+    EIO           = 5
+    EBADF         = 9
+    EFAULT        = 14
+    EADDRNOTAVAIL = 49
+    EADDRINUSE    = 48
 end
-
 
 pub func *string darwin_strerror[int errno]
     &errno errno call abs !<

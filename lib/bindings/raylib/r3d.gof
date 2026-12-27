@@ -8,10 +8,10 @@ struct Vector3
 end
 
 struct Camera3D
-    position   Vector3
-    target     Vector3
-    up         Vector3
-    fovy       f32
+    position Vector3
+    target Vector3
+    up Vector3
+    fovy f32
     projection i32
 end
 

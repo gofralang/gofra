@@ -22,9 +22,9 @@ pub func void arena_init[*Arena a, int size]
     &aligned_size size ARENA_ALIGNMENT call align_up !<
 
     var allocated *void;
-    &allocated 
-        aligned_size
-        call memory_allocate 
+    &allocated
+    aligned_size
+    call memory_allocate
     !<
 
     &a.base allocated !<
@@ -36,16 +36,16 @@ pub func *void arena_alloc[*Arena a, int size]
     /// Get pointer of memory chunk of given size that belongs to arena
     var aligned_size int;
     &aligned_size size ARENA_ALIGNMENT call align_up !<
-    
+
     a.offset aligned_size + a.size > if
         0 typecast *void return
     end
-    
+
     var ptr *void;
     &ptr a.base a.offset + !<
-    
+
     &a.offset a.offset aligned_size + !<
-    
+
     ptr return
 end
 
@@ -57,7 +57,7 @@ end
 pub func void arena_destroy[*Arena a]
     /// Free specified memory used by arena if any
     a.base
-    a.size 
+    a.size
     call memory_free
 
     &a.base 0 typecast *void !<

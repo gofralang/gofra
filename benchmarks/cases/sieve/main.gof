@@ -12,8 +12,8 @@
 var sieve int[BENCH_N]
 
 func void main[]
-    var i int = 2;
-    var j int = 0;
+    var i int     = 2;
+    var j int     = 0;
     var count int = 0;
 
     while i BENCH_N < do

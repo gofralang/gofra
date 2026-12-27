@@ -14,11 +14,10 @@
 #include "http/status"
 
 #ifndef STD_HTTP_SERVER_ALLOCATOR
-    // Primitive allocator setup
+// Primitive allocator setup
     #define STD_HTTP_SERVER_ALLOCATOR static_heap_alloc
     #define STD_HTTP_SERVER_DEALLOCATOR drop drop
 #endif
-
 
 const HTTP_DEFAULT_BACKLOG = 128
 
@@ -31,12 +30,11 @@ struct HTTPServer
     request HTTPRequest // Internal single-request =0
 end
 
-
 pub func *HTTPServer http_server_new[]
     var server *HTTPServer;
-    &server 
-        sizeof HTTPServer 
-        STD_HTTP_SERVER_ALLOCATOR typecast *HTTPServer 
+    &server
+    sizeof HTTPServer
+    STD_HTTP_SERVER_ALLOCATOR typecast *HTTPServer
     !<
 
     server return
@@ -53,9 +51,9 @@ pub func void http_server_start[
     *string ipv4,
     int port
 ]
-    &server.socket 
-        ipv4 port HTTP_DEFAULT_BACKLOG
-        call net_ipv4_tcp_listener 
+    &server.socket
+    ipv4 port HTTP_DEFAULT_BACKLOG
+    call net_ipv4_tcp_listener
     !<
 
     server.socket typecast int 0 == if
@@ -125,9 +123,9 @@ func int _http_server_read_request[*HTTPRequest request]
 
     while total_read HTTP_IO_BUFFER_CAP < do
         &bytes_read
-            request.socket
-            &request.io_rx_buffer[total_read]
-            HTTP_IO_BUFFER_CAP total_read -
+        request.socket
+        &request.io_rx_buffer[total_read]
+        HTTP_IO_BUFFER_CAP total_read -
         call net_read_socket !<
 
         bytes_read 0 < if

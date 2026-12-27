@@ -2,8 +2,8 @@
 #include "std/linalg"
 
 var A int[2][3] = [
-    1, 2, 
-    3, 4, 
+    1, 2,
+    3, 4,
     5, 6
 ]
 var B int[3][2]
@@ -12,5 +12,5 @@ var B int[3][2]
 
 func int main[]
     &A &B 2 3 call matrix_transpose
-    B[0][1] return   // B[0][1] = A[1][0] = 4
+    B[0][1] return // B[0][1] = A[1][0] = 4
 end

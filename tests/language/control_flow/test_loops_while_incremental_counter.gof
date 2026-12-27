@@ -9,7 +9,7 @@ func void main[]
     var x = 0;
 
     while x ITERATIONS < do
-        &x x 1 + !< 
+        &x x 1 + !<
     end
 
     x ITERATIONS "While loop must perform exactly N iterations" call assert

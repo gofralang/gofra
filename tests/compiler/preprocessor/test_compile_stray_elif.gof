@@ -4,7 +4,7 @@
 
 func int main[]
     #elifdef ORPHAN_MACRO
-        0 return
+    0 return
     #endif
 
     0 return

@@ -3,9 +3,9 @@
 // Network socket address in structure
 struct sockaddr_in
     sin_family char[2]
-    sin_port   char[2]
-    sin_addr   char[4]
-    sin_zero   int   // zero padding
+    sin_port char[2]
+    sin_addr char[4]
+    sin_zero int // zero padding
 end
 
 struct sc_timeval_t

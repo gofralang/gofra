@@ -3,13 +3,13 @@
 // ==============================================
 
 pub func bool is_digit[char c]
-    c typecast int '0' >= 
-    c typecast int '9' <= 
-    && return 
+    c typecast int '0' >=
+    c typecast int '9' <=
+    && return
 end
 
 pub func int digit_to_int[char c]
-    c   typecast int 
+    c typecast int
     '0'
     - return
 end
@@ -42,10 +42,10 @@ end
 
 pub func bool is_alnum[char c]
     c call is_alpha if
-      true return
+        true return
     end
     c call is_digit if
-       true return
+        true return
     end
     false return
 end

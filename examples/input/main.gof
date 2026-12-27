@@ -8,7 +8,7 @@ var buf char[16]
 
 func void main[]
     var sv string;
-    
+
     "Enter something: " print
     &buf sizeof buf input_cstr
 

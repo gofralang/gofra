@@ -10,20 +10,20 @@
 func void main[]
     // First taken branch wins: `#elifdef` with an existing macro stays skipped
     #ifdef ALPHA
-        "chain1=alpha" println
+    "chain1=alpha" println
     #elifdef BETA
-        "chain1=beta-leak" println
+    "chain1=beta-leak" println
     #else
-        "chain1=else-leak" println
+    "chain1=else-leak" println
     #endif
 
     // No branch matches: fallback to `#else`
     #ifdef GAMMA_NOT_DEFINED
-        "chain2=gamma-leak" println
+    "chain2=gamma-leak" println
     #elifdef DELTA_NOT_DEFINED
-        "chain2=delta-leak" println
+    "chain2=delta-leak" println
     #else
-        "chain2=fallback" println
+    "chain2=fallback" println
     #endif
 
     "chain3=" print
@@ -31,14 +31,14 @@ func void main[]
     // Nested blocks stay balanced inside an taken branch
     #ifndef MISSING_OMEGA
         #ifdef INNER_MISSING
-            "chain3-inner-true-leak" print
+    "chain3-inner-true-leak" print
         #else
-            "outer-inner-false" print
+    "outer-inner-false" print
         #endif
     #elifdef OTHER_LEAK
-        "chain3-elif-leak" print
+    "chain3-elif-leak" print
     #else
-        "chain3-else-leak" print
+    "chain3-else-leak" print
     #endif
 
     "\n" print
@@ -48,6 +48,6 @@ func void main[]
         #define LEAKED_MACRO 1
     #endif
     #ifdef LEAKED_MACRO
-        "chain3-leaked-define" println
+    "chain3-leaked-define" println
     #endif
 end

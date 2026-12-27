@@ -76,7 +76,7 @@ def test_unbalanced_end_does_not_go_negative() -> None:
 def test_multiline_aggregate_literal_is_indented() -> None:
     source = "var cam Camera3D = {\nposition = {x = 1.0},\ntarget = {y = 2.0},\n}\n"
     assert format_source(source) == (
-        "var cam Camera3D = {\n    position = {x = 1.0},\n    target = {y = 2.0},\n}\n"
+        "var cam Camera3D = {\n    position     = {x = 1.0},\n    target       = {y = 2.0},\n}\n"
     )
 
 
@@ -125,3 +125,52 @@ def test_crlf_line_endings_are_normalized() -> None:
     assert format_source("func void main[]\r\nx\r\nend\r\n") == (
         "func void main[]\n    x\nend\n"
     )
+
+
+def test_wrapped_function_signature_indentation() -> None:
+    source = (
+        "pub func int http_send_html_response[\n"
+        "*NetSocket socket,\n"
+        "*string status_text,\n"
+        "*string body\n"
+        "]\n"
+        "socket body typecast int !<\n"
+        "0 return\n"
+        "end\n"
+    )
+    assert format_source(source) == (
+        "pub func int http_send_html_response[\n"
+        "    *NetSocket socket,\n"
+        "    *string status_text,\n"
+        "    *string body\n"
+        "]\n"
+        "    socket body typecast int !<\n"
+        "    0 return\n"
+        "end\n"
+    )
+
+
+def test_wrapped_bracket_inside_function_body() -> None:
+    source = "func void main[]\nvar a = [\nint x\n]\nend\n"
+    assert format_source(source) == (
+        "func void main[]\n    var a = [\n        int x\n    ]\nend\n"
+    )
+
+
+def test_var_with_function_type_does_not_open_a_block() -> None:
+    source = "func int main[]\nvar f func int _[int x]\n0 return\nend\n"
+    assert format_source(source) == (
+        "func int main[]\n    var f func int _[int x]\n    0 return\nend\n"
+    )
+
+
+def test_struct_field_with_function_type_does_not_open_a_block() -> None:
+    source = (
+        "struct Cb\n"
+        "    on_event func int _[int x]\n"
+        "end\n"
+        "func int main[]\n"
+        "    0 return\n"
+        "end\n"
+    )
+    assert format_source(source) == source

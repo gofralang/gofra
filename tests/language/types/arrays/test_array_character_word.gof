@@ -9,12 +9,12 @@ var global char[7];
 func void test_array_global_character_word[]
     var sv string;
 
-    &global[0] 'G'  !<
-    &global[1] 'l'  !<
-    &global[2] 'o'  !<
-    &global[3] 'b'  !<
-    &global[4] 'a'  !<
-    &global[5] 'l'  !<
+    &global[0] 'G' !<
+    &global[1] 'l' !<
+    &global[2] 'o' !<
+    &global[3] 'b' !<
+    &global[4] 'a' !<
+    &global[5] 'l' !<
     &global[6] '\n' !<
 
     &sv.data &global !<
@@ -26,14 +26,14 @@ func void test_array_global_character_word[]
 end
 
 func void test_array_local_character_word[]
-    var local char[6] // todo at the main cause by this 
+    var local char[6] // todo at the main cause by this
     var sv string;
-    
-    &local[0] 'L'  !<
-    &local[1] 'o'  !<
-    &local[2] 'c'  !<
-    &local[3] 'a'  !<
-    &local[4] 'l'  !<
+
+    &local[0] 'L' !<
+    &local[1] 'o' !<
+    &local[2] 'c' !<
+    &local[3] 'a' !<
+    &local[4] 'l' !<
     &local[5] '\n' !<
 
     &sv.data &local !<

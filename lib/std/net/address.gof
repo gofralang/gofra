@@ -8,7 +8,7 @@
 // Parse IPv4 string (no port spec) into host-network-order integer
 // Returns 0 on error
 pub func int parse_ipv4_address[*string ipv4]
-    var host  int = 0;
+    var host int  = 0;
     var octet int = 0;
     var shift int = 24;
 
@@ -24,9 +24,9 @@ pub func int parse_ipv4_address[*string ipv4]
             ipv4.data[c] call is_digit lnot if 0 return end
 
             &octet
-                octet 10 * 
-                ipv4.data[c] call digit_to_int
-                + 
+            octet 10 *
+            ipv4.data[c] call digit_to_int
+            +
             !<
 
             octet 255 > if 0 return end // Error
@@ -40,7 +40,7 @@ end
 // Get specified octet by index from parsed IPv4
 pub func int ipv4_octet[int ipv4, int idx]
     ipv4
-        24 idx 8 * -
+    24 idx 8 * -
     >>
     0xFF & return
 end
@@ -54,10 +54,10 @@ pub func void ipv4_to_sockaddr[*sockaddr_in addr, int ipv4, int port]
     &network_port port call htons !<
     &network_host ipv4 call htonl !<
 
-    &addr.sin_family AF_INET        !<
-    &addr.sin_port   network_port   !<
-    &addr.sin_addr   network_host   !<
-    &addr.sin_zero   0              !<
+    &addr.sin_family AF_INET !<
+    &addr.sin_port network_port !<
+    &addr.sin_addr network_host !<
+    &addr.sin_zero 0 !<
 end
 
 // Get the IPv4 address from a socket address (in host-network-order)
@@ -66,13 +66,13 @@ pub func int ipv4_from_sockaddr[*sockaddr_in addr]
 
     // sin_addr holds the address in network byte order
     &raw
-        addr.sin_addr[0] typecast int
-        addr.sin_addr[1] typecast int 8 <<
-        |
-        addr.sin_addr[2] typecast int 16 <<
-        |
-        addr.sin_addr[3] typecast int 24 <<
-        |
+    addr.sin_addr[0] typecast int
+    addr.sin_addr[1] typecast int 8 <<
+    |
+    addr.sin_addr[2] typecast int 16 <<
+    |
+    addr.sin_addr[3] typecast int 24 <<
+    |
     !<
 
     raw call ntohl return
@@ -84,9 +84,9 @@ pub func int port_from_sockaddr[*sockaddr_in addr]
 
     // sin_port holds the port in network byte order
     &raw
-        addr.sin_port[0] typecast int
-        addr.sin_port[1] typecast int 8 <<
-        |
+    addr.sin_port[0] typecast int
+    addr.sin_port[1] typecast int 8 <<
+    |
     !<
 
     raw call ntohs return
@@ -94,6 +94,6 @@ end
 
 // Check is parsed host-network-order IPv4 is loopback
 pub func bool ipv4_is_loopback[int addr]
-    addr 0 call ipv4_octet 
+    addr 0 call ipv4_octet
     127 == return
 end

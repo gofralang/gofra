@@ -23,16 +23,16 @@ pub func *NetSocket net_ipv4_tcp_socket[]
     var os_sock int;
 
     &os_sock
-        AF_INET
-        SOCK_STREAM
-        0
-        call os_socket
+    AF_INET
+    SOCK_STREAM
+    0
+    call os_socket
     !<
 
     // Allocate socket
-    &net_sock 
-        sizeof NetSocket STD_NET_SOCKET_ALLOCATOR 
-        typecast *NetSocket 
+    &net_sock
+    sizeof NetSocket STD_NET_SOCKET_ALLOCATOR
+    typecast *NetSocket
     !<
 
     &net_sock.fd os_sock !<
@@ -55,12 +55,12 @@ pub func *NetSocket net_ipv4_tcp_listener[*string ipv4, int port, int backlog]
     socket backlog call net_listen_socket 0 < if
         socket call net_close_socket drop
         0 typecast *NetSocket return
-    end 
+    end
 
     socket return
 end
 
-// Accept an socket connections on given server socket, 
+// Accept an socket connections on given server socket,
 // returing new allocated client socket
 pub func *NetSocket net_accept_socket[*NetSocket socket]
     var os_sock int;
@@ -70,26 +70,24 @@ pub func *NetSocket net_accept_socket[*NetSocket socket]
 
     &sock_addr_len sizeof sockaddr_in !<
     &sock_addr
-        sizeof sockaddr_in
-        STD_NET_SOCKET_ALLOCATOR typecast *sockaddr_in // f()
+    sizeof sockaddr_in
+    STD_NET_SOCKET_ALLOCATOR typecast *sockaddr_in // f()
     !<
 
     &os_sock
-        socket.fd
-        sock_addr
-        &sock_addr_len
-        call os_accept
+    socket.fd
+    sock_addr
+    &sock_addr_len
+    call os_accept
     !<
 
-
-    &net_sock 
-        sizeof NetSocket 
-        STD_NET_SOCKET_ALLOCATOR typecast *NetSocket // f()
+    &net_sock
+    sizeof NetSocket
+    STD_NET_SOCKET_ALLOCATOR typecast *NetSocket // f()
     !<
 
     &net_sock.fd os_sock !<
     &net_sock.addr sock_addr !<
-
 
     net_sock return
 end
@@ -121,8 +119,8 @@ var net_peer_address_sv string
 // Get address of the peer side of a connected socket as a string (e.g "127.0.0.1:54321")
 // The returned string is backed by an internal buffer, so it is valid until the next call
 pub func *string net_peer_address_string[*NetSocket socket]
-    var ipv4 int = 0
-    var port int = 0
+    var ipv4 int   = 0
+    var port int   = 0
     var offset int = 0
 
     &ipv4 socket call net_peer_ipv4 !<
@@ -153,8 +151,8 @@ end
 func int _net_write_uint[int offset, int num]
     var digits char[8]
     var count int = 0
-    var idx int = 0
-    var src int = 0
+    var idx int   = 0
+    var src int   = 0
 
     while num 0 > do
         &digits[count] num 10 % '0' + !<
@@ -182,14 +180,14 @@ end
 pub func int net_bind_socket[*NetSocket socket, *string ipv4, int port]
     var sock_addr sockaddr_in;
 
-        &sock_addr
-        ipv4 call parse_ipv4_address
-        port
+    &sock_addr
+    ipv4 call parse_ipv4_address
+    port
     call ipv4_to_sockaddr
 
-        socket.fd
-        &sock_addr
-        sizeof sockaddr_in
+    socket.fd
+    &sock_addr
+    sizeof sockaddr_in
     call os_bind return
 end
 
@@ -201,12 +199,12 @@ pub func int net_listen_socket[*NetSocket socket, int backlog]
 end
 
 // Write to desired socket
-pub func int net_write_socket[*NetSocket socket, CStr buffer, int buffer_len] 
-    socket.fd buffer buffer_len call sc_write 
+pub func int net_write_socket[*NetSocket socket, CStr buffer, int buffer_len]
+    socket.fd buffer buffer_len call sc_write
 end
 
 // Write string to desired socket
-pub func int net_write_socket_string[*NetSocket socket, *string string] 
+pub func int net_write_socket_string[*NetSocket socket, *string string]
     socket string.data string.len call net_write_socket
 end
 
@@ -215,9 +213,9 @@ pub func int net_read_socket[*NetSocket socket, CStr buffer, int buffer_len]
     var bytes_read int = 0
 
     &bytes_read
-        socket.fd
-        buffer
-        buffer_len
+    socket.fd
+    buffer
+    buffer_len
     call read_fd_cstr !<
 
     bytes_read return
@@ -241,7 +239,6 @@ pub func int net_close_socket[*NetSocket socket]
         socket.addr sizeof NetSocket STD_NET_SOCKET_DEALLOCATOR
     end
 end
-
 
 // Say socket to reuse addr
 pub func int net_socket_set_reuseaddr[*NetSocket socket]

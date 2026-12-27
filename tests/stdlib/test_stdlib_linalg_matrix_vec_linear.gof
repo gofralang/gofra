@@ -2,9 +2,9 @@
 #include "std/linalg"
 
 var W int[2][3] = [
-    1, 2, 3, 
+    1, 2, 3,
     4, 5, 6
-] 
+]
 var x int[3] = [1, 1, 1]
 var b int[2] = [10, 20]
 var y int[2]
@@ -13,5 +13,5 @@ var y int[2]
 
 func int main[]
     &W &x 3 &b &y 2 call matrix_vec_linear
-    y[0] return   // y[0] = 1+2+3+10 = 16
+    y[0] return // y[0] = 1+2+3+10 = 16
 end

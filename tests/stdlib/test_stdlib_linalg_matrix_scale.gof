@@ -2,7 +2,7 @@
 #include "std/linalg"
 
 var A int[2][2] = [
-    1, 2, 
+    1, 2,
     3, 4
 ]
 
@@ -10,5 +10,5 @@ var A int[2][2] = [
 
 func int main[]
     &A 2 2 5 call matrix_scale
-    A[0][0] return   // A[0][0] = 1*5 = 5
+    A[0][0] return // A[0][0] = 1*5 = 5
 end

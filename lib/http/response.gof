@@ -2,7 +2,7 @@
 #include "std/net/socket.gof"
 
 pub func int http_send_response[
-    *NetSocket socket, 
+    *NetSocket socket,
     *string status_text,
     *string content_type,
     *string body
@@ -34,7 +34,7 @@ pub func int http_send_response[
 end
 
 pub func int http_send_html_response[
-    *NetSocket socket, 
+    *NetSocket socket,
     *string status_text,
     *string body
 ]

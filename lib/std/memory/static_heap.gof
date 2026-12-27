@@ -14,7 +14,7 @@ pub func *void static_heap_alloc[int size]
 
     &allocated __STATIC_HEAP_BASE !<
 
-    &__STATIC_HEAP_BASE __STATIC_HEAP_BASE size + !< 
+    &__STATIC_HEAP_BASE __STATIC_HEAP_BASE size + !<
 
     allocated return
 end

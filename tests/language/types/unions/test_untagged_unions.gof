@@ -1,23 +1,22 @@
 struct Foo
-  a char 
-  b bool
+    a char
+    b bool
 end
 struct Bar
-  a bool
-  b int
+    a bool
+    b int
 end
 
 #define TESTKIT_EXPECTED_EXIT_CODE 32
 
 union XX
-  foo Foo
-  bar Bar
+    foo Foo
+    bar Bar
 end
 
 func int main[]
-  var xx XX;
-  &xx.bar.b TESTKIT_EXPECTED_EXIT_CODE !<
+    var xx XX;
+    &xx.bar.b TESTKIT_EXPECTED_EXIT_CODE !<
 
-  xx.bar.b
+    xx.bar.b
 end
-

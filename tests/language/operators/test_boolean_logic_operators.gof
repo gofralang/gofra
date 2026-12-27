@@ -4,30 +4,30 @@
 #include "std/types.gof"
 #include "std/assert.gof"
 
-#define TESTKIT_EXPECTED_EXIT_CODE 0 
+#define TESTKIT_EXPECTED_EXIT_CODE 0
 
 func void main[]
-    true  typecast int 
-    true  typecast int  
-    "True must equals true" assert 
+    true typecast int
+    true typecast int
+    "True must equals true" assert
 
-    false typecast int 
-    false typecast int  
+    false typecast int
+    false typecast int
     "False must equals false" assert
 
-    true false && typecast int 
-    false typecast int 
+    true false && typecast int
+    false typecast int
     "(true and false) must equal false" assert
 
     true false || typecast int
-    true typecast int 
+    true typecast int
     "(true or false) must equal true" assert
 
-    false false || typecast int 
-    false typecast int 
+    false false || typecast int
+    false typecast int
     "(false or false) must equal false" assert
 
-    false false && typecast int 
-    false typecast int 
+    false false && typecast int
+    false typecast int
     "(false and false) must equal false" assert
 end
