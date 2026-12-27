@@ -78,17 +78,24 @@ def _load(
         root.dependencies[name] = imported
         context.scope.declare_module(name, imported)
 
-    return parse_module_from_tokenizer(
+    tokenizer, included_paths = tokenize_and_preprocess(
+        filepath,
+        env.include_paths,
+        env.macros,
+        source_lines=source_lines,
+    )
+    module, diagnostics = parse_module_from_tokenizer(
         root,
-        tokenizer=tokenize_and_preprocess(
-            filepath,
-            env.include_paths,
-            env.macros,
-            source_lines=source_lines,
-        ),
+        tokenizer=tokenizer,
         config=env.config,
         on_import_request=on_import_request,
     )
+
+    # The preprocessor tracks transitive `#include` paths in a live list that
+    # is fully populated after the parser consumes the whole token stream;
+    # the first element of the list is the module's own path
+    module.included_paths = included_paths[1:]
+    return module, diagnostics
 
 
 def _import_module(

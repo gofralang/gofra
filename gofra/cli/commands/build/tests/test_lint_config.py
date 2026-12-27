@@ -11,9 +11,15 @@ from libgofra.linter.diagnostics import LintLevel
 def _args(
     *,
     allow: list[str] | None = None,
+    warn: list[str] | None = None,
     deny: list[str] | None = None,
 ) -> Namespace:
-    return Namespace(lint_allow=allow or [], lint_deny=deny or [])
+    return Namespace(
+        lint_allow=allow or [],
+        lint_warn=warn or [],
+        lint_deny=deny or [],
+        display_lint_warnings=True,
+    )
 
 
 def test_no_overrides_by_default() -> None:
@@ -32,6 +38,28 @@ def test_deny_promotes_rule_to_error() -> None:
     config = _process_lint_config(_args(deny=["unused-parameter"]))
 
     assert config.overrides == {"unused-parameter": LintLevel.DENY}
+
+
+def test_warn_enables_rule_as_warning() -> None:
+    config = _process_lint_config(_args(warn=["todo-comment"]))
+
+    assert config.overrides == {"todo-comment": LintLevel.WARN}
+
+
+def test_warn_wins_over_allow_for_the_same_rule() -> None:
+    config = _process_lint_config(
+        _args(allow=["todo-comment"], warn=["todo-comment"]),
+    )
+
+    assert config.overrides == {"todo-comment": LintLevel.WARN}
+
+
+def test_deny_wins_over_warn_for_the_same_rule() -> None:
+    config = _process_lint_config(
+        _args(warn=["todo-comment"], deny=["todo-comment"]),
+    )
+
+    assert config.overrides == {"todo-comment": LintLevel.DENY}
 
 
 def test_multiple_rules_are_supported() -> None:

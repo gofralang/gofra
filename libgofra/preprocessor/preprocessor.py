@@ -33,10 +33,15 @@ def preprocess_file(
     lexer: Generator[Token],
     include_search_paths: Iterable[Path],
     macros: MacrosRegistry,
-) -> Generator[Token]:
+) -> tuple[Generator[Token], list[Path]]:
     """Preprocess given lexer token stream by resolving includes, CTE/macros.
 
     Simply, wraps an lexer into another `lexer` and preprocess on the fly.
+
+    :returns: Tuple of (token stream, tracked included paths). The path list
+        is a live list of the preprocessor state: its first element is the
+        root path, transitive `#include` paths are appended as the token
+        stream is consumed (so read it after the stream is exhausted).
     """
     state = PreprocessorState(
         path=path,
@@ -44,7 +49,10 @@ def preprocess_file(
         macros=macros,
         include_search_paths=include_search_paths,
     )
+    return _preprocess_tokens(state), state.already_included_paths
 
+
+def _preprocess_tokens(state: PreprocessorState) -> Generator[Token]:
     for token in state.tokenizer:
         # Conditional directives are tracked unconditionally (also inside skipped
         # branches) so nested blocks stay balanced for later `#elifdef`/`#else`

@@ -26,6 +26,10 @@ class Module:
     # Location of an file which this module initial parsed from (excluding preprocessor stages)
     path: Path
 
+    # Transitive `#include` paths preprocessed into this module's translation
+    # unit (excluding the module's own path; populated by the frontend loader)
+    included_paths: list[Path] = field(default_factory=list["Path"])
+
     types: TypeRegistry = field(default_factory=build_default_type_registry)
 
     # TODO(@kirillzhosul): This must be refactored into graph not within module itself.

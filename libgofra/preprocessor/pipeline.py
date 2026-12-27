@@ -14,7 +14,12 @@ def tokenize_and_preprocess(
     macros: MacrosRegistry,
     *,
     source_lines: Iterable[str] | None = None,
-) -> Generator[Token]:
+) -> tuple[Generator[Token], list[Path]]:
+    """Lex and preprocess a source file into a token stream.
+
+    :returns: Tuple of (token stream, tracked included paths); see
+        `preprocess_file` for the included paths list semantics.
+    """
     lines = (
         open_source_file_line_stream(filepath) if source_lines is None else source_lines
     )

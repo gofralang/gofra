@@ -8,6 +8,7 @@ from libgofra.linter.rules.empty_function_body import EmptyFunctionBodyRule
 from libgofra.linter.rules.redundant_array_filler import RedundantArrayFillerRule
 from libgofra.linter.rules.redundant_typecast import RedundantTypecastRule
 from libgofra.linter.rules.struct_reorder_hint import StructReorderHintRule
+from libgofra.linter.rules.todo_comment import TodoCommentRule
 from libgofra.linter.rules.unused_global_variable import UnusedGlobalVariableRule
 from libgofra.linter.rules.unused_local_variable import UnusedLocalVariableRule
 from libgofra.linter.rules.unused_parameter import UnusedParameterRule
@@ -44,6 +45,7 @@ def get_default_registry() -> LintRegistry:
     registry.register(RedundantArrayFillerRule())
     registry.register(RedundantTypecastRule())
     registry.register(StructReorderHintRule())
+    registry.register(TodoCommentRule())
     registry.register(EmptyFunctionBodyRule())
     registry.register(UnusedGlobalVariableRule())
     registry.register(UnusedLocalVariableRule())

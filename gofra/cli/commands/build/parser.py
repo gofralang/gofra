@@ -231,9 +231,13 @@ def _process_lint_config(args: Namespace) -> LintConfig:
         _validate_lint_rule(known_rule_ids, rule_id)
         overrides[rule_id] = LintLevel.ALLOW
 
+    for rule_id in args.lint_warn:
+        _validate_lint_rule(known_rule_ids, rule_id)
+        overrides[rule_id] = LintLevel.WARN
+
     for rule_id in args.lint_deny:
         _validate_lint_rule(known_rule_ids, rule_id)
-        # Deny wins over allow when the same rule is requested both ways
+        # Deny wins over allow/warn when the same rule is requested both ways
         overrides[rule_id] = LintLevel.DENY
 
     return LintConfig(

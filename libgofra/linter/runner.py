@@ -31,4 +31,9 @@ class LintRunner:
     def _build_context(self, module: Module) -> LintContext:
         call_graph = CallGraph(module, strict=False)
         references = collect_references(module)
-        return LintContext(module=module, call_graph=call_graph, references=references)
+        return LintContext(
+            module=module,
+            call_graph=call_graph,
+            references=references,
+            config=self.config,
+        )

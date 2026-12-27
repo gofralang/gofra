@@ -74,6 +74,19 @@ def add_lint_group(parser: ArgumentParser) -> None:
     )
 
     group.add_argument(
+        "--warn",
+        dest="lint_warn",
+        action="append",
+        default=[],
+        required=False,
+        metavar="<RULE>",
+        help=(
+            "Treat given lint rule as a warning (may be passed multiple times); "
+            "enables rules that are disabled by default"
+        ),
+    )
+
+    group.add_argument(
         "--deny",
         dest="lint_deny",
         action="append",

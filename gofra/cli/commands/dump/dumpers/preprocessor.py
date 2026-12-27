@@ -23,7 +23,7 @@ def cli_dump_preprocessor(args: BuildArguments) -> NoReturn:
     path = args.source_filepath
     io = open_source_file_line_stream(path)
     lexer = tokenize_from_raw(path, io)
-    preprocessor = preprocess_file(
+    preprocessor, _included_paths = preprocess_file(
         path,
         lexer,
         args.include_paths,
