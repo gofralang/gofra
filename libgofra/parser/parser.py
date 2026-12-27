@@ -135,6 +135,30 @@ class UnexpectedCompositeTokenError(DiagnosticSpec):
 
 
 @dataclass(frozen=True, slots=True)
+class UnexpectedCommentTokenError(DiagnosticSpec):
+    code = "unexpected-comment-token"
+
+    at: TokenLocation
+
+    def message(self) -> str:
+        return "got a comment token in the parser token stream"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "comment token here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            (
+                "comments are stripped by the default lexing pipeline, "
+                "so the token stream was built in a comment-aware mode (e.g for `gofra fmt`)"
+            ),
+        )
+
+    def help(self) -> str | None:
+        return "do not feed comment-aware token streams into the parser"
+
+
+@dataclass(frozen=True, slots=True)
 class AsKeywordOutsideImportError(DiagnosticSpec):
     code = "as-keyword-outside-import"
 
@@ -262,6 +286,10 @@ def _consume_token_for_parsing(token: Token, context: ParserContext) -> None:
             return _consume_keyword_token(context, token)
         case TokenType.EOL | TokenType.EOF:
             return None
+        case TokenType.COMMENT:
+            # The default lexing pipeline strips comments, they must not
+            # reach the parser (comment-aware streams are for tooling only)
+            raise FatalError(UnexpectedCommentTokenError(at=token.location))
         case TokenType.STAR:
             context.push_new_operator(OperatorType.ARITHMETIC_MULTIPLY, token=token)
             return None

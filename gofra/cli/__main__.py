@@ -10,6 +10,7 @@ from gofra.cli.commands.benchmark.arguments import (
 from gofra.cli.commands.build import command as build
 from gofra.cli.commands.devel import command as devel
 from gofra.cli.commands.dump import dump
+from gofra.cli.commands.fmt import command as fmt
 from gofra.executable import cli_get_executable_program, warn_on_improper_installation
 
 from .parser import build_root_cli_parser
@@ -28,6 +29,8 @@ def cli_entry_point() -> None:
             version.execute(version.parse_arguments(raw_args))
         case "clean":
             clean.execute(clean.parse_arguments(raw_args))
+        case "fmt":
+            fmt.execute(fmt.parse_arguments(raw_args))
         case "build":
             build.execute(build.parse_arguments(raw_args))
         case "run":

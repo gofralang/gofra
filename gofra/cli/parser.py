@@ -5,10 +5,11 @@ from gofra.cli.commands.benchmark import command as benchmark
 from gofra.cli.commands.build import command as build
 from gofra.cli.commands.devel import command as devel
 from gofra.cli.commands.dump import dump
+from gofra.cli.commands.fmt import command as fmt
 
 COMMAND_GROUPS = {
     "Develop": ("build", "run"),
-    "Tools": ("targets", "clean", "lsp", "version"),
+    "Tools": ("fmt", "targets", "clean", "lsp", "version"),
     "Internal": ("benchmark", "devel", "dump"),
 }
 
@@ -68,6 +69,7 @@ def build_root_cli_parser(prog: str) -> ArgumentParser:
 
     clean.build_parser(subparsers)
     lsp.build_parser(subparsers)
+    fmt.build_parser(subparsers)
 
     devel.build_parser(subparsers)
 

@@ -94,6 +94,8 @@ class TokenType(IntEnum):
     COMMA = auto()  # ,
     SEMICOLON = auto()  # ;  (you might need this too)
     COLON = auto()  # :  (you might need this too)
+    # Comments
+    COMMENT = auto()  # // line comment (emitted only in comment-aware mode)
     # Content
     EOF = auto()
     EOL = auto()

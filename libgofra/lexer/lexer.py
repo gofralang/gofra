@@ -42,9 +42,14 @@ SINGLE_LINE_COMMENT = "//"
 def tokenize_from_raw(
     source: Path | Literal["cli", "toolchain"],
     lines: Iterable[str],
+    *,
+    emit_comments: bool = False,
 ) -> Generator[Token]:
     """Stream lexical tokens via generator (perform lexical analysis).
 
+    :param emit_comments: Emit `//` line comments as `TokenType.COMMENT` tokens
+        instead of skipping them (comment-aware mode, used by tooling like `gofra fmt`).
+        Default lexing pipeline (parser, preprocessor) does not expect comment tokens.
     :returns tokenizer: Generator of tokens, in order from top to bottom of an file (default order)
     """
     state = LexerState(source=source)
@@ -52,7 +57,7 @@ def tokenize_from_raw(
     for row, line in enumerate(lines, start=0):
         state.set_line(row, line)
 
-        yield from _tokenize_line(state)
+        yield from _tokenize_line(state, emit_comments=emit_comments)
 
         yield Token(
             type=TokenType.EOL,
@@ -69,7 +74,7 @@ def tokenize_from_raw(
     )
 
 
-def _tokenize_line(state: LexerState) -> Generator[Token]:
+def _tokenize_line(state: LexerState, *, emit_comments: bool) -> Generator[Token]:
     """Tokenize a single line of source code."""
     line = state.line
     length = len(line)
@@ -86,7 +91,18 @@ def _tokenize_line(state: LexerState) -> Generator[Token]:
             continue
 
         if line.startswith(SINGLE_LINE_COMMENT, state.col):
-            # Line comment - skip the rest of the line
+            # Line comment - skip the rest of the line (or emit it as a token)
+            if emit_comments:
+                yield _with_adjacency(
+                    Token(
+                        type=TokenType.COMMENT,
+                        text=line[state.col :],
+                        value=0,
+                        location=state.current_location(),
+                    ),
+                    state,
+                    has_leading_whitespace=has_leading_whitespace,
+                )
             state.col = length
             break
 
