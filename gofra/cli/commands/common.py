@@ -36,8 +36,9 @@ class _HelpAllAction(Action):
         parser: ArgumentParser,
         namespace: Namespace,  # noqa: ARG002
         values: str | Sequence[Any] | None,  # noqa: ARG002
-        option_string: str | None = None,  # noqa: ARG002
+        option_string: str | None = None,
     ) -> None:
+        _ = option_string
         for action, text in self.hidden:
             action.help = text
         parser.print_help()

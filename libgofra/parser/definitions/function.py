@@ -187,8 +187,11 @@ def _declare_external_function(
     spec: FunctionHeaderDefinition,
     defined_at: TokenLocation,
 ) -> None:
-    q = spec.qualifiers
-    if q.is_inline or q.is_naked or q.is_no_mangle:
+    if (
+        spec.attrs.inline == FunctionInlineAttribute.ALWAYS
+        or spec.attrs.naked
+        or not spec.attrs.mangle
+    ):
         raise FatalError(
             ProhibitedExternalFunctionAttributeCombinationError(at=defined_at),
         )
@@ -199,11 +202,8 @@ def _declare_external_function(
         parameters=spec.parameters,
         return_type=spec.return_type,
     )
-    function.attrs.no_return = spec.qualifiers.is_no_return
-    function.attrs.mangle = False
+    function.attrs = spec.attrs
     function.module = context.module
-    if q.is_public:
-        function.attrs.visibility = Visibility.PUBLIC
 
     context.scope.declare_function(function)
 
@@ -259,7 +259,7 @@ def parse_function_definition(
             ),
         )
 
-    if f_header_def.qualifiers.is_extern:
+    if f_header_def.attrs.external:
         return _declare_external_function(
             context,
             f_header_def,
@@ -270,12 +270,8 @@ def parse_function_definition(
         context,
         token,
         f_header_def.parameters,
-        is_naked=f_header_def.qualifiers.is_naked,
+        is_naked=f_header_def.attrs.naked,
     )
-
-    if f_header_def.name == context.config.build.entry_point:  # TODO: Refactor
-        f_header_def.qualifiers.is_public = True
-        f_header_def.qualifiers.is_no_mangle = True
 
     function = Function.create_internal(
         name=f_header_def.name,
@@ -286,17 +282,9 @@ def parse_function_definition(
         return_type=f_header_def.return_type,
     )
 
+    function.attrs = f_header_def.attrs
     function.attrs.leaf = new_context.is_leaf_context
-    function.attrs.naked = f_header_def.qualifiers.is_naked
-    function.attrs.mangle = not f_header_def.qualifiers.is_no_mangle
-    function.attrs.inline = FunctionInlineAttribute.from_flag(
-        f_header_def.qualifiers.is_inline,
-    )
 
-    if f_header_def.qualifiers.is_public:
-        function.attrs.visibility = Visibility.PUBLIC
-
-    function.attrs.no_return = f_header_def.qualifiers.is_no_return
     function.module = context.module
 
     _validate_function_defintion_attributes(function)
@@ -328,17 +316,17 @@ def parse_lambda_function_definition(
     assert not context.scope.is_global
 
     f_header_def = consume_function_definition(context, context.next_token())
-
-    if f_header_def.qualifiers.is_extern:
+    attrs = f_header_def.attrs
+    if attrs.external:
         raise FatalError(LambdaWithAttributeError(at=token.location, attr="extern"))
 
-    if f_header_def.qualifiers.is_inline:
+    if attrs.inline == FunctionInlineAttribute.ALWAYS:
         raise FatalError(LambdaWithAttributeError(at=token.location, attr="inline"))
 
-    if f_header_def.qualifiers.is_public:
+    if attrs.visibility == Visibility.PUBLIC:
         raise FatalError(LambdaWithAttributeError(at=token.location, attr="visibility"))
 
-    assert not f_header_def.qualifiers.is_no_mangle, "no-mangled lambda"
+    assert f_header_def.attrs.mangle, "no-mangled lambda"
 
     # TODO(@kirillzhosul): doesn't anonymous functions do not hold their names?
     if context.scope.lookup(f_header_def.name):
@@ -359,12 +347,9 @@ def parse_lambda_function_definition(
         parameters=f_header_def.parameters,
         return_type=f_header_def.return_type,
     )
+    function.attrs = f_header_def.attrs
     function.attrs.mangle = False
     function.attrs.leaf = new_context.is_leaf_context
-    function.attrs.naked = f_header_def.qualifiers.is_naked
-    function.attrs.no_return = f_header_def.qualifiers.is_no_return
-
-    function.attrs.visibility = Visibility.PRIVATE
 
     function.module = context.module
     assert not context.scope.is_global
@@ -387,6 +372,7 @@ def _inject_function_parameter_load(
     scope = context.scope
     for param in reversed(parameters):
         assert param.name
+        # TODO(@kirillzhosul): obscured logic due to codegen + ABI changes
         if is_naked:
             # Naked function has no prologue, so parameters are not loaded onto the
             # operand stack - they are passed in registers (per C ABI) and the naked

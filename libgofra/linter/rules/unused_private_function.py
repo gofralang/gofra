@@ -21,7 +21,7 @@ class UnusedPrivateFunctionRule:
     )
     level = LintLevel.WARN
 
-    def check(self, module: Module, context: LintContext) -> Iterable[LintDiagnostic]:  # noqa: ARG002
+    def check(self, module: Module, context: LintContext) -> Iterable[LintDiagnostic]:
         call_graph = context.call_graph
         if call_graph is None:
             return
@@ -33,6 +33,9 @@ class UnusedPrivateFunctionRule:
                 continue
             if function.attrs.inline:
                 # Inline ones are always internal private but probably track usages?
+                continue
+
+            if hash(module.entry_point_ref) == hash(function):
                 continue
 
             yield LintDiagnostic(

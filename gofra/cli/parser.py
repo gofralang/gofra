@@ -15,7 +15,7 @@ COMMAND_GROUPS = {
 
 
 class RootArgumentParser(ArgumentParser):
-    def format_help(self) -> str:
+    def format_help(self) -> str:  # noqa: vulture
         subparsers = next(a for a in self._actions if a.dest == "command")
         helps = {a.dest: a.help for a in subparsers._choices_actions}  # noqa: SLF001  # pyright: ignore[reportAttributeAccessIssue]
         width = max(map(len, helps), default=0)

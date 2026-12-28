@@ -16,7 +16,12 @@ Extern functions cannot have a body so they do not have `end` block (assuming th
 from dataclasses import dataclass
 
 from libgofra.diagnostics import FatalError
-from libgofra.hir.function import FunctionParameter
+from libgofra.hir.function import (
+    FunctionAttributes,
+    FunctionInlineAttribute,
+    FunctionParameter,
+    Visibility,
+)
 from libgofra.lexer import Token
 from libgofra.lexer.keywords import Keyword
 from libgofra.lexer.tokens import TokenType
@@ -36,30 +41,20 @@ from .errors import (
 
 
 @dataclass
-class FunctionHeaderQualifiers:
-    is_inline: bool
-    is_extern: bool
-    is_public: bool
-    is_no_return: bool
-    is_naked: bool
-    is_no_mangle: bool
-
-
-@dataclass
 class FunctionHeaderDefinition:
     at: Token
     name: str
     parameters: list[FunctionParameter]
     return_type: Type
 
-    qualifiers: FunctionHeaderQualifiers
+    attrs: FunctionAttributes
 
 
 def consume_function_definition(
     context: ParserContext,
     token: Token,
 ) -> FunctionHeaderDefinition:
-    token, qualifiers = consume_function_qualifiers(context, token)
+    token, attrs = consume_function_attributes(context, token)
     function_name, parameters, return_type = consume_concrete_function_signature(
         context,
         token,
@@ -75,14 +70,14 @@ def consume_function_definition(
         function_name,
         parameters,
         return_type,
-        qualifiers,
+        attrs,
     )
 
 
-def consume_function_qualifiers(
+def consume_function_attributes(
     context: ParserContext,
     token: Token,
-) -> tuple[Token, FunctionHeaderQualifiers]:
+) -> tuple[Token, FunctionAttributes]:
     """Consume parser context assuming given token is last popped, and it is a function modifier (or base function).
 
     Accepts `inline`, `extern`, `function` keywords as tokens.
@@ -100,14 +95,7 @@ def consume_function_qualifiers(
         Keyword.ATTR_FUNC_NO_MANGLE,
     ), token.value
 
-    qualifiers = FunctionHeaderQualifiers(
-        is_inline=False,
-        is_extern=False,
-        is_public=False,
-        is_no_return=False,
-        is_naked=False,
-        is_no_mangle=False,
-    )
+    attrs = FunctionAttributes()
 
     next_token = token
     while next_token:
@@ -118,69 +106,66 @@ def consume_function_qualifiers(
 
         match next_token.value:
             case Keyword.ATTR_FUNC_INLINE:
-                if qualifiers.is_inline:
+                if attrs.inline == FunctionInlineAttribute.ALWAYS:
                     raise FatalError(
                         ParserFunctionModifierReappliedError(
                             at=next_token.location,
                         ),
                     )
-                qualifiers.is_inline = True
+                attrs.inline = FunctionInlineAttribute.ALWAYS
             case Keyword.ATTR_FUNC_EXTERN:
-                if qualifiers.is_extern:
+                if attrs.external:
                     raise FatalError(
                         ParserFunctionModifierReappliedError(
                             at=next_token.location,
                         ),
                     )
-                qualifiers.is_extern = True
+                attrs.external = True
             case Keyword.FUNCTION:
                 break
             case Keyword.ATTR_PUBLIC:
-                if qualifiers.is_public:
+                if attrs.visibility == Visibility.PUBLIC:
                     raise FatalError(
                         ParserFunctionModifierReappliedError(
                             at=next_token.location,
                         ),
                     )
-                qualifiers.is_public = True
+                attrs.visibility = Visibility.PUBLIC
             case Keyword.ATTR_FUNC_NO_RETURN:
-                if qualifiers.is_no_return:
+                if attrs.no_return:
                     raise FatalError(
                         ParserFunctionModifierReappliedError(
                             at=next_token.location,
                         ),
                     )
-                qualifiers.is_no_return = True
+                attrs.no_return = True
             case Keyword.ATTR_FUNC_NO_MANGLE:
-                if qualifiers.is_no_mangle:
+                if not attrs.mangle:
                     raise FatalError(
                         ParserFunctionModifierReappliedError(
                             at=next_token.location,
                         ),
                     )
-                qualifiers.is_no_mangle = True
+                attrs.mangle = False
             case Keyword.ATTR_FUNC_NAKED:
-                if qualifiers.is_naked:
+                if attrs.naked:
                     raise FatalError(
                         ParserFunctionModifierReappliedError(
                             at=next_token.location,
                         ),
                     )
-                qualifiers.is_naked = True
+                attrs.naked = True
             case _:
                 raise FatalError(
                     ParserExpectedFunctionKeywordError(at=next_token.location),
                 )
 
-        if qualifiers.is_extern and qualifiers.is_inline:
+        if attrs.external and attrs.inline == FunctionInlineAttribute.ALWAYS:
             raise FatalError(
                 ParserFunctionIsBothInlineAndExternalError(
                     at=next_token.location,
                 ),
             )
-
-        if qualifiers.is_inline and qualifiers.is_no_return:
-            ...  # Warning/error?
 
         next_token = context.next_token()
 
@@ -191,4 +176,4 @@ def consume_function_qualifiers(
             ),
         )
 
-    return (next_token, qualifiers)
+    return (next_token, attrs)
