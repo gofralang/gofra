@@ -84,7 +84,6 @@ pub func void http_server_start[
     end
 end
 
-
 func int _http_server_read_request[*HTTPRequest request]
     var total_read int;
     &total_read request.socket &request.io_rx_buffer[0] HTTP_IO_BUFFER_CAP true "WARNING: Unable to read HTTP request!" call http_read_message !<

@@ -24,6 +24,12 @@ pub func int sc_close[fd_t fd]
     fd LINUX_SYSCALL_CODE.CLOSE call __syscall1
 end
 
+pub func int sc_mkdir[CStr path, int mode]
+    // Create a directory named by the given path.
+    // Returns 0 on success, or a negative errno on error (e.g. -17 for EEXIST).
+    path typecast int mode LINUX_SYSCALL_CODE.MKDIR call __syscall2
+end
+
 pub func int sc_waitpid[int pid, *i32 status, int options]
     // Wait for a child process to change its state (e.g terminated or stopped).
     // Returns PID of the changed child process, or a negative errno on error.

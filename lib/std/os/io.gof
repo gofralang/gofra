@@ -22,6 +22,7 @@ pub func int write_fd_cstr[fd_t fd, CStr ptr, int len]
 end
 
 #ifndef OS_WINDOWS
+
 pub func int read_fd[fd_t fd, *string str]
     // Read a string from given file descriptor and returns number of bytes read
     fd; str.data; str.len
@@ -40,12 +41,13 @@ end
 pub func int open_fd[*string path, int flags, int mode]
     // Open file as file descriptor from path as string
     path.data flags mode call open_fd_cstr end
-  #endif
+
 
 pub func int open_fd_cstr[CStr path, int flags, int mode]
     // Open file as file descriptor from path as c-string
-    path flags mode call sc_open end
-  #endif
+    path flags mode call sc_open 
+end
+
 
 pub func int close_fd[fd_t fd]
     // Close a file descriptor. Returns 0 on success or a negative errno.
@@ -55,6 +57,21 @@ end
 pub func int seek_fd[fd_t fd, int offset, int whence]
     // Move the file offset. Returns the new offset or a negative errno.
     fd offset whence call sc_lseek
+end
+
+pub func int mkdir_cstr[CStr path, int mode]
+
+    path; mode
+  #ifdef   OS_LINUX   call sc_mkdir
+  #elifdef OS_DARWIN  call sc_mkdir
+  #else               compile_error "No target implementation for mkdir_cstr"
+  #endif
+end
+
+pub func int mkdir[*string path, int mode]
+  // Create a directory named by the given c-string path.
+  // Returns 0 on success, or a negative errno on error (e.g. -17 for EEXIST).
+    path.data; mode; call mkdir_cstr
 end
 #endif
 

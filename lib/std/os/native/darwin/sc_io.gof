@@ -30,6 +30,12 @@ pub func int sc_select[int nfds, *fd_t[] readfds, *fd_t[] writefds, *fd_t[] exce
     nfds readfds typecast int writefds typecast int exceptfds typecast int timeout typecast int DARWIN_SYSCALL_CODE.SELECT call __syscall5
 end
 
+pub func int sc_mkdir[CStr path, int mode]
+    // Create a directory named by the given path.
+    // Returns 0 on success, or a negative errno on error (e.g. -17 for EEXIST).
+    path typecast int mode DARWIN_SYSCALL_CODE.MKDIR call __syscall2
+end
+
 pub func int sc_lseek[fd_t fd, int offset, int whence]
     // Reposition read/write file offset
     fd offset whence DARWIN_SYSCALL_CODE.LSEEK call __syscall3
