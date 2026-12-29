@@ -23,12 +23,12 @@ compile_error "No _start implementation for current target"
 pub naked no_mangle func void start[]
     // argc/argv are already in RDI/RSI on Darwin (dyld, LC_MAIN).
     // _main returns its status in RAX (void main is normalized to 0).
-    inline_raw_asm "andq $-16, %rsp"       // align stack before call
+    inline_raw_asm "andq $-16, %rsp" // align stack before call
     inline_raw_asm "callq _main"
-    inline_raw_asm "movl %eax, %edi"       // exit status
+    inline_raw_asm "movl %eax, %edi" // exit status
     inline_raw_asm "movl $0x2000001, %eax" // SYS_exit
     inline_raw_asm "syscall"
-    inline_raw_asm "ud2"                   // unreachable
+    inline_raw_asm "ud2" // unreachable
 end
 #else
 compile_error "No _start implementation for current target"

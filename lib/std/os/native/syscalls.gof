@@ -105,7 +105,6 @@ pub naked func int __syscall5[int arg0, int arg1, int arg2, int arg3, int arg4, 
     inline_raw_asm "ret"
 end
 
-
 pub naked func int __syscall6[int arg0, int arg1, int arg2, int arg3, int arg4, int arg5, int number]
     inline_raw_asm "movq 8(%rsp), %rax"
     inline_raw_asm "movq %rcx, %r10"

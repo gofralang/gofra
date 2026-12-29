@@ -1,5 +1,6 @@
 #include "std/string_builder.gof"
 #include "std/net/socket.gof"
+#include "std/string.gof"
 
 pub func int http_send_response[
     *NetSocket socket,
@@ -19,6 +20,15 @@ pub func int http_send_response[
     sb "Content-Type: " sb_append
     sb content_type sb_append
     sb "\r\n" sb_append
+
+    var buffer char[21]
+    var content_length string;
+    body.len &buffer sizeof buffer &content_length call int_to_string drop
+
+    sb "Content-Length: " sb_append
+    sb &content_length sb_append
+    sb "\r\n" sb_append
+
     sb "Connection: close\r\n" sb_append
     sb "\r\n" sb_append
 
@@ -27,7 +37,7 @@ pub func int http_send_response[
 
     // Finalize to network
     var sv_out string;
-    sb &sv_out sb_to_string
+    sb &sv_out call sb_to_string_ownership
 
     socket &sv_out
     call net_write_socket_string return

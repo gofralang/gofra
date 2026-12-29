@@ -2,8 +2,6 @@
 #include "std/memory/utils.gof"
 #include "std/memory/static_heap.gof"
 
-// TODO: free
-
 struct StringBuilder
     data CStr
     len int
@@ -34,7 +32,30 @@ pub func void sb_append[*StringBuilder sb, *string sv]
     &sb.len sb.len sv.len + !<
 end
 
+pub func void sb_free[*StringBuilder sb]
+    // Freeing inside bump allocator (pool / arena) is redundant
+    sb drop
+end
+
 pub func void sb_to_string[*StringBuilder sb, *string sv]
+    sb sv call sb_to_string_ownership
+end
+
+pub func void sb_to_string_ownership[*StringBuilder sb, *string sv]
+    /// Transform string builder to string with passing ownership
     &sv.data sb.data !<
     &sv.len sb.len !<
+    &sb.data 0 typecast CStr !<
+    &sb.len 0 !<
+end
+
+pub func CStr sb_to_string_copy[*StringBuilder sb, *string sv]
+    /// Transform string builder to string with copy allocation
+    var buf CStr;
+    &buf sb.len static_heap_alloc typecast CStr !<
+    buf sb.data sb.len call memcpy drop
+    &sv.data buf !<
+    &sv.len sb.len !<
+
+    buf return
 end
