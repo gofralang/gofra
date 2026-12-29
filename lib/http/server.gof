@@ -1,0 +1,93 @@
+// ==============================================
+// HTTP server implementation
+// TODO: Add async/thread support
+// ==============================================
+
+#include "std/types.gof"
+#include "std/os/errno.gof"
+#include "std/net/socket.gof"
+#include "std/memory/static_heap.gof"
+#include "std/io.gof"
+
+#include "http/common.gof"
+#include "http/request.gof"
+#include "http/response.gof"
+#include "http/status.gof"
+
+#ifndef STD_HTTP_SERVER_ALLOCATOR
+// Primitive allocator setup
+    #define STD_HTTP_SERVER_ALLOCATOR static_heap_alloc
+    #define STD_HTTP_SERVER_DEALLOCATOR drop drop
+#endif
+
+const HTTP_DEFAULT_BACKLOG = 128
+
+type HTTPRequestHandler func void _[*HTTPRequest request]
+struct HTTPServer
+    // HTTP Server instance for HTTP library
+
+    socket *NetSocket // System socket opened for listening
+
+    request HTTPRequest // Internal single-request =0
+end
+
+pub func *HTTPServer http_server_new[]
+    var server *HTTPServer;
+    &server
+    sizeof HTTPServer
+    STD_HTTP_SERVER_ALLOCATOR typecast *HTTPServer
+    !<
+
+    server return
+end
+
+pub func void http_server_close[*HTTPServer server]
+    server.socket call net_close_socket
+    server STD_HTTP_SERVER_DEALLOCATOR
+end
+
+pub func void http_server_start[
+    *HTTPServer server,
+    HTTPRequestHandler handler,
+    *string ipv4,
+    int port
+]
+    &server.socket
+    ipv4 port HTTP_DEFAULT_BACKLOG
+    call net_ipv4_tcp_listener
+    !<
+
+    server.socket typecast int 0 == if
+        "TCP listener failed!" eprint_fatal
+    end
+
+    "[http_server] Listening on " print ipv4 print ":" print port print_int "...\n" print
+
+    var request HTTPRequest;
+    while true do
+        &request.socket server.socket call net_accept_socket !<
+
+        request.socket.fd 0 < if
+            "Failed to accept client socket!" eprint_fatal
+        end
+
+        "[http_server][request] " print
+        request.socket call net_peer_address_string call print
+        "\n" print
+
+        &request call _http_server_read_request drop
+        &request call handler
+
+        request.socket call net_close_socket 0 < if
+            "WARNING: Unable to close client socket!\n" eprint
+        end
+    end
+end
+
+
+func int _http_server_read_request[*HTTPRequest request]
+    var total_read int;
+    &total_read request.socket &request.io_rx_buffer[0] HTTP_IO_BUFFER_CAP true "WARNING: Unable to read HTTP request!" call http_read_message !<
+
+    total_read return
+end

@@ -10,6 +10,12 @@ enum DARWIN_ERRNO
     EFAULT        = 14
     EADDRNOTAVAIL = 49
     EADDRINUSE    = 48
+    ENETUNREACH   = 51
+    ETIMEDOUT     = 60
+    ECONNREFUSED  = 61
+    EHOSTUNREACH  = 65
+    ECONNRESET    = 54
+    EPIPE         = 32
 end
 
 pub func *string darwin_strerror[int errno]
@@ -24,6 +30,11 @@ pub func *string darwin_strerror[int errno]
     errno DARWIN_ERRNO.EINTR == if "Interrupted system call" return end
     errno DARWIN_ERRNO.EIO == if "Input/output error" return end
     errno DARWIN_ERRNO.EBADF == if "Bad file descriptor" return end
-
+    errno DARWIN_ERRNO.ENETUNREACH == if "Network is unreachable" return end
+    errno DARWIN_ERRNO.ETIMEDOUT == if "Operation timed out" return end
+    errno DARWIN_ERRNO.ECONNREFUSED == if "Connection refused" return end
+    errno DARWIN_ERRNO.EHOSTUNREACH == if "No route to host" return end
+    errno DARWIN_ERRNO.ECONNRESET == if "Connection reset by peer" return end
+    errno DARWIN_ERRNO.EPIPE == if "Broken pipe" return end
     "Unknown error" return
 end

@@ -1,0 +1,146 @@
+// ==============================================
+// Shared HTTP wire helpers used by both client and server
+// ==============================================
+
+#include "std/types.gof"
+#include "std/io.gof"
+#include "std/string.gof"
+#include "std/string_builder.gof"
+#include "std/net/socket.gof"
+
+// ------------------------------------------------------------
+// Find the end of an HTTP header block in a raw buffer.
+// Returns the offset right after the terminating empty line, or -1 when the
+// terminator is not fully contained within the given data length.
+// Recognizes the empty-line forms accepted by the HTTP server reader:
+//   "\r\n\r\n", "\n\r\n" and "\n\n"
+// The scan never reads past `len` bytes of the buffer.
+// ------------------------------------------------------------
+pub func int http_find_headers_end[CStr data, int len]
+    var i int = 0
+
+    // Scan temporaries (hoisted: names must stay unique across sibling blocks)
+    var t1 int;
+    var t2 int;
+    var t3 int;
+
+    var c0 int;
+    var c1 int;
+    var c2 int;
+    var c3 int;
+
+    while i len < do
+        &c0 data[i] typecast int !<
+
+        // \r\n\r\n — canonical HTTP header terminator
+        c0 '\r' == if
+            i 3 + len < if
+                &t1 i 1 + !<
+                &c1 data[t1] typecast int !<
+
+                &t2 i 2 + !<
+                &c2 data[t2] typecast int !<
+
+                &t3 i 3 + !<
+                &c3 data[t3] typecast int !<
+
+                c1 '\n' == if
+                    c2 '\r' == if
+                        c3 '\n' == if
+                            i 4 + return
+                        end
+                    end
+                end
+            end
+        end
+
+        // \n\n or \n\r\n — bare LF variants of the empty line
+        c0 '\n' == if
+            i 1 + len < if
+                &t1 i 1 + !<
+                &c1 data[t1] typecast int !<
+
+                c1 '\n' == if
+                    i 2 + return
+                end
+
+                c1 '\r' == if
+                    i 2 + len < if
+                        &t2 i 2 + !<
+                        &c2 data[t2] typecast int !<
+
+                        c2 '\n' == if
+                            i 3 + return
+                        end
+                    end
+                end
+            end
+        end
+
+        &i i 1 + !<
+    end
+
+    -1 return
+end
+
+// ------------------------------------------------------------
+// Read an HTTP message (request or response) from a socket into a buffer.
+// Reads chunks until one of:
+//   - the peer has closed the connection (EOF),
+//   - the buffer capacity is reached,
+//   - when stop_at_headers_end is set — the header block terminator is found.
+// On a socket error prints the given warning message and returns whatever was
+// read so far (partial count >= 0), mirroring the plain read semantics.
+// ------------------------------------------------------------
+pub func int http_read_message[
+    *NetSocket socket,
+    CStr buffer,
+    int capacity,
+    bool stop_at_headers_end,
+    *string io_error_msg
+]
+    var total_read int = 0
+
+    while total_read capacity < do
+        var n int
+        &n
+        socket
+        &buffer[total_read]
+        capacity total_read -
+        call net_read_socket !<
+
+        n 0 < if
+            io_error_msg eprint
+            total_read return
+        end
+
+        n 0 == if
+            // Peer has closed the connection
+            total_read return
+        end
+
+        &total_read total_read n + !<
+
+        stop_at_headers_end if
+            buffer total_read call http_find_headers_end 0 >= if
+                total_read return
+            end
+        end
+    end
+
+    total_read return
+end
+
+// ------------------------------------------------------------
+// Append a "Content-Length: <length>\r\n" header to the string builder
+// ------------------------------------------------------------
+pub func void http_append_content_length[*StringBuilder sb, int length]
+    sb "Content-Length: " sb_append
+
+    var buf char[21]
+    var sv string;
+    length &buf sizeof buf &sv call int_to_string drop
+
+    sb &sv sb_append
+    sb "\r\n" sb_append
+end

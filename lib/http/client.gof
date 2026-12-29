@@ -1,0 +1,220 @@
+// ==============================================
+// Simple synchronous HTTP/1.1 client
+// ==============================================
+
+#include "std/types.gof"
+#include "std/os/errno.gof"
+#include "std/net/socket.gof"
+#include "std/io.gof"
+#include "std/string.gof"
+#include "std/string_builder.gof"
+#include "std/memory/static_heap.gof"
+
+#include "http/common.gof"
+#include "http/status.gof"
+
+#ifndef HTTP_CLIENT_IO_BUFFER_CAP
+    #define HTTP_CLIENT_IO_BUFFER_CAP 512
+#endif
+
+struct HTTPClientResponse
+    status_code int
+    status_text string
+    body string // response body (points into io_rx_buffer)
+    io_rx_buffer char[HTTP_CLIENT_IO_BUFFER_CAP]
+    total_read int
+end
+
+pub func int http_client_send_request[
+    *NetSocket socket,
+    *string method,
+    *string path,
+    *string host,
+    *string body
+]
+    var sb *StringBuilder;
+    &sb call sb_new !<
+
+    sb method sb_append
+    sb " " sb_append
+    sb path sb_append
+    sb " HTTP/1.1\r\n" sb_append
+
+    sb "Host: " sb_append
+    sb host sb_append
+    sb "\r\n" sb_append
+
+    sb "Connection: close\r\n" sb_append
+
+    body.len 0 > if
+        sb body.len call http_append_content_length
+    end
+
+    sb "\r\n" sb_append
+
+    // Body
+    body.len 0 > if
+        sb body sb_append
+    end
+
+    var sv_out string;
+    sb &sv_out call sb_to_string_ownership
+
+    socket &sv_out call net_write_socket_string return
+end
+
+pub func int http_client_read_response[
+    *NetSocket socket,
+    *HTTPClientResponse resp
+]
+    var total_read int;
+    &total_read socket &resp.io_rx_buffer[0] HTTP_CLIENT_IO_BUFFER_CAP false "WARNING: Unable to read HTTP response!\n" call http_read_message !<
+
+    &resp.total_read total_read !<
+    resp.total_read return
+end
+
+func int _http_client_parse_status_line[
+    *HTTPClientResponse resp
+]
+
+    var i int      = 0
+    var spaces int = 0
+
+    while i resp.total_read < do
+        var c int;
+        &c resp.io_rx_buffer[i] typecast int !<
+
+        c ' ' == if
+            &spaces spaces 1 + !<
+            spaces 1 == if
+                var code int = 0
+                var k int    = 0
+                var _x int;
+                while k 3 < do
+                    var d int;
+                    &_x i 1 + k + !<
+                    &d resp.io_rx_buffer[_x] typecast int !<
+                    d '0' < if
+                        &code 0 !<
+                        0 return
+                    end
+                    d '9' > if
+                        &code 0 !<
+                        0 return
+                    end
+                    &code code 10 * d '0' - + !<
+                    &k k 1 + !<
+                end
+                &resp.status_code code !<
+
+                var start int;
+                &start i 1 + !<
+
+                var text_end int;
+                &text_end resp.total_read !<
+
+                var j int;
+                &j start !<
+                while j resp.total_read < do
+                    var tc int;
+                    &tc resp.io_rx_buffer[j] typecast int !<
+                    tc '\r' == if
+                        &text_end j !<
+                        &j resp.total_read !<
+                    end
+                    tc '\n' == if
+                        &text_end j !<
+                        &j resp.total_read !<
+                    end
+                    &j j 1 + !<
+                end
+
+                &resp.status_text.data &resp.io_rx_buffer[start] !<
+                &resp.status_text.len text_end start - !<
+
+                1 return
+            end
+        end
+
+        c '\n' == if
+            0 return
+        end
+
+        &i i 1 + !<
+    end
+
+    0 return
+end
+
+pub func int http_client_request[
+    *HTTPClientResponse resp,
+    *string ipv4,
+    int port,
+    *string method,
+    *string path,
+    *string host,
+    *string body
+]
+    var socket *NetSocket;
+    &socket call net_ipv4_tcp_socket !<
+
+    var rc int;
+    &rc socket ipv4 port call net_ipv4_connect_socket !<
+
+    rc 0 != if
+        "Failed to connect to server: " eprint
+        rc os_strerror eprintln
+        -1 return
+    end
+
+    var send_rc int
+    &send_rc socket method path host body call http_client_send_request !<
+    send_rc 0 < if
+        "Failed to send request: " eprint
+        send_rc os_strerror eprintln
+
+        socket call net_close_socket drop
+        -1 return
+    end
+
+    var read_rc int
+    &read_rc socket resp call http_client_read_response !<
+    socket call net_close_socket drop
+
+    read_rc 0 <= if
+        "Failed to read response: " eprint
+        read_rc os_strerror eprintln
+        -1 return
+    end
+
+    var parse_rc int
+    &parse_rc resp call _http_client_parse_status_line !<
+    parse_rc 0 == if
+        "Failed to parse response!" eprintln
+        -1 return
+    end
+
+    var body_off int
+    &body_off &resp.io_rx_buffer[0] resp.total_read call http_find_headers_end !<
+    body_off 0 < if
+        // Header block was not terminated within the received data — empty body
+        &resp.body.data &resp.io_rx_buffer[0] !<
+        &resp.body.len 0 !<
+    else
+        &resp.body.data &resp.io_rx_buffer body_off + !<
+        &resp.body.len resp.total_read body_off - !<
+    end
+
+    0 return
+end
+
+pub func int http_client_get[
+    *HTTPClientResponse resp,
+    *string ipv4,
+    int port,
+    *string path,
+    *string host
+]
+    resp ipv4 port "GET" path host "" call http_client_request return
+end

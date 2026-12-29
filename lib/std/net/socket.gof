@@ -17,6 +17,21 @@ end
     #define STD_NET_SOCKET_DEALLOCATOR drop drop
 #endif
 
+pub func int net_ipv4_connect_socket[*NetSocket socket, *string ipv4, int port]
+    // Connect socket to given address and port
+    var sock_addr sockaddr_in;
+
+    &sock_addr
+    ipv4 call parse_ipv4_address
+    port
+    call ipv4_to_sockaddr
+
+    socket.fd
+    &sock_addr
+    sizeof sockaddr_in
+    call os_connect return
+end
+
 // Create and allocate network socket for IPv4 TCP connections
 pub func *NetSocket net_ipv4_tcp_socket[]
     var net_sock *NetSocket;

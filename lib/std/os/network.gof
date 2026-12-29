@@ -26,6 +26,11 @@ pub func int os_setsockopt[fd_t fd, int level, int optname, *void optval, int op
     fd level optname optval optlen sc_setsockopt return
 end
 
+pub func int os_connect[fd_t fd, *sockaddr_in addr, int addr_len]
+    // Connect a socket to the given address
+    fd addr addr_len call sc_connect return
+end
+
 pub func int os_shutdown[fd_t fd, int how]
     fd how call sc_shutdown
 end

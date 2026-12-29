@@ -2,4 +2,5 @@
 // HTTP client/server interaction
 // ==============================================
 
-#include "http_server.gof"
+#include "http/client.gof"
+#include "http/server.gof"

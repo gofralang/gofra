@@ -2,6 +2,8 @@
 #include "std/net/socket.gof"
 #include "std/string.gof"
 
+#include "http/common.gof"
+
 pub func int http_send_response[
     *NetSocket socket,
     *string status_text,
@@ -21,13 +23,7 @@ pub func int http_send_response[
     sb content_type sb_append
     sb "\r\n" sb_append
 
-    var buffer char[21]
-    var content_length string;
-    body.len &buffer sizeof buffer &content_length call int_to_string drop
-
-    sb "Content-Length: " sb_append
-    sb &content_length sb_append
-    sb "\r\n" sb_append
+    sb body.len call http_append_content_length
 
     sb "Connection: close\r\n" sb_append
     sb "\r\n" sb_append
