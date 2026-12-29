@@ -42,11 +42,20 @@ extern pub func int GetFPS[]
 
 extern pub func void TraceLog[int logLevel, CStr text]
 
+// Audio device management
+extern pub func void InitAudioDevice[]
+extern pub func void CloseAudioDevice[]
+extern pub func bool IsAudioDeviceReady[]
+
 extern pub func bool IsKeyPressed[int key]
 extern pub func bool IsKeyDown[int key]
 extern pub func bool IsKeyReleased[int key]
 
 extern pub func bool IsMouseButtonPressed[int button]
+extern pub func int GetMouseX[]
+extern pub func int GetMouseY[]
+extern pub func bool IsMouseButtonDown[int button]
+extern pub func f32 GetMouseWheelMove[]
 extern pub func void SetMouseCursor[int cursor]
 
 extern func int GetRandomValue[int min, int max]
