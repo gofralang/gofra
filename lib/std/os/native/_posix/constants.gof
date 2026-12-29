@@ -34,3 +34,8 @@
 #define PROC_STATUS_EXITCODE_MASK  0xFF
 #define PROC_STATUS_EXITCODE_SHIFT 8
 #define PROC_STATUS_STOPPED        0x7F
+
+// POSIX seek-fd
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2

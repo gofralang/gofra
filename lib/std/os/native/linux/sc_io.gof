@@ -24,6 +24,18 @@ pub func int sc_close[fd_t fd]
     fd LINUX_SYSCALL_CODE.CLOSE call __syscall1
 end
 
+pub func int sc_lseek[fd_t fd, int offset, int whence]
+    // Reposition the read/write file offset.
+    // Returns the new offset, or a negative errno on error.
+    fd offset whence LINUX_SYSCALL_CODE.LSEEK call __syscall3
+end
+
+pub func int sc_unlink[CStr path]
+    // Delete the file named by the given path.
+    // Returns 0 on success, or a negative errno on error.
+    path typecast int LINUX_SYSCALL_CODE.UNLINK call __syscall1
+end
+
 pub func int sc_mkdir[CStr path, int mode]
     // Create a directory named by the given path.
     // Returns 0 on success, or a negative errno on error (e.g. -17 for EEXIST).

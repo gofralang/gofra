@@ -42,12 +42,10 @@ pub func int open_fd[*string path, int flags, int mode]
     // Open file as file descriptor from path as string
     path.data flags mode call open_fd_cstr end
 
-
 pub func int open_fd_cstr[CStr path, int flags, int mode]
     // Open file as file descriptor from path as c-string
-    path flags mode call sc_open 
+    path flags mode call sc_open
 end
-
 
 pub func int close_fd[fd_t fd]
     // Close a file descriptor. Returns 0 on success or a negative errno.
@@ -69,9 +67,15 @@ pub func int mkdir_cstr[CStr path, int mode]
 end
 
 pub func int mkdir[*string path, int mode]
-  // Create a directory named by the given c-string path.
-  // Returns 0 on success, or a negative errno on error (e.g. -17 for EEXIST).
+    // Create a directory named by the given c-string path.
+    // Returns 0 on success, or a negative errno on error (e.g. -17 for EEXIST).
     path.data; mode; call mkdir_cstr
+end
+
+pub func int unlink_cstr[CStr path]
+    // Delete the file named by the given c-string path.
+    // Returns 0 on success, or a negative errno on error.
+    path call sc_unlink
 end
 #endif
 

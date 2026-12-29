@@ -25,6 +25,12 @@ pub func int sc_close[fd_t fd]
     fd DARWIN_SYSCALL_CODE.CLOSE call __syscall1
 end
 
+pub func int sc_unlink[CStr path]
+    // Delete the file named by the given path.
+    // Returns 0 on success, or a negative errno on error.
+    path typecast int DARWIN_SYSCALL_CODE.UNLINK call __syscall1
+end
+
 pub func int sc_select[int nfds, *fd_t[] readfds, *fd_t[] writefds, *fd_t[] exceptfds, *sc_timeval_t timeout]
     // Await given descriptors to be ready
     nfds readfds typecast int writefds typecast int exceptfds typecast int timeout typecast int DARWIN_SYSCALL_CODE.SELECT call __syscall5
