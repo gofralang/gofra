@@ -1,0 +1,314 @@
+/// WIP JSON library, unstable public interface
+/// Use with care to changes
+
+#include "types.gof"
+
+pub func int json_advance_delims[CStr buf, int len, int p]
+    var done bool = false
+    var ch char;
+    var ci int;
+
+    while done lnot do
+        p len < if
+            &ch buf[p] !<
+            &ci ch typecast int !<
+            ci 32 != ci 9 != ci 13 != ci 10 != ci 44 != && && && && if
+                &done true !<
+            else
+                &p p 1 + !<
+            end
+        else
+            &done true !<
+        end
+    end
+
+    p return
+end
+
+pub func int json_ws_skip[CStr buf, int len, int p]
+    while p len < buf[p] typecast int 32 == && do
+        &p p 1 + !<
+    end
+    p return
+end
+
+pub func int json_find_key[CStr buf, int len, CStr key, int klen, int lo, int hi]
+    var p int;
+    var found int = -1
+    var j int;
+    var match_ok bool;
+    var li int;
+    var lc int;
+    var rv int;
+    var qc int;
+    var qcolon int;
+    var qclose int;
+    var cq int;
+    var vc int;
+    var bound int;
+
+    &p lo !<
+
+    while found 0 < p hi < && do
+        &qc buf[p] typecast int !<
+
+        qc 34 == if
+            &bound p klen 2 + + !<
+            bound len <= if
+                &match_ok true !<
+                &j 0 !<
+
+                while j klen < do
+                    &li p j 1 + + !<
+                    &lc buf[li] typecast int !<
+                    &rv key[j] typecast int !<
+                    lc rv != if
+                        &match_ok false !<
+                    end
+                    &j j 1 + !<
+                end
+
+                match_ok if
+                    &qclose p klen 1 + + !<
+                    &cq buf[qclose] typecast int !<
+
+                    cq 34 == if
+                        &qcolon qclose 1 + !<
+                        while qcolon len < buf[qcolon] typecast int 32 == && do
+                            &qcolon qcolon 1 + !<
+                        end
+                        &vc buf[qcolon] typecast int !<
+                        vc 58 == if
+                            &found qcolon 1 + !<
+                        end
+                    end
+                end
+            end
+        end
+
+        found 0 < if
+            &p p 1 + !<
+        end
+    end
+
+    found return
+end
+
+pub func int json_skip_value[CStr buf, int len, int i]
+    var p int;
+    var c int;
+    var cc int;
+    var ncc int;
+    var stopp bool;
+    var sstop bool;
+    var handled bool;
+    var is_open bool;
+    var depth int;
+    var sdone bool;
+
+    &p i !<
+
+    while p len < buf[p] typecast int 32 == && do
+        &p p 1 + !<
+    end
+
+    p len >= if
+        -1 return
+    end
+
+    &c buf[p] typecast int !<
+
+    c 34 == if
+        &p p 1 + !<
+        &stopp false !<
+        while stopp lnot do
+            p len >= if
+                -1 return
+            end
+            &cc buf[p] typecast int !<
+            cc 92 == if
+                &p p 2 + !<
+            else
+                cc 34 == if
+                    &p p 1 + !<
+                    &stopp true !<
+                else
+                    &p p 1 + !<
+                end
+            end
+        end
+        p return
+    end
+
+    &is_open false !<
+    c 123 == if
+        &is_open true !<
+    end
+    c 91 == if
+        &is_open true !<
+    end
+
+    is_open if
+        &depth 1 !<
+        &p p 1 + !<
+
+        while depth 0 > p len < && do
+            &handled false !<
+            &cc buf[p] typecast int !<
+
+            cc 34 == if
+                &handled true !<
+                &p p 1 + !<
+                &sstop false !<
+                while sstop lnot do
+                    p len >= if
+                        -1 return
+                    end
+                    &ncc buf[p] typecast int !<
+                    ncc 92 == if
+                        &p p 2 + !<
+                    else
+                        ncc 34 == if
+                            &p p 1 + !<
+                            &sstop true !<
+                        else
+                            &p p 1 + !<
+                        end
+                    end
+                end
+            end
+
+            handled lnot if
+                cc 123 == if
+                    &depth depth 1 + !<
+                end
+                cc 91 == if
+                    &depth depth 1 + !<
+                end
+                cc 125 == if
+                    &depth depth 1 - !<
+                end
+                cc 93 == if
+                    &depth depth 1 - !<
+                end
+                &p p 1 + !<
+            end
+        end
+
+        depth 0 > if
+            -1 return
+        end
+        p return
+    end
+
+    &sdone false !<
+    while sdone lnot do
+        p len < if
+            &ncc buf[p] typecast int !<
+            ncc 44 != ncc 125 != ncc 93 != ncc 32 != ncc 9 != ncc 10 != ncc 13 != ncc 0 != && && && && && && && if
+                &p p 1 + !<
+            else
+                &sdone true !<
+            end
+        else
+            &sdone true !<
+        end
+    end
+
+    p return
+end
+
+pub func int json_string_end[CStr buf, int len, int open_q]
+    var p int;
+    var cc int;
+    var stopp bool = false;
+
+    open_q 0 < if
+        -1 return
+    end
+
+    &p open_q 1 + !<
+
+    while stopp lnot do
+        p len >= if
+            -1 return
+        end
+        &cc buf[p] typecast int !<
+        cc 92 == if
+            &p p 2 + !<
+        else
+            cc 34 == if
+                &stopp true !<
+                &p p 1 + !<
+            else
+                &p p 1 + !<
+            end
+        end
+    end
+
+    p return
+end
+
+pub func int json_int_at[CStr buf, int len, int i]
+    var p int;
+    var v int    = 0;
+    var neg bool = false;
+    var c int;
+    var cont bool;
+
+    &p i !<
+
+    while p len < buf[p] typecast int 32 == && do
+        &p p 1 + !<
+    end
+
+    p len >= if
+        0 return
+    end
+
+    &c buf[p] typecast int !<
+    c 34 == if
+        &p p 1 + !<
+    end
+
+    &c buf[p] typecast int !<
+    c 45 == if
+        &neg true !<
+        &p p 1 + !<
+    end
+
+    &cont true !<
+    while cont do
+        p len < if
+            &c buf[p] typecast int !<
+            c 47 > c 58 < && if
+                &v v 10 * c 48 - + !<
+                &p p 1 + !<
+            else
+                &cont false !<
+            end
+        else
+            &cont false !<
+        end
+    end
+
+    neg if
+        &v v -1 * !<
+    end
+
+    v return
+end
+
+pub func int copy_bytes[CStr dst, int di, CStr src, int n]
+    var j int = 0;
+    var ch char;
+
+    while j n < do
+        &ch src[j] !<
+        &dst[di] ch !<
+        &di di 1 + !<
+        &j j 1 + !<
+    end
+
+    di return
+end

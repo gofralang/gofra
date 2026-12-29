@@ -1,0 +1,94 @@
+#include "std"
+#include "std/json.gof"
+
+#define TESTKIT_EXPECTED_EXIT_CODE 0
+
+// Layout (length 65), positions precomputed by hand:
+//   0:{ 1:"a":->5 (int 1) | 7:"bb":->12 (span start 13, len 3 "two")
+//   18:"ccc":->24 ('[') skip->29 | 30:"d":->34 ('{') skip->43
+//   35:"e":->39 (span len 1 "f") | 44:"q":->48 (escaped-quote value, len 4)
+//   55:"n":->59 (quoted negative number -> -42)
+const TEST_JSON = "{\"a\":1,\"bb\":\"two\",\"ccc\":[1,2],\"d\":{\"e\":\"f\"},\"q\":\"x\\\"y\",\"n\":\"-42\"}"
+
+const K_A    = "a"
+const K_BB   = "bb"
+const K_CCC  = "ccc"
+const K_D    = "d"
+const K_E    = "e"
+const K_Q    = "q"
+const K_N    = "n"
+const K_GONE = "zzz"
+
+// Raw bytes: quote + 11 letters, no closing quote.
+const UNTERMINATED = "\"unterminated"
+
+func int main[]
+    var tb char[80]
+    var ln int;
+    var p int;
+    var v int;
+    var e int;
+
+    // Load main document into the local buffer.
+    var n int;
+    &n &tb[0] 0 TEST_JSON.data 65 call copy_bytes !<
+    &ln 65 !<
+
+    tb[0] typecast int 123 != if 1 return end
+
+    &p &tb[0] ln 6 call json_advance_delims !<
+    p 7 != if 2 return end
+
+    &p &tb[0] ln K_A.data K_A.len 0 ln call json_find_key !<
+    p 5 != if 3 return end
+    &v &tb[0] ln p call json_int_at !<
+    v 1 != if 4 return end
+
+    &p &tb[0] ln K_BB.data K_BB.len 0 ln call json_find_key !<
+    p 12 != if 5 return end
+    &e &tb[0] ln p call json_string_end !<
+    e 17 != if 6 return end
+    e p 1 + - 1 - 3 != if 7 return end
+
+    &p &tb[0] ln K_CCC.data K_CCC.len 0 ln call json_find_key !<
+    p 24 != if 8 return end
+    &e &tb[0] ln p call json_skip_value !<
+    e 29 != if 9 return end
+
+    &p &tb[0] ln K_D.data K_D.len 29 ln call json_find_key !<
+    p 34 != if 10 return end
+    &e &tb[0] ln p call json_skip_value !<
+    e 43 != if 11 return end
+
+    &p &tb[0] ln K_E.data K_E.len 34 43 call json_find_key !<
+    p 39 != if 12 return end
+    &e &tb[0] ln p call json_string_end !<
+    e 42 != if 13 return end
+
+    // Escaped quote inside a string value must not terminate it early:
+    // "q":"x\"y" -> end past closing quote, len 4, first byte 'x'.
+    &p &tb[0] ln K_Q.data K_Q.len 0 ln call json_find_key !<
+    p 48 != if 14 return end
+    &e &tb[0] ln p call json_string_end !<
+    e 54 != if 15 return end
+    e p 1 + - 1 - 4 != if 16 return end
+    tb[49] typecast int 120 != if 17 return end
+
+    // Quoted negative number parses to -42.
+    &p &tb[0] ln K_N.data K_N.len 0 ln call json_find_key !<
+    p 59 != if 18 return end
+    &v &tb[0] ln p call json_int_at !<
+    v -42 != if 19 return end
+
+    // Missing key -> negative.
+    &p &tb[0] ln K_GONE.data K_GONE.len 0 ln call json_find_key !<
+    p 0 < lnot if 20 return end
+
+    // Unterminated string -> json_string_end reports failure.
+    var m int;
+    &m &tb[0] 0 UNTERMINATED.data 12 call copy_bytes !<
+    &e &tb[0] m 0 call json_string_end !<
+    e 0 < lnot if 21 return end
+
+    0 return
+end
