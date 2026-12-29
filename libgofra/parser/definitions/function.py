@@ -203,6 +203,7 @@ def _declare_external_function(
         return_type=spec.return_type,
     )
     function.attrs = spec.attrs
+    function.attrs.mangle = False
     function.module = context.module
 
     context.scope.declare_function(function)
