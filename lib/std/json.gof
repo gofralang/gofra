@@ -298,17 +298,3 @@ pub func int json_int_at[CStr buf, int len, int i]
 
     v return
 end
-
-pub func int copy_bytes[CStr dst, int di, CStr src, int n]
-    var j int = 0;
-    var ch char;
-
-    while j n < do
-        &ch src[j] !<
-        &dst[di] ch !<
-        &di di 1 + !<
-        &j j 1 + !<
-    end
-
-    di return
-end

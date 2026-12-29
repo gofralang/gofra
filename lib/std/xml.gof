@@ -1,0 +1,117 @@
+/// WIP XML tag-extraction library, unstable public interface
+/// Use with care to changes
+///
+/// Stateless helpers over (buf, len) pairs in the spirit of std/json.gof:
+/// no globals, no buffers owned by this module; the caller provides every
+/// destination buffer and its capacity.
+
+#include "string.gof"
+
+#define XML_TAG_MAX 24
+
+// Find needle inside buf[0..len) at or after start; match index or -1.
+pub func int xml_find[CStr buf, int len, CStr needle, int nlen, int start]
+    var p int;
+    var found int = -1
+    var j int;
+    var match_ok bool;
+    var li int;
+    var lc int;
+    var rv int;
+    var bound int;
+
+    &p start !<
+    &bound len nlen - !<
+
+    while found 0 < p bound < && do
+        &match_ok true !<
+        &j 0 !<
+
+        while j nlen < do
+            &li p j + !<
+            &lc buf[li] typecast int !<
+            &rv needle[j] typecast int !<
+            lc rv != if
+                &match_ok false !<
+            end
+            &j j 1 + !<
+        end
+
+        match_ok if
+            &found p !<
+        end
+
+        found 0 < if
+            &p p 1 + !<
+        end
+    end
+
+    found return
+end
+
+// Extract <tag>value</tag> from buf[0..len): copies the NUL-terminated value
+// into out (cap bytes including the terminator). Returns the value length,
+// -1 when the tag or its closing pair is missing, -2 when it does not fit.
+pub func int xml_field[CStr buf, int len, CStr tag, CStr out, int cap]
+    var tl int;
+    var t1 int;
+    var t2 int;
+    var nd int;
+    var os int;
+    var vs int;
+    var oc int;
+    var vl int;
+    var capm1 int;
+    var nn int;
+    var opat char[32];
+    var cpat char[32];
+
+    &tl tag call cstr_len !<
+
+    cap 2 < if
+        -1 return
+    end
+    tl 0 == if
+        -1 return
+    end
+    tl XML_TAG_MAX > if
+        -1 return
+    end
+
+    &opat[0] '<' !<
+    &nd &opat[1] 0 tag tl call copy_bytes !<
+    &t1 tl 1 + !<
+    &opat[t1] '>' !<
+    &t2 t1 1 + !<
+    &opat[t2] '\0' !<
+
+    &cpat[0] '<' !<
+    &cpat[1] '/' !<
+    &nd &cpat[2] 0 tag tl call copy_bytes !<
+    &t1 tl 2 + !<
+    &cpat[t1] '>' !<
+    &t2 t1 1 + !<
+    &cpat[t2] '\0' !<
+
+    &os buf len &opat[0] tl 2 + 0 call xml_find !<
+    os 0 < if
+        -1 return
+    end
+
+    &vs os tl 2 + + !<
+    &oc buf len &cpat[0] tl 3 + vs call xml_find !<
+    oc 0 < if
+        -1 return
+    end
+
+    &vl oc vs - !<
+    &capm1 cap 1 - !<
+    capm1 vl < if
+        -2 return
+    end
+
+    &nn &out[0] 0 &buf[vs] vl call copy_bytes !<
+    &out[vl] '\0' !<
+
+    vl return
+end

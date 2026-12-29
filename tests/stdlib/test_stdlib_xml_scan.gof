@@ -1,0 +1,94 @@
+#include "std"
+#include "std/xml.gof"
+
+#define TESTKIT_EXPECTED_EXIT_CODE 0
+
+// Layout (length 146), positions precomputed by hand:
+//   <host> @15  -> value len 20 ("api.music.yandex.net", NUL at out[20])
+//   <path> @48  -> value len 35 ("/U2FsdGVkX1/path/with-slash_abc-123")
+//   <ts>   @96  -> value len 11 ("1a2c236421f")
+//   <s>   @116  -> value len 7  ("i3-9QGH"), </s> @126
+const TEST_XML = "<download-info><host>api.music.yandex.net</host><path>/U2FsdGVkX1/path/with-slash_abc-123</path><ts>1a2c236421f</ts><s>i3-9QGH</s></download-info>"
+
+// Opening pair without its closing counterpart.
+const NOCLOSE_XML = "<download-info><host>api.music.yandex.net</host><ts>1a2c"
+
+const EXP_HOST = "api.music.yandex.net"
+const EXP_PATH = "/U2FsdGVkX1/path/with-slash_abc-123"
+const EXP_TS   = "1a2c236421f"
+const EXP_S    = "i3-9QGH"
+
+const K_HOST  = "host"
+const K_PATH  = "path"
+const K_TS    = "ts"
+const K_S     = "s"
+const K_GONE  = "region"
+const K_EMPTY = ""
+const NHOST   = "<host>"
+
+func bool _same[CStr a, CStr b, int n]
+    var i int   = 0
+    var ok bool = true
+    while i n < do
+        var ac int;
+        var bc int;
+        &ac a[i] typecast int !<
+        &bc b[i] typecast int !<
+        ac bc != if
+            &ok false !<
+        end
+        &i i 1 + !<
+    end
+    ok return
+end
+
+func int main[]
+    var ob char[64]
+    var op char[64]
+    var rc int;
+    var zc int;
+    var ok bool;
+    var pos int;
+
+    // host: length, content, NUL terminator
+    &rc TEST_XML.data TEST_XML.len K_HOST.data &ob[0] 64 call xml_field !<
+    rc 20 != if 1 return end
+    &ok &ob[0] EXP_HOST.data rc call _same !<
+    ok lnot if 2 return end
+    &zc ob[rc] typecast int !<
+    zc 0 != if 3 return end
+
+    // path: slashes inside the value survive (close-tag search stays honest)
+    &rc TEST_XML.data TEST_XML.len K_PATH.data &op[0] 64 call xml_field !<
+    rc 35 != if 4 return end
+    &ok &op[0] EXP_PATH.data rc call _same !<
+    ok lnot if 5 return end
+
+    // ts and the tag adjacent to it
+    &rc TEST_XML.data TEST_XML.len K_TS.data &ob[0] 64 call xml_field !<
+    rc 11 != if 6 return end
+    &ok &ob[0] EXP_TS.data rc call _same !<
+    ok lnot if 7 return end
+    &rc TEST_XML.data TEST_XML.len K_S.data &ob[0] 64 call xml_field !<
+    rc 7 != if 8 return end
+    &ok &ob[0] EXP_S.data rc call _same !<
+    ok lnot if 9 return end
+
+    // failure modes: missing tag, cap overflow, unclosed pair, empty tag
+    &rc TEST_XML.data TEST_XML.len K_GONE.data &ob[0] 64 call xml_field !<
+    rc -1 != if 10 return end
+    &rc TEST_XML.data TEST_XML.len K_PATH.data &ob[0] 10 call xml_field !<
+    rc -2 != if 11 return end
+    &rc NOCLOSE_XML.data NOCLOSE_XML.len K_TS.data &ob[0] 64 call xml_field !<
+    rc -1 != if 12 return end
+    &rc TEST_XML.data TEST_XML.len K_EMPTY.data &ob[0] 64 call xml_field !<
+    rc -1 != if 13 return end
+
+    // xml_find: absolute position and start offset skipping the first hit
+    &pos TEST_XML.data TEST_XML.len NHOST.data NHOST.len 0 call xml_find !<
+    pos 15 != if 14 return end
+    &pos TEST_XML.data TEST_XML.len NHOST.data NHOST.len 16 call xml_find !<
+    pos -1 != if 15 return end
+
+    0 return
+end
