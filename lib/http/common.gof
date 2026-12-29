@@ -144,3 +144,106 @@ pub func void http_append_content_length[*StringBuilder sb, int length]
     sb &sv sb_append
     sb "\r\n" sb_append
 end
+
+// Write one "%XX" triplet (uppercase hex) for byte value v into dst at di;
+// returns the offset after the triplet (di + 3).
+func int _url_write_pct[int v, CStr dst, int di]
+    var hi int;
+    var lo int;
+    var t1 int;
+    var t2 int;
+    var n1 int;
+    var n2 int;
+    var res int;
+
+    &hi v 16 / !<
+    &lo v 16 % !<
+
+    &dst[di] '%' !<
+    &n1 di 1 + !<
+
+    hi 10 < if
+        &dst[n1] '0' hi + !<
+    else
+        &t1 hi 10 - !<
+        &dst[n1] 'A' t1 + !<
+    end
+
+    &n2 di 2 + !<
+    lo 10 < if
+        &dst[n2] '0' lo + !<
+    else
+        &t2 lo 10 - !<
+        &dst[n2] 'A' t2 + !<
+    end
+
+    &res di 3 + !<
+    res return
+end
+
+// ------------------------------------------------------------
+// Percent-encode src[0..len) into dst per RFC 3986: the unreserved set
+// (A-Z a-z 0-9 '-' '.' '_' '~') is copied through, every other byte
+// becomes '%XX' with uppercase hex digits. The result is NOT
+// NUL-terminated; the caller appends terminators/suffixes itself.
+// Returns the number of bytes written, or -1 when the result would not
+// fit into cap bytes (dst may hold a partial prefix in that case).
+// ------------------------------------------------------------
+pub func int url_percent_encode[CStr src, int len, CStr dst, int cap]
+    var si int = 0;
+    var di int;
+    var nd int;
+    var ch char;
+    var ci int;
+    var unres bool;
+    var need int;
+
+    &di 0 !<
+
+    while si len < do
+        &ch src[si] !<
+        &ci ch typecast int !<
+
+        &unres false !<
+        ci 65 >= ci 90 <= && if
+            &unres true !<
+        end
+        ci 97 >= ci 122 <= && if
+            &unres true !<
+        end
+        ci 48 >= ci 57 <= && if
+            &unres true !<
+        end
+        ci 45 == if
+            &unres true !<
+        end
+        ci 46 == if
+            &unres true !<
+        end
+        ci 95 == if
+            &unres true !<
+        end
+        ci 126 == if
+            &unres true !<
+        end
+
+        unres if
+            di cap >= if
+                -1 return
+            end
+            &dst[di] ch !<
+            &di di 1 + !<
+        else
+            &need di 3 + !<
+            cap need < if
+                -1 return
+            end
+            &nd ci dst di call _url_write_pct !<
+            &di nd !<
+        end
+
+        &si si 1 + !<
+    end
+
+    di return
+end

@@ -1,0 +1,73 @@
+#include "std"
+#include "http/common.gof"
+
+#define TESTKIT_EXPECTED_EXIT_CODE 0
+
+// RFC 3986 percent-encoding: unreserved set passes through, everything
+// else becomes %XX with uppercase hex. Expected outputs precomputed.
+const S_SIMPLE   = "mood:aggressive" // 15 raw -> "mood%3Aaggressive" (17)
+const EXP_SIMPLE = "mood%3Aaggressive"
+const S_UNRES    = "aZ09-._~" // all unreserved, 8 bytes untouched
+const S_PCT      = "100%" // '%' -> %25, 4 raw -> 6 encoded
+const EXP_PCT    = "100%25"
+const S_SLASH    = "/" // '/' -> %2F
+const EXP_SLASH  = "%2F"
+const S_BIG      = "ab:cd:ef:gh:ij:kl:mno:pqr" // 25 raw, 7 colons -> 39 encoded
+const S_NONE     = "" // empty input
+#define OUT_CAP 64
+
+func bool _same[CStr a, CStr b, int n]
+    var i int   = 0
+    var ok bool = true
+    while i n < do
+        var ac int;
+        var bc int;
+        &ac a[i] typecast int !<
+        &bc b[i] typecast int !<
+        ac bc != if
+            &ok false !<
+        end
+        &i i 1 + !<
+    end
+    ok return
+end
+
+func int main[]
+    var ob char[OUT_CAP]
+    var rc int;
+    var ok bool;
+
+    // simple colon case
+    &rc S_SIMPLE.data S_SIMPLE.len &ob[0] OUT_CAP call url_percent_encode !<
+    rc 17 != if 1 return end
+    &ok &ob[0] EXP_SIMPLE.data rc call _same !<
+    ok lnot if 2 return end
+
+    // unreserved set passes through byte-for-byte
+    &rc S_UNRES.data S_UNRES.len &ob[0] OUT_CAP call url_percent_encode !<
+    rc 8 != if 3 return end
+    &ok &ob[0] S_UNRES.data rc call _same !<
+    ok lnot if 4 return end
+
+    // percent sign itself gets encoded
+    &rc S_PCT.data S_PCT.len &ob[0] OUT_CAP call url_percent_encode !<
+    rc 6 != if 5 return end
+    &ok &ob[0] EXP_PCT.data rc call _same !<
+    ok lnot if 6 return end
+
+    // lone slash
+    &rc S_SLASH.data S_SLASH.len &ob[0] OUT_CAP call url_percent_encode !<
+    rc 3 != if 7 return end
+    &ok &ob[0] EXP_SLASH.data rc call _same !<
+    ok lnot if 8 return end
+
+    // capacity refusal
+    &rc S_BIG.data S_BIG.len &ob[0] 10 call url_percent_encode !<
+    rc -1 != if 9 return end
+
+    // empty input encodes to zero bytes
+    &rc S_NONE.data 0 &ob[0] OUT_CAP call url_percent_encode !<
+    rc 0 != if 10 return end
+
+    0 return
+end
