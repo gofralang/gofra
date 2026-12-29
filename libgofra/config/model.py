@@ -19,6 +19,7 @@ class BuildConfig:
 
 @dataclass
 class RuntimeConfig:
+    implicit_runtime_import: bool = True
     oob_checks: bool = False
 
 

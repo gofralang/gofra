@@ -26,6 +26,8 @@ def inject_runtime_entry(
     """Attach the runtime entry module to an executable root module."""
     if module.entry_point_ref is None:
         return
+    if not config.runtime.implicit_runtime_import:
+        return
 
     entry_path = try_resolve_and_find_real_include_path(
         RUNTIME_ENTRY_PATH,
