@@ -24,9 +24,11 @@ class UnusedGlobalVariableRule:
 
     def check(self, module: Module, context: LintContext) -> Iterable[LintDiagnostic]:
         for variable in self._iter_candidate_variables(module):
-            if context.references.is_global_used(variable.name):
-                continue
             if variable.name.startswith("_"):
+                continue
+            if variable.is_public:
+                continue
+            if context.references.is_global_used(variable.name):
                 continue
             yield LintDiagnostic(
                 rule_id=self.id,
