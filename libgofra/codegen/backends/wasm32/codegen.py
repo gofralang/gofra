@@ -631,7 +631,7 @@ class WASM32CodegenBackend(CodeGeneratorBackend):
                 yield CommentNode(f"Symbol=&{op.operand}")
             case OperatorType.PUSH_STRING:
                 assert isinstance(op.operand, str)
-                string_raw = str(op.token.text[1:-1])
+                string_raw = str(op.operand)
                 self._strings_to_load[self._symtable_next_offset] = (
                     string_raw,
                     op.operand,

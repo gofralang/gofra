@@ -444,7 +444,7 @@ def _lower_operator(  # noqa: PLR0913
             stack.append(dst)
         case OperatorType.PUSH_STRING:
             assert isinstance(op.operand, str)
-            string_raw = str(op.token.text[1:-1])
+            string_raw = str(op.operand)
             label = string_pool.add(string_raw)
             v = b.vreg()
             b.mov_label_addr(v, label)

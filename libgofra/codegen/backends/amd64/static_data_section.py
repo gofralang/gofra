@@ -6,7 +6,10 @@ from libgofra.codegen.common.initializer import (
     parse_initializer,
 )
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
-from libgofra.codegen.common.string_pool import StringPool
+from libgofra.codegen.common.string_pool import (
+    StringPool,
+    escape_asm_quoted_string,
+)
 from libgofra.codegen.sections._factory import SectionType
 from libgofra.hir.variable import Variable
 from libgofra.types._base import Type
@@ -159,4 +162,5 @@ def write_text_string_section(
         return
     context.section(SectionType.STRINGS)
     for data, name in strings.items():
-        context.fd.write(f'{name}{reference_suffix}: .asciz "{data}"\n')
+        escaped = escape_asm_quoted_string(data)
+        context.fd.write(f'{name}{reference_suffix}: .asciz "{escaped}"\n')

@@ -54,9 +54,7 @@ def write_initialized_data_section(
         writer.directive("align", 8)
 
     for data, name in strings.items():
-        # TODO: Proper constant name mangling for string
-        decoded_string = data.encode().decode("unicode_escape")
-        length = len(decoded_string)
+        length = len(data.encode())
         writer.label(name)
         writer.directive("quad", f"{name}d")
         writer.directive("quad", length)

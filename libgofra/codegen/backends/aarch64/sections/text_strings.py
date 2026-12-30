@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from libgofra.codegen.common.string_pool import escape_asm_quoted_string
 from libgofra.codegen.sections._factory import SectionType
 
 if TYPE_CHECKING:
@@ -24,4 +25,4 @@ def write_text_string_section(
     writer.section(SectionType.STRINGS)
     for data, name in strings.items():
         writer.label(f"{name}{reference_suffix}")
-        writer.directive("asciz", f'"{data}"')
+        writer.directive("asciz", f'"{escape_asm_quoted_string(data)}"')

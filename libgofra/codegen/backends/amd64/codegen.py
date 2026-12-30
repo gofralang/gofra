@@ -176,7 +176,8 @@ def amd64_operator_instructions(
             context.fd.write(f"{label}:\n")
         case OperatorType.PUSH_STRING:
             assert isinstance(operator.operand, str)
-            string_raw = str(operator.token.text[1:-1])
+            # Finalized operand value (see LIR lowering for rationale)
+            string_raw = str(operator.operand)
             label = context.string_pool.add(string_raw)
             push_static_address_onto_stack(context, segment=label)
         case OperatorType.FUNCTION_CALL:

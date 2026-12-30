@@ -1,9 +1,32 @@
-"""General string pool for codegen.
+r"""General string pool for codegen.
 
 Provides general support for deduplication and tracking labels for unique strings.
 """
 
 from collections.abc import ItemsView
+
+
+def escape_asm_quoted_string(text: str) -> str:
+    out: list[str] = []
+    for char in text:
+        code = ord(char)
+        match char:
+            case "\\":
+                out.append("\\\\")
+            case '"':
+                out.append('\\"')
+            case "\n":
+                out.append("\\n")
+            case "\r":
+                out.append("\\r")
+            case "\t":
+                out.append("\\t")
+            case _:
+                if code < 0x20 or code == 0x7F:
+                    out.append(f"\\{code:03o}")
+                else:
+                    out.append(char)
+    return "".join(out)
 
 
 class StringPool:
