@@ -1,3 +1,4 @@
+import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -111,6 +112,28 @@ def toolchain_assemble_executable(
     return artifact_path
 
 
+def _scan_test_feature_names(path: Path) -> list[str]:
+    """Collect feature names from `#define TESTKIT_FEATURES <names...>` directives.
+
+    Test files opt into experimental features per-case (same spirit as the
+    `TESTKIT_EXPECTED_*` macros). The source is pre-scanned textually because
+    the feature flags must be known before parsing starts (the parser itself
+    gates feature-gated syntax), which rules out reading them from the macros
+    registry populated during preprocessing.
+    """
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+
+    names: list[str] = []
+    for line in text.splitlines():
+        match = re.match(r"\s*#define\s+TESTKIT_FEATURES\s+(.+?)\s*$", line)
+        if match:
+            names.extend(match.group(1).split())
+    return names
+
+
 def evaluate_test_case(
     path: Path,
     args: CLIArguments,
@@ -127,7 +150,7 @@ def evaluate_test_case(
             libraries=[],
             additional_flags=[],
         ),
-        features=FeatureFlags(),  # TODO(@kirillzhosul): Unable to propagate to testkit
+        features=FeatureFlags.from_names(_scan_test_feature_names(path)),
         cache=CacheConfig(build_cache_dir=cache_directory),
     )
     try:
