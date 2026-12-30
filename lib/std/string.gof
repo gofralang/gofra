@@ -120,6 +120,19 @@ pub func bool string_eq[*string a, *string b]
     true return
 end
 
+pub func bool cstr_eq[CStr a, CStr b]
+    var i int = 0;
+
+    while a[i] typecast int 0 != do
+        a[i] typecast int b[i] typecast int != if
+            false return
+        end
+        &i i 1 + !<
+    end
+    
+    true return
+end
+
 // Check whether a string view contains given character.
 pub func bool string_has_char[*string s, char c]
     var n int;

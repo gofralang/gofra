@@ -90,16 +90,15 @@ end
 pub func int file_size_for_path[*string path]
     var fd int;
     var sz int;
-    
+
     &fd path.data O_RDONLY 0 call open_fd_cstr !<
     fd 0 < if -1 return end
 
     &sz fd call file_size !<
     fd call close_fd drop
-    
+
     sz return
 end
-
 
 // True when the path opens for reading. On POSIX this is also true
 // for directories; open an fd and use file_size to inspect content.
