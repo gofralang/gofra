@@ -23,7 +23,7 @@ pub func int xml_find[CStr buf, int len, CStr needle, int nlen, int start]
     &p start !<
     &bound len nlen - !<
 
-    while found 0 < p bound < && do
+    while found 0 < p bound <= && do
         &match_ok true !<
         &j 0 !<
 

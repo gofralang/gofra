@@ -26,6 +26,13 @@ const K_GONE  = "region"
 const K_EMPTY = ""
 const NHOST   = "<host>"
 
+// End-flush regressions: needle/close-tag occupying the FINAL bytes.
+const FLUSH_DOC    = "abcYamufra"
+const FLUSH_TAGGED = "<v>flush</v>"
+const FLUSH_N      = "Yamufra"
+const FLUSH_V      = "v"
+const EXP_FLUSH    = "flush"
+
 func bool _same[CStr a, CStr b, int n]
     var i int   = 0
     var ok bool = true
@@ -89,6 +96,17 @@ func int main[]
     pos 15 != if 14 return end
     &pos TEST_XML.data TEST_XML.len NHOST.data NHOST.len 16 call xml_find !<
     pos -1 != if 15 return end
+
+    // End-flush: a match starting exactly at len - nlen must be found.
+    // (Regression for the p < bound loop edge.)
+    &pos FLUSH_DOC.data 10 FLUSH_N.data FLUSH_N.len 0 call xml_find !<
+    pos 3 != if 16 return end
+
+    // End-flush tagged doc: the closing pair ends AT the buffer boundary.
+    &rc FLUSH_TAGGED.data 12 FLUSH_V.data FLUSH_V.len &ob[0] 32 call xml_field !<
+    rc 5 != if 17 return end
+    &ok &ob[0] EXP_FLUSH.data rc call _same !<
+    ok lnot if 18 return end
 
     0 return
 end
