@@ -72,6 +72,21 @@ pub func int mkdir[*string path, int mode]
     path.data; mode; call mkdir_cstr
 end
 
+pub func bool mkdir_if_needed[CStr path, int mode]
+    // TODO(@kirillzhosul): refactor within IO + FS high level
+    var rc int;
+    &rc path mode call mkdir_cstr !<
+
+    rc 0 == if
+        true return
+    end
+
+    rc DARWIN_ERRNO.EEXIST + 0 == if
+        true return
+    end
+
+    false return
+end
 pub func int unlink_cstr[CStr path]
     // Delete the file named by the given c-string path.
     // Returns 0 on success, or a negative errno on error.

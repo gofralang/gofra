@@ -8,6 +8,7 @@ enum DARWIN_ERRNO
     EIO           = 5
     EBADF         = 9
     EFAULT        = 14
+    EEXIST        = 17
     EADDRNOTAVAIL = 49
     EADDRINUSE    = 48
     ENETUNREACH   = 51
