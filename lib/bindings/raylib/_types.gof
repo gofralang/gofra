@@ -5,6 +5,52 @@ struct Color
     a char // Color alpha value
 end
 
+struct Vector2
+    x f32 // Vector x component
+    y f32 // Vector y component
+end
+
+struct Rectangle
+    x f32
+    y f32
+    width f32
+    height f32
+end
+
+struct Image
+    data *void // pixel data (CPU memory)
+    width i32
+    height i32
+    mipmaps i32
+    format i32
+end
+
+// raylib Texture2D is a typedef of Texture
+struct Texture
+    id i32 // OpenGL texture id
+    width i32
+    height i32
+    mipmaps i32
+    format i32
+end
+
+struct GlyphInfo
+    value i32 // character value (Unicode)
+    offsetX i32
+    offsetY i32
+    advanceX i32
+    image Image // character image data
+end
+
+struct Font
+    baseSize i32 // base size (default char height)
+    glyphCount i32
+    glyphPadding i32
+    texture Texture // font texture atlas
+    recs *Rectangle // glyph rects in the texture
+    glyphs *GlyphInfo
+end
+
 const WHITE Color    = {r = -1, g = -1, b = -1, a = -1}
 const BLACK Color    = {r = 0, g = 0, b = 0, a = -2}
 const RAYWHITE Color = {r = -11, g = -11, b = -11, a = -2}
