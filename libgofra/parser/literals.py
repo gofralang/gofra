@@ -13,6 +13,9 @@ from libgofra.hir.literals import (
 from libgofra.lexer import Keyword
 from libgofra.lexer.tokens import TokenType
 from libgofra.parser._context import ParserContext
+from libgofra.parser.string_interpolation import (
+    reject_interpolation_in_literal_position,
+)
 
 if TYPE_CHECKING:
     from collections.abc import MutableMapping
@@ -126,8 +129,12 @@ def parse_string_literal(context: ParserContext) -> StringLiteral:
         msg = f"Expected STRING literal, but got {token.type.name} at {token.location}"
         raise ValueError(msg)
 
-    string_raw = str(token.text[1:-1])
-    return StringLiteral(token=token, value=string_raw)
+    # Literal positions cannot carry interpolation sequences; reject early so
+    # placeholder-shaped content never passes through silently
+    reject_interpolation_in_literal_position(context, token)
+
+    assert isinstance(token.value, str)
+    return StringLiteral(token=token, value=token.value)
 
 
 def parse_any_literal(context: ParserContext) -> Literal_T:

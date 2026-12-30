@@ -1,0 +1,236 @@
+// ==============================================
+// String interpolation support routines
+// ==============================================
+
+#define __GOFRA_INTERP_CAPACITY 512
+#define __GOFRA_INTERP_F64_PRECISION 6
+#define __GOFRA_INTERP_DIGIT_TRACE 32
+
+var __gofra_interp_buf char[__GOFRA_INTERP_CAPACITY];
+var __gofra_interp_cursor int;
+var __gofra_interp_out string;
+
+// ---------------------------------------------------------------------------
+// Low level primitives
+// ---------------------------------------------------------------------------
+
+// Append one byte code unit at the current cursor. Silently drops when full.
+func void __gofra_interp_put[i64 code]
+    var pos int;
+    &pos __gofra_interp_cursor !<
+
+    pos __GOFRA_INTERP_CAPACITY >= if
+        return
+    end
+
+    &__gofra_interp_buf[pos] code !<
+    &__gofra_interp_cursor pos 1 + !<
+end
+
+func void __gofra_interp_put_decimal[i64 raw_value]
+    var reversed char[24];
+    var idx int;
+    &idx 0 !<
+
+    // Zero special case handled before the consumption loop
+    raw_value 0 == if
+        '0' call __gofra_interp_put
+        return
+    end
+
+    var is_negative bool;
+    &is_negative false !<
+    raw_value 0 < if
+        &is_negative true !<
+    end
+
+    // Consume digits without negating (overflow safe for i64::MIN)
+    while raw_value 0 != do
+        var digit int;
+        &digit raw_value 10 % !<
+        digit 0 < if
+            &digit digit -1 * !<
+        end
+        &reversed[idx] digit '0' + !<
+        &raw_value raw_value 10 / !<
+        &idx idx 1 + !<
+    end
+
+    is_negative true == if
+        '-' call __gofra_interp_put
+    end
+
+    var count int;
+    &count idx !<
+
+    var j int;
+    &j count 1 - !<
+    while j 0 >= do
+        var c char;
+        &c reversed[j] !<
+        c typecast int call __gofra_interp_put
+        &j j 1 - !<
+    end
+end
+
+// ---------------------------------------------------------------------------
+// Public entry points called by generated code
+// ---------------------------------------------------------------------------
+
+pub func void __gofra_interp_reset[]
+    &__gofra_interp_cursor 0 !<
+end
+
+// Append raw bytes described by a *string view.
+pub func void __gofra_interp_append_str[*string sv]
+    var chunk_len int;
+    &chunk_len sv.len !<
+
+    var needed int;
+    &needed __gofra_interp_cursor chunk_len + !<
+    needed __GOFRA_INTERP_CAPACITY > if
+        return
+    end
+
+    var src_ptr *char;
+    &src_ptr sv.data !<
+
+    var i int;
+    &i 0 !<
+    while i chunk_len < do
+        var c char;
+        &c src_ptr[i] !<
+        c typecast int call __gofra_interp_put
+        &i i 1 + !<
+    end
+end
+
+pub func void __gofra_interp_append_i64[i64 value]
+    // Worst case signed 64-bit decimal width including sign digit
+    var needed int;
+    &needed __gofra_interp_cursor 21 + !<
+    needed __GOFRA_INTERP_CAPACITY > if
+        return
+    end
+
+    value call __gofra_interp_put_decimal
+end
+
+pub func void __gofra_interp_append_f64[f64 value]
+    // Reserve generous fixed budget covering any realistic fixed precision output
+    var needed int;
+    &needed __gofra_interp_cursor 40 + !<
+    needed __GOFRA_INTERP_CAPACITY > if
+        return
+    end
+
+    var mag float;
+    &mag value !<
+
+    mag 0.0 < if
+        '-' call __gofra_interp_put
+        &mag 0.0 mag - !<
+    end
+
+    // Naive half-up pre-rounding at the guard position: nudging the value by
+    // half a unit of the last visible digit lets the float adder carry into
+    // the integer side naturally (e.g. 0.99999995 -> 1.0), no integer
+    // cascade required
+    &mag mag 0.00000005 + !<
+
+    // Integer part through the shared decimal emitter (handles zero natively)
+    var ipart i64;
+    &ipart mag typecast int !<
+    ipart call __gofra_interp_put_decimal
+
+    // Fractional part extraction stays exact for binary-representable inputs
+    var frac float;
+    &frac mag ipart typecast float - !<
+
+    var digits char[__GOFRA_INTERP_DIGIT_TRACE];
+    var dcount int;
+    &dcount 0 !<
+
+    var step int;
+    &step 0 !<
+    while step __GOFRA_INTERP_F64_PRECISION < do
+        var scaled float;
+        &scaled frac 10.0 * !<
+        var d i64;
+        &d scaled typecast int !<
+        &digits[dcount] d '0' + !<
+        &dcount dcount 1 + !<
+        &frac scaled d typecast float - !<
+        &step step 1 + !<
+    end
+
+    // Digits were collected in order; trim trailing zeros only and emit the
+    // point plus remaining digits when a fractional part actually exists
+    var last_nz int;
+    &last_nz -1 !<
+
+    var k int;
+    &k 0 !<
+    while k dcount < do
+        var c_scan char;
+        &c_scan digits[k] !<
+        var cv1 i64;
+        &cv1 c_scan typecast int !<
+        cv1 '0' != if
+            &last_nz k !<
+        end
+        &k k 1 + !<
+    end
+
+    var effective_end int;
+    &effective_end 0 !<
+    last_nz 0 >= if
+        &effective_end last_nz 1 + !<
+    end
+    effective_end 0 <= if
+        return
+    end
+
+    '.' call __gofra_interp_put
+
+    var m int;
+    &m 0 !<
+    while m effective_end < do
+        var c_emit char;
+        &c_emit digits[m] !<
+        c_emit typecast int call __gofra_interp_put
+        &m m 1 + !<
+    end
+end
+
+// Materialize the accumulated scratch content as a *string descriptor living
+// in static storage; valid until the next interpolation sequence begins.
+pub func *string __gofra_interp_finish[]
+    &__gofra_interp_out.data &__gofra_interp_buf !<
+    &__gofra_interp_out.len __gofra_interp_cursor !<
+    &__gofra_interp_out return
+end
+
+pub func void __gofra_interp_append_cstr[*char src]
+    var i int = 0;
+
+    while src[i] typecast int '0' != do
+        src[i] typecast int call __gofra_interp_put
+        &i i 1 + !<
+    end
+end
+
+pub func void __gofra_interp_append_bool[bool value]
+    value if
+        't' call __gofra_interp_put
+        'r' call __gofra_interp_put
+        'u' call __gofra_interp_put
+        'e' call __gofra_interp_put
+    else
+        'f' call __gofra_interp_put
+        'a' call __gofra_interp_put
+        'l' call __gofra_interp_put
+        's' call __gofra_interp_put
+        'e' call __gofra_interp_put
+    end
+end

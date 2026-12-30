@@ -14,6 +14,16 @@ ESCAPE_SYMBOL = "\\"
 HEX_DIGITS = "0123456789abcdefABCDEF"
 OCTAL_DIGITS = "01234567"
 
+
+def is_identifier_start_char(char: str) -> bool:
+    """Whether given character may start an identifier (shared with the lexer core)."""
+    return char.isalpha() or char == "_"
+
+
+def is_identifier_part_char(char: str) -> bool:
+    """Whether given character may continue an identifier (shared with the lexer core)."""
+    return char.isalnum() or char == "_"
+
 # Escape sequences that are replaced with a single symbol
 SIMPLE_ESCAPE_SEQUENCES = {
     "n": "\n",
@@ -27,6 +37,10 @@ SIMPLE_ESCAPE_SEQUENCES = {
     "\\": "\\",
     "'": "'",
     '"': '"',
+    # Braces escaped explicitly so interpolated-string machinery can reserve
+    # `{name}` placeholders while still allowing literal braces via `\{`/`\}`
+    "{": "{",
+    "}": "}",
 }
 
 

@@ -18,6 +18,12 @@ class Feature(Enum):
         "infer literal 100 as I8 instead of I64",
         False,
     )
+    STRING_INTERPOLATION = (
+        "string-interpolation",
+        Stage.EXPERIMENTAL,
+        '`"text {var}"` interpolation placeholders in string literals',
+        False,
+    )
 
     def __init__(
         self,

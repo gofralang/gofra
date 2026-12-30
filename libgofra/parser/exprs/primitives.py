@@ -1,10 +1,17 @@
 from libgofra.lexer import Token
 from libgofra.parser._context import ParserContext
 from libgofra.parser.operators import IDENTIFIER_TO_OPERATOR_TYPE, OperatorType
+from libgofra.parser.string_interpolation import (
+    try_emit_string_with_interpolation,
+)
 
 
 def push_string_operator(context: ParserContext, token: Token) -> None:
     assert isinstance(token.value, str)
+
+    if try_emit_string_with_interpolation(context, token):
+        return
+
     context.push_new_operator(
         type=OperatorType.PUSH_STRING,
         token=token,

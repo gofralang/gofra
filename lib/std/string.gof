@@ -129,7 +129,7 @@ pub func bool cstr_eq[CStr a, CStr b]
         end
         &i i 1 + !<
     end
-    
+
     true return
 end
 

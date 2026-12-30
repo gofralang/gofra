@@ -103,7 +103,7 @@ func int main[]
     pos 3 != if 16 return end
 
     // End-flush tagged doc: the closing pair ends AT the buffer boundary.
-    &rc FLUSH_TAGGED.data 12 FLUSH_V.data FLUSH_V.len &ob[0] 32 call xml_field !<
+    &rc FLUSH_TAGGED.data 12 FLUSH_V.data &ob[0] 32 call xml_field !<
     rc 5 != if 17 return end
     &ok &ob[0] EXP_FLUSH.data rc call _same !<
     ok lnot if 18 return end

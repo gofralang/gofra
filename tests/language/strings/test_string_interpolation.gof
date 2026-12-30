@@ -1,0 +1,30 @@
+/// String interpolation basics: `{identifier}` placeholders splice variable,
+/// constant and parameter values into the surrounding literal text.
+///
+/// Covers: descriptor (*string) values, negative integers, adjacent
+/// placeholders without separator chunks, escaped `\{`/`}` staying literal,
+/// booleans as words and fixed-precision floats.
+
+#include "std"
+
+// Opt into the experimental interpolation feature for this test case
+#define TESTKIT_FEATURES string-interpolation
+
+#define TESTKIT_EXPECTED_EXIT_CODE 0
+#define TESTKIT_EXPECTED_STDOUT "Hello, Gofra!\nn=-42 b=true f=2.5\n-42-42 adj\n{not a placeholder} -42\n"
+
+const GREETING_SUFFIX = "!"
+
+func int main[]
+    var name *string = "Gofra";
+    var n int        = -42;
+    var b bool       = true;
+    var f float      = 2.5;
+
+    "Hello, {name}{GREETING_SUFFIX}\n" print
+    "n={n} b={b} f={f}\n" print
+    "{n}{n} adj\n" print
+    "\{not a placeholder} {n}\n" print
+
+    0 return
+end

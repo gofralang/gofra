@@ -54,5 +54,23 @@ def test_string_literal_tokenize_escaped_quote() -> None:
     _assert_is_string_token(tokenize_string_literal(state))
 
 
+def test_string_literal_tokenize_braces_pass_through() -> None:
+    # Interpolation placeholders live inside a single STRING token untouched
+    state = LexerState(source="toolchain")
+    state.set_line(0, '"hi {name}!"')
+    token = tokenize_string_literal(state)
+    _assert_is_string_token(token)
+    assert token.value == "hi {name}!"
+
+
+def test_string_literal_tokenize_escaped_braces() -> None:
+    # `\{` and `\}` are valid escapes resolving to plain braces
+    state = LexerState(source="toolchain")
+    state.set_line(0, r'"\{literal\}"')
+    token = tokenize_string_literal(state)
+    _assert_is_string_token(token)
+    assert token.value == "{literal}"
+
+
 def _assert_is_string_token(t: Token) -> None:
     assert t.type == TokenType.STRING

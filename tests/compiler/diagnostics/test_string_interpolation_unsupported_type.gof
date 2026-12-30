@@ -1,0 +1,14 @@
+/// Interpolation of an unsupported type (plain array) must be rejected with a
+/// dedicated diagnostic instead of silently producing garbage.
+
+#include "std"
+
+#define TESTKIT_FEATURES string-interpolation
+
+#define TESTKIT_EXPECT_COMPILE_ERROR "unsupported-interpolated-type"
+
+func int main[]
+    var arr char[4];
+    "{arr}\n" print
+    0 return
+end

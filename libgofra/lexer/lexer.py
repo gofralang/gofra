@@ -21,6 +21,10 @@ from libgofra.lexer.errors import (
     UnknownPreprocessorDirectiveError,
     UnknownSymbolError,
 )
+from libgofra.lexer.helpers import (
+    is_identifier_part_char,
+    is_identifier_start_char,
+)
 from libgofra.lexer.keywords import WORD_TO_KEYWORD, WORD_TO_PREPROCESSOR_KEYWORD
 from libgofra.lexer.literals.character import tokenize_character_literal
 from libgofra.lexer.literals.numeric import DECIMAL_DIGITS, scan_number
@@ -132,7 +136,7 @@ def _tokenize_next_token(state: LexerState) -> Token:
     if current in "+-" and _is_digit_at(line, col + 1):
         # A sign that is directly followed by a digit is a part of the number literal
         return scan_number(state)
-    if _is_identifier_start(current):
+    if is_identifier_start_char(current):
         return _tokenize_identifier(state)
 
     symbol = match_symbol_at(line, col)
@@ -150,7 +154,7 @@ def _tokenize_identifier(state: LexerState) -> Token:
     line = state.line
     start = state.col
 
-    while state.col < len(line) and _is_identifier_part(line[state.col]):
+    while state.col < len(line) and is_identifier_part_char(line[state.col]):
         state.col += 1
 
     word = line[start : state.col]
@@ -203,7 +207,7 @@ def _tokenize_preprocessor_directive(state: LexerState) -> Token:
 
     state.col += 1  # Skip the `#` symbol
     name_start = state.col
-    while state.col < len(line) and _is_identifier_part(line[state.col]):
+    while state.col < len(line) and is_identifier_part_char(line[state.col]):
         state.col += 1
 
     name = line[name_start : state.col]
@@ -241,14 +245,6 @@ def _with_adjacency(
         has_leading_whitespace=has_leading_whitespace,
         has_trailing_whitespace=has_trailing_whitespace,
     )
-
-
-def _is_identifier_start(char: str) -> bool:
-    return char.isalpha() or char == "_"
-
-
-def _is_identifier_part(char: str) -> bool:
-    return char.isalnum() or char == "_"
 
 
 def _is_digit_at(line: str, index: int) -> bool:
