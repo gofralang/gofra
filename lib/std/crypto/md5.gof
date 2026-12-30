@@ -1,0 +1,45 @@
+#ifdef OS_DARWIN
+// MD5 hex digest via the Apple CommonCrypto binding
+
+#include "std/types.gof"
+
+extern pub func *void CC_MD5[CStr data, int len, CStr md_out]
+
+#define MD5_RAW_LEN 16
+#define MD5_HEX_LEN 32
+
+// Compute the MD5 digest of data[0..len); out receives MD5_HEX_LEN lowercase
+// hex characters plus a NUL terminator (needs MD5_HEX_LEN + 1 bytes).
+pub func void md5_hex[CStr data, int len, CStr out]
+    var dg char[MD5_RAW_LEN];
+    var ign *void;
+    var i int = 0;
+    var b char;
+    var bv int;
+    var nib int;
+    var bi int;
+    var t int;
+
+    &ign data len &dg[0] call CC_MD5 !<
+
+    while i MD5_HEX_LEN < do
+        &bi i 2 / !<
+        &b dg[bi] !<
+        &bv b typecast int !<
+        i 2 % 0 == if
+            &nib bv 16 / !<
+        else
+            &nib bv 16 % !<
+        end
+        nib 10 < if
+            &out[i] '0' nib + !<
+        else
+            &t nib 10 - !<
+            &out[i] 'a' t + !<
+        end
+        &i i 1 + !<
+    end
+
+    &out[MD5_HEX_LEN] '\0' !<
+end
+#endif
