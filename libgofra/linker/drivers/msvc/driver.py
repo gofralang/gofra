@@ -57,6 +57,10 @@ class MsvcLinkerDriver(LinkerDriver):
             msg = "link.exe cannot produce relocatable object files"
             raise NotImplementedError(msg)
 
+        if config.linker.frameworks:
+            msg = "MSVC linker rejects frameworks (MacOS only)"
+            raise NotImplementedError(msg)
+
         _machine: dict[str, str] = {
             "AMD64": "X64",
             "ARM64": "ARM64",

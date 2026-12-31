@@ -153,6 +153,7 @@ def _process_linker_config(args: Namespace) -> LinkerConfig:
     return LinkerConfig(
         additional_flags=cast("list[str]", args.linker_additional_flags),
         libraries=cast("list[str]", args.linker_libraries),
+        frameworks=cast("list[str]", args.linker_frameworks),
         libraries_search_paths=linker_libraries_search_paths,
         driver=args.linker_driver,
         executable=linker_executable,

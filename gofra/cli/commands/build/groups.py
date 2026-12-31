@@ -329,6 +329,15 @@ def add_linker_group(parser: ArgumentParser) -> None:
     )
 
     group.add_argument(
+        "-framework",
+        dest="linker_frameworks",
+        help="Link with a framework (macOS only)",
+        action="append",
+        default=[],
+        metavar="NAME",
+    )
+
+    group.add_argument(
         "--linker-arg",
         dest="linker_additional_flags",
         required=False,

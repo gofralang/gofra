@@ -112,6 +112,10 @@ class AppleLinkerDriver(LinkerDriver):
         if libraries:
             flags.extend(f"-l{library}" for library in libraries)
 
+        frameworks = config.linker.frameworks
+        for framework in frameworks:
+            flags.extend(("-framework", framework))
+
         if syslibroot:
             flags.extend(("-syslibroot", syslibroot))
 

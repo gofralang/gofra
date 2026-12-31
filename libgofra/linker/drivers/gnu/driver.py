@@ -59,6 +59,10 @@ class GNULinkerDriver(LinkerDriver):
             msg = "GNU linker non-executables format is not implemented yet"
             raise NotImplementedError(msg)
 
+        if config.linker.frameworks:
+            msg = "GNU linker rejects frameworks (MacOS only)"
+            raise NotImplementedError(msg)
+
         flags: list[str | Path] = []
         flags.extend(("-b", target_format))
         for flag in config.linker.additional_flags:

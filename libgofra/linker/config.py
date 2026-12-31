@@ -6,6 +6,8 @@ from typing import Literal
 @dataclass
 class LinkerConfig:
     libraries: list[str] = field(default_factory=list)
+    frameworks: list[str] = field(default_factory=list)
+
     libraries_search_paths: list[Path] = field(default_factory=list)
 
     # Executable start function
