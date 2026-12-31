@@ -30,6 +30,7 @@ def _make_struct(
         order=order,
         is_packed=packed,
         reorder=reorder,
+        methods={},
     )
 
 

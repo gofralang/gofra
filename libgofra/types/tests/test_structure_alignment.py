@@ -7,6 +7,7 @@ def test_packed_structure_alignment() -> None:
     assert (
         StructureType(
             name="test",
+            methods={},
             fields={"i": I64Type()},
             order=["i"],
             is_packed=True,
@@ -17,6 +18,7 @@ def test_packed_structure_alignment() -> None:
     assert (
         StructureType(
             name="test",
+            methods={},
             fields={"x": CharType(), "i": I64Type()},
             order=["x", "i"],
             is_packed=True,
@@ -32,6 +34,7 @@ def test_aligned_structure_alignment() -> None:
             name="test",
             fields={"i": I64Type()},
             order=["i"],
+            methods={},
             is_packed=False,
             reorder=False,
         ).size_in_bytes
@@ -40,6 +43,7 @@ def test_aligned_structure_alignment() -> None:
     assert (
         StructureType(
             name="test",
+            methods={},
             fields={"x": CharType(), "i": I64Type()},
             order=["x", "i"],
             is_packed=False,

@@ -12,6 +12,7 @@ def _struct(
 ) -> StructureType:
     return StructureType(
         name=name,
+        methods={},
         fields=fields,
         order=order if order is not None else list(fields),
         is_packed=False,

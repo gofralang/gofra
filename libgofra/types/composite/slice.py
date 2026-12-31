@@ -29,6 +29,7 @@ class SliceType(StructureType):
         super().__init__(
             name="Slice",
             fields=fields,
+            methods={},
             order=list(fields.keys()),
             is_packed=False,
             reorder=False,

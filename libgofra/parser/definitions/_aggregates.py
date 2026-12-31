@@ -2,12 +2,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
+from libgofra.hir.function import Function
 from libgofra.lexer import Keyword, TokenType
-from libgofra.lexer.tokens import TokenLocation
+from libgofra.lexer.tokens import Token, TokenLocation
 from libgofra.parser._context import ParserContext
+from libgofra.parser.definitions.function import parse_function_definition
 from libgofra.parser.errors.wildcard_cannot_be_used_as_symbol_name import (
     WildcardCannotBeUsedAsSymbolNameError,
 )
+from libgofra.parser.scope import Scope
 from libgofra.parser.type_parser import parse_concrete_type_from_tokenizer
 from libgofra.types import Type
 from libgofra.types.composite import StructureType, UnionType
@@ -53,16 +56,37 @@ class AggregateNameAlreadyTakenError(DiagnosticSpec):
         return "rename the aggregate, or remove the previous definition"
 
 
+def parse_aggregate_method_definition(context: ParserContext, token: Token) -> Function:
+    scope = Scope(parent=context.scope)
+    aggregate_ctx = ParserContext(
+        tokens=context.tokens,
+        scope=scope,
+        module=context.module,
+        config=context.config,
+        diagnostics=context.diagnostics,
+        on_import_request=context.on_import_request,
+    )
+    parse_function_definition(aggregate_ctx, token)
+    assert scope.functions, "No function were declared"
+    assert len(scope.functions) == 1
+    return next(iter(scope.functions.values()))
+
+
 def parse_aggregate_definition_members(
     context: ParserContext,
     aggregate: StructureType | UnionType,
-) -> tuple[list[tuple[str, Type]], bool]:
+) -> tuple[list[tuple[str, Type]], list[Function], bool]:
     members = []
-
+    methods = []
     references_self = False
     while token := context.next_token():
         if token.type == TokenType.KEYWORD and token.value == Keyword.END:
             break
+
+        if token.type == TokenType.KEYWORD and token.value == Keyword.FUNCTION:
+            method = parse_aggregate_method_definition(context, token)
+            methods.append(method)
+            continue
 
         field_name_token = token
         if field_name_token.type != TokenType.IDENTIFIER:
@@ -79,7 +103,7 @@ def parse_aggregate_definition_members(
             references_self = True
 
         members.append((member_name, member_type))
-    return members, references_self
+    return members, methods, references_self
 
 
 def validate_aggregate_name_redefinition(

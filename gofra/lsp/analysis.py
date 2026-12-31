@@ -24,6 +24,7 @@ from libgofra.diagnostics import InternalCompilerError
 from libgofra.diagnostics.fatal import FatalError
 from libgofra.diagnostics.model import Diagnostic as GofraDiagnostic
 from libgofra.diagnostics.model import Severity
+from libgofra.features.feature import Feature
 from libgofra.features.flags import FeatureFlags
 from libgofra.frontend.modules.loader import load_module_graph
 from libgofra.lexer.tokens import TokenLocation
@@ -35,6 +36,7 @@ from libgofra.preprocessor.macros.registry import (
     MacrosRegistry,
     registry_from_raw_definitions,
 )
+from libgofra.resolve import resolve_module_operators
 from libgofra.semantic.semantic import perform_semantic_validation
 from libgofra.targets.infer_host import infer_host_target
 from libgofra.typecheck import validate_type_safety
@@ -87,7 +89,17 @@ def analyze_document(
 
     config = Config(
         target=target,
-        features=features if features is not None else FeatureFlags(),
+        features=features
+        if features is not None
+        else FeatureFlags(
+            frozenset(
+                {
+                    Feature.MODULES,
+                    Feature.STRING_INTERPOLATION,
+                    Feature.STRUCT_METHODS,
+                },
+            ),
+        ),
     )
     try:
         module, diagnostics = load_module_graph(

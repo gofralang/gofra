@@ -1,7 +1,12 @@
 from collections.abc import Mapping, MutableMapping, Sequence
+from copy import copy
+from typing import TYPE_CHECKING
 
 from libgofra.types._base import CompositeType, NamedType, Type
 from libgofra.types.reordering import reorder_type_fields
+
+if TYPE_CHECKING:
+    from libgofra.types import FunctionType
 
 
 class StructureType(CompositeType, NamedType):
@@ -18,11 +23,14 @@ class StructureType(CompositeType, NamedType):
 
     _was_reordered: bool
 
-    def __init__(
+    _methods: "MutableMapping[str, FunctionType]"
+
+    def __init__(  # noqa: PLR0913
         self,
         name: str,
         fields: Mapping[str, Type],
         order: Sequence[str],
+        methods: "MutableMapping[str, FunctionType]",
         *,
         is_packed: bool,
         reorder: bool = False,
@@ -35,12 +43,23 @@ class StructureType(CompositeType, NamedType):
         self._field_offsets = {}
         self._field_order = self._natural_order
 
+        self._methods = copy(methods)
         self._was_reordered = False
 
         self._is_packed = is_packed
         self._is_reordering_allowed = reorder
 
         self._rebuild()
+
+    def has_method(self, name: str) -> bool:
+        return name in self._methods
+
+    def get_method(self, name: str) -> "FunctionType | None":
+        return self._methods.get(name)
+
+    def add_method(self, name: str, signature: "FunctionType") -> None:
+        assert name not in self._methods
+        self._methods[name] = signature
 
     def __repr__(self) -> str:
         status = "packed" if self.is_packed else "aligned"
@@ -115,6 +134,7 @@ class StructureType(CompositeType, NamedType):
         self,
         fields: Mapping[str, Type],
         order: Sequence[str],
+        methods: "MutableMapping[str, FunctionType] | None" = None,
         *,
         has_forward_reference: bool = False,
     ) -> None:
@@ -125,6 +145,7 @@ class StructureType(CompositeType, NamedType):
         self._natural_fields = fields
         self._natural_order = order
         self._field_order = self._natural_order
+        self._methods = self._methods if methods is None else copy(methods)
         self._rebuild()
         if has_forward_reference:
             # TODO: proper backpatch for forward ref.

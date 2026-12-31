@@ -36,6 +36,7 @@ def _registry() -> TypeRegistry:
             "int": I64Type(),
             "Point": StructureType(
                 name="Point",
+                methods={},
                 fields={"x": I64Type(), "y": I64Type()},
                 order=["x", "y"],
                 is_packed=False,

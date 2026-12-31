@@ -24,6 +24,12 @@ class Feature(Enum):
         '`"text {var}"` interpolation placeholders in string literals',
         False,
     )
+    STRUCT_METHODS = (
+        "struct-methods",
+        Stage.EXPERIMENTAL,
+        "allow to define and call structure methods",
+        False,
+    )
 
     def __init__(
         self,

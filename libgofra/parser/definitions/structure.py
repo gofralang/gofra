@@ -19,6 +19,7 @@ from libgofra.parser.type_parser import (
     consume_generic_type_parameters,
     parse_generic_type_alias_from_tokenizer,
 )
+from libgofra.types import FunctionType
 from libgofra.types.composite.structure import StructureType
 from libgofra.types.generics import GenericParametrizedType, GenericStructureType
 
@@ -174,20 +175,28 @@ def _parse_concrete_structure_definition(
         name=spec.name,
         fields={},
         order=[],
+        methods={},
         is_packed=spec.is_packed,
         reorder=spec.reorder,
     )
     context.scope.declare_type(spec.name, ref)
 
-    members_flat, references_self = parse_aggregate_definition_members(context, ref)
+    members_flat, methods, references_self = parse_aggregate_definition_members(
+        context,
+        ref,
+    )
 
     # Back-patch reference
     ref.backpatch(
         fields=dict(members_flat),
         order=[k for k, _ in members_flat],
+        methods={method.name: FunctionType.from_hir(method) for method in methods},
         # TODO: proper backpatch
         has_forward_reference=references_self,
     )
+
+    for method in methods:
+        context.scope.declare_function(method)
 
     for field_name, field_type in ref.natural_fields.items():
         if field_type.size_in_bytes == 0:

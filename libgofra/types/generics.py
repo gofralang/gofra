@@ -153,6 +153,7 @@ def apply_generic_type_into_concrete(
             return StructureType(
                 name=f"=mangled_concrete_generic_{generic.name}",  # TODO: Failure intolerant
                 fields=concrete_fields,
+                methods={},  # TODO(@kirillzhosul): generics does not infer methods
                 order=generic.fields_ordering,
                 is_packed=generic.is_packed,
                 reorder=generic.reorder,

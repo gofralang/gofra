@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
+from libgofra.diagnostics import Diagnostic, DiagnosticSpec, FatalError, Label, Severity
 from libgofra.lexer import Token
 from libgofra.lexer.tokens import TokenLocation, TokenType
 from libgofra.parser._context import ParserContext
@@ -130,7 +130,26 @@ def parse_union_definition(context: ParserContext) -> None:
     ref = UnionType(name=spec.name, members={})
     context.scope.declare_type(spec.name, ref)
 
-    members_flat, references_self = parse_aggregate_definition_members(context, ref)
+    members_flat, methods, references_self = parse_aggregate_definition_members(
+        context,
+        ref,
+    )
+
+    if methods:
+        raise FatalError(
+            Diagnostic(
+                code="methods-in-union",
+                severity=Severity.FATAL,
+                message="Methods in unions not allowed!",
+                labels=(
+                    Label(
+                        span=spec.token.location,
+                        message="Method found here",
+                        primary=True,
+                    ),
+                ),
+            ),
+        )
     if references_self:
         raise FatalError(
             SelfReferenceUnionError(at=spec.token.location),
