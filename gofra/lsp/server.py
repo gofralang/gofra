@@ -21,6 +21,7 @@ from gofra.lsp.protocol import (
     write_message,
 )
 from libgofra import __version__
+from libgofra.features.feature import Feature
 from libgofra.features.flags import FeatureFlags
 
 #: Name of the server that is reported to the client.
@@ -38,7 +39,15 @@ class LspServer:
         self._stdout = stdout
         self._documents = DocumentStore()
         self._analyses: dict[str, Analysis] = {}
-        self._features = FeatureFlags()
+        self._features = FeatureFlags(
+            frozenset(
+                {
+                    Feature.MODULES,
+                    Feature.STRING_INTERPOLATION,
+                    Feature.STRUCT_METHODS,
+                },
+            ),
+        )
 
     def run_blocking(self) -> None:
         """Serve the requests until the client closes the connection."""
