@@ -89,6 +89,9 @@ class FunctionAttributes:
     # If true, codegen allowed to mangle this function symbol name
     mangle: bool = field(default=True)
 
+    def __repr__(self) -> str:
+        return f"inline={self.inline.name} external={self.external} visibility={self.visibility.name}"
+
 
 @dataclass(frozen=False, slots=True, init=False)
 class Function:
@@ -115,6 +118,9 @@ class Function:
 
     outer_function: Function | None            = field(repr=False)
     # fmt: on
+
+    def __repr__(self) -> str:
+        return f"HIRFunction '{self.name}{self.parameters} -> {self.return_type}' at {self.defined_at} {self.attrs}"
 
     @property
     def parameter_map(self) -> dict[str, FunctionParameter]:

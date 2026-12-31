@@ -492,6 +492,12 @@ def _lower_operator(  # noqa: PLR0913
             return
         case OperatorType.FUNCTION_CALL:
             _lower_call_operator(b, module, op, stack)
+        case OperatorType.ACCESSOR_EXPR:
+            msg = (
+                "Accessor expression placeholder reached LIR lowering; "
+                "the resolve pass must expand it first"
+            )
+            raise InternalCompilerError(msg)
         case _:
             assert_never(op.type)
 

@@ -40,7 +40,12 @@ from libgofra.codegen.common.initializer import (
     parse_initializer,
 )
 from libgofra.codegen.config import CodegenConfig
-from libgofra.diagnostics import Diagnostic, Diagnostics, Severity
+from libgofra.diagnostics import (
+    Diagnostic,
+    Diagnostics,
+    InternalCompilerError,
+    Severity,
+)
 from libgofra.hir.function import Function
 from libgofra.hir.module import Module
 from libgofra.hir.operator import (
@@ -706,6 +711,12 @@ class WASM32CodegenBackend(CodeGeneratorBackend):
                 raise NotImplementedError(op)
             case OperatorType.CONDITIONAL_ELSE:
                 raise NotImplementedError(op)
+            case OperatorType.ACCESSOR_EXPR:
+                msg = (
+                    "Accessor expression placeholder reached WASM32 codegen; "
+                    "the resolve pass must expand it first"
+                )
+                raise InternalCompilerError(msg)
             case _:
                 assert_never(op.type)
 

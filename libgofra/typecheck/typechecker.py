@@ -1081,6 +1081,12 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                 "Function existence must be resolved before typechecker stage!"
             )
             scope.push_types(FunctionType.from_hir(function))
+        case OperatorType.ACCESSOR_EXPR:
+            msg = (
+                "Accessor expression placeholder reached the typechecker; "
+                "the resolve pass must expand it first"
+            )
+            raise InternalCompilerError(msg)
         case _:
             assert_never(operator.type)
 

@@ -99,6 +99,11 @@ def analyze_document(
         )
         lsp_diagnostics.extend(_to_lsp(d, lines) for d in diagnostics)
 
+        for dependent in module.visit_dependencies(include_self=True):
+            lsp_diagnostics.extend(
+                _to_lsp(d, lines) for d in resolve_module_operators(dependent, config)
+            )
+
         lsp_diagnostics.extend(_safe(_semantic_diagnostics, module, lines, config))
         lsp_diagnostics.extend(_safe(_lint_diagnostics, module, lines, config))
         if not diagnostics.has_errors:

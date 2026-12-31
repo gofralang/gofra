@@ -10,6 +10,7 @@ from libgofra.frontend.modules.loader import load_module_graph
 from libgofra.hir.analysis.call_graph import CallGraph, CallGraphNode, CallSite
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.preprocessor.macros.registry import registry_from_raw_definitions
+from libgofra.resolve import resolve_module_operators
 
 if TYPE_CHECKING:
     from gofra.cli.commands.build.arguments import BuildArguments
@@ -32,6 +33,12 @@ def cli_dump_cg(args: BuildArguments) -> NoReturn:
 
     if diagnostics.has_errors:
         raise FatalError(diagnostics.errors[0])
+
+    for dep in module.visit_dependencies(include_self=True):
+        diagnostics = resolve_module_operators(dep, args.config)
+        if diagnostics.has_errors:
+            raise FatalError(diagnostics.errors[0])
+
     cli_process_optimization_pipeline(module, args)
 
     cg = CallGraph(module)

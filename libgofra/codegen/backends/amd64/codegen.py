@@ -12,6 +12,7 @@ from libgofra.codegen.backends.general import CODEGEN_GOFRA_CONTEXT_LABEL
 from libgofra.codegen.common.frame import is_native_function_has_frame
 from libgofra.codegen.common.mangling import mangle_hir_symbol_name
 from libgofra.codegen.sections._factory import SectionType
+from libgofra.diagnostics import InternalCompilerError
 from libgofra.hir.function import Visibility
 from libgofra.hir.operator import (
     FunctionCallOperand,
@@ -378,6 +379,12 @@ def amd64_operator_instructions(
                 type_contract_out=call_like.return_type,
             )
 
+        case OperatorType.ACCESSOR_EXPR:
+            msg = (
+                "Accessor expression placeholder reached AMD64 codegen; "
+                "the resolve pass must expand it first"
+            )
+            raise InternalCompilerError(msg)
         case _:
             assert_never(operator.type)
 

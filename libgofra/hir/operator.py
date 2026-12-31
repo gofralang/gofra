@@ -36,6 +36,11 @@ class OperatorType(Enum):
     # just direct pasting of assembly
     INLINE_RAW_ASM = auto()
 
+    # Syntactic placeholder of a variable accessor chain (e.g `x.field[0].y`),
+    # emitted by the parser without resolving any types. The resolve pass
+    # (`libgofra.resolve`) expands it into concrete address-arithmetic operators
+    ACCESSOR_EXPR = auto()
+
     # If this operator is reachable (as far as compiler can tell)
     # raise and error and stop compilation with proper message
     COMPILE_TIME_ERROR = auto()
@@ -133,6 +138,41 @@ class FunctionCallOperand:
         return self.func.name
 
 
+@dataclass(frozen=True, slots=True)
+class FieldAccessor:
+    """Syntactic `.field` accessor within a variable accessor chain."""
+
+    field: str
+
+
+@dataclass(frozen=True, slots=True)
+class IndexAccessor:
+    """Syntactic `[index]` accessor within a variable accessor chain."""
+
+    index: int | Variable[Type]
+
+
+@dataclass(frozen=True, slots=True)
+class AccessorExprSpec:
+    """Unresolved (syntactic) variable accessor expression.
+
+    The parser emits this as an `ACCESSOR_EXPR` placeholder operator without
+    resolving any types; the resolve pass (`libgofra.resolve`) expands it into
+    concrete address-arithmetic operators (field offsets, index strides,
+    pointer dereferences, OOB checks) while resolving the types along the
+    accessor chain.
+    """
+
+    base: Variable[Type]
+    chain: list[FieldAccessor | IndexAccessor]
+    is_reference: bool
+    token: Token
+
+    def is_direct_expr(self) -> bool:
+        """Whether this is a plain variable reference (no chain and no `&` taken)."""
+        return not self.is_reference and not self.chain
+
+
 @dataclass(frozen=True)
 class TypecastMeta:
     class Kind(Enum):  # noqa: D106
@@ -163,6 +203,7 @@ class Operator:
         | Type
         | StructAccessor
         | FunctionCallOperand
+        | AccessorExprSpec
         | Variable[Type]
         | None
     )

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from libgofra.diagnostics import Diagnostic, Diagnostics, DiagnosticSpec, FatalError
 from libgofra.hir.operator import (
+    AccessorExprSpec,
     FunctionCallOperand,
     Operator,
     OperatorType,
@@ -149,6 +150,7 @@ class ParserContext:
         | Type
         | StructAccessor
         | FunctionCallOperand
+        | AccessorExprSpec
         | Variable[Type]
         | None = None,
         *,

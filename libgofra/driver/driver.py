@@ -9,6 +9,7 @@ from libgofra.driver.stages.frontend import driver_run_frontend_stage
 from libgofra.driver.stages.linker import driver_run_linker_stage
 from libgofra.driver.stages.linter import driver_run_linter_stage
 from libgofra.driver.stages.optimize import driver_run_optimize_stage
+from libgofra.driver.stages.resolve import driver_run_resolve_stage
 from libgofra.driver.stages.semantic import driver_run_semantic_stage
 from libgofra.driver.stages.typecheck import driver_run_typecheck_stage
 
@@ -36,6 +37,10 @@ class Driver:
         layout.prepare()
 
         frontend = driver_run_frontend_stage(request, sink)
+        if frontend.diagnostics and frontend.diagnostics.has_errors:
+            return frontend
+
+        frontend = driver_run_resolve_stage(request, frontend, sink)
         if frontend.diagnostics and frontend.diagnostics.has_errors:
             return frontend
 

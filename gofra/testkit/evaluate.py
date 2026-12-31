@@ -35,6 +35,7 @@ from libgofra.optimizer.config import (
 )
 from libgofra.optimizer.pipeline import create_optimizer_pipeline
 from libgofra.preprocessor.macros.registry import MacrosRegistry
+from libgofra.resolve import resolve_module_operators
 from libgofra.semantic.semantic import perform_semantic_validation
 from libgofra.targets import Target
 from libgofra.typecheck.typechecker import validate_type_safety
@@ -175,6 +176,10 @@ def evaluate_test_case(
 
         modules = list(module.visit_dependencies(include_self=True))
         for current in modules:
+            resolve_diagnostics = resolve_module_operators(current, config)
+            if resolve_diagnostics.has_errors:
+                raise FatalError(resolve_diagnostics.errors[0])  # noqa: TRY301
+
             diagnostics = perform_semantic_validation(
                 current,
                 is_executable=current is module,

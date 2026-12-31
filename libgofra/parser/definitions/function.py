@@ -23,6 +23,8 @@ from libgofra.parser.functions.parser import (
     consume_function_definition,
 )
 from libgofra.parser.scope import Scope
+from libgofra.types import F32Type, F64Type
+from libgofra.types.composite.structure import StructureType
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +184,30 @@ class UnclosedFunctionBodyError(DiagnosticSpec):
         return "add the missing `end` keyword to close the function body"
 
 
+@dataclass(frozen=True, slots=True)
+class ExternHfaByValueArgumentError(DiagnosticSpec):
+    code = "extern-hfa-by-value-not-supported"
+
+    at: TokenLocation
+    parameter_name: str
+
+    def message(self) -> str:
+        return f"external parameter '{self.parameter_name}' is a homogeneous float aggregate passed by value"
+
+    def labels(self) -> Sequence[Label]:
+        return (Label(self.at, "extern declaration here", primary=True),)
+
+    def notes(self) -> Sequence[str]:
+        return (
+            "AAPCS delivers such aggregates through consecutive vector registers (S0, S1, ...)",
+            "while the AArch64 backend still marshals small composite arguments as opaque blobs,",
+            "which shifts every following argument into the wrong register",
+        )
+
+    def help(self) -> str | None:
+        return "wrap the call in a small C trampoline that builds the aggregate itself, or declare separate scalar float parameters"
+
+
 def _declare_external_function(
     context: ParserContext,
     spec: FunctionHeaderDefinition,
@@ -195,6 +221,40 @@ def _declare_external_function(
         raise FatalError(
             ProhibitedExternalFunctionAttributeCombinationError(at=defined_at),
         )
+
+    def homogeneous_float_field_count(s: StructureType) -> int:
+        """AAPCS HFA/HVA field count for by-value passing.
+
+        Number of vector registers the aggregate consumes when passed by
+        value; 0 unless every field is a float of the same width
+        (e.g. Vector2 = {f32, f32} -> 2).
+        """
+        fields = list(s.natural_fields.values())
+        if len(fields) < 2:
+            return 0
+        first: type | None = None
+        for field_type in fields:
+            if not isinstance(field_type, (F32Type, F64Type)):
+                return 0
+            if first is None:
+                first = type(field_type)
+            elif type(field_type) is not first:
+                return 0
+        return len(fields)
+
+    for parameter in spec.parameters:
+        param_type = parameter.type
+        if (
+            isinstance(param_type, StructureType)
+            and param_type.size_in_bytes <= 16
+            and homogeneous_float_field_count(param_type) >= 2
+        ):
+            raise FatalError(
+                ExternHfaByValueArgumentError(
+                    at=defined_at,
+                    parameter_name=parameter.name,
+                ),
+            )
 
     function = Function.create_external(
         name=spec.name,

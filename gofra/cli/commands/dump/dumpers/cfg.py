@@ -13,6 +13,7 @@ from libgofra.hir.operator import FunctionCallOperand
 from libgofra.hir.variable import Variable
 from libgofra.lexer.tokens import TokenLocation
 from libgofra.preprocessor.macros import registry_from_raw_definitions
+from libgofra.resolve import resolve_module_operators
 
 if TYPE_CHECKING:
     from gofra.cli.commands.build.arguments import BuildArguments
@@ -46,6 +47,11 @@ def cli_dump_cfg(args: BuildArguments) -> NoReturn:
 
     if diagnostics.has_errors:
         raise FatalError(diagnostics.errors[0])
+
+    for dep in module.visit_dependencies(include_self=True):
+        diagnostics = resolve_module_operators(dep, args.config)
+        if diagnostics.has_errors:
+            raise FatalError(diagnostics.errors[0])
 
     output = _cfg_for_module(module)
     print(output)
