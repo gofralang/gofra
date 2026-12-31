@@ -9,16 +9,11 @@ from libgofra.diagnostics import FatalError
 
 
 @contextmanager
-def cli_gofra_error_handler(
-    *,
-    debug_user_friendly_errors: bool = True,
-) -> Generator[None, None, None]:
+def cli_gofra_error_handler() -> Generator[None, None, None]:
     """Wrap function to properly emit Gofra internal errors."""
     try:
         yield
     except FatalError as fatal:
-        if not debug_user_friendly_errors:
-            raise  # re-throw exception due to unfriendly flag set for debugging
         render_diagnostic_to_cli(fatal.diagnostic)
         return cli_fatal_abort("aborting due to 1 error")
     except CalledProcessError as pe:
@@ -30,8 +25,5 @@ def cli_gofra_error_handler(
         # Propagate exit code from called process
         return sys.exit(pe.returncode)
     except KeyboardInterrupt:
-        if debug_user_friendly_errors:
-            print()
-            cli_message("INFO", "Interrupted by user (Ctrl+C)!")
-            return sys.exit(0)
-        raise  # re-throw exception due to unfriendly flag set for debugging
+        cli_message("INFO", "Interrupted by user (Ctrl+C)!")
+        return sys.exit(0)

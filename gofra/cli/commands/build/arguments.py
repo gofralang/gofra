@@ -71,8 +71,6 @@ class BuildArguments:
     verbose: bool
     show_commands: bool
 
-    cli_debug_user_friendly_errors: bool
-
     def to_compilation_request(self) -> CompilationRequest:
         return CompilationRequest(
             config=self.config,

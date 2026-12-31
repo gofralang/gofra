@@ -91,7 +91,6 @@ def parse_cli_arguments(args: Namespace) -> BuildArguments:
         definitions=definitions,
         verbose=bool(args.verbose),
         show_commands=bool(args.show_commands),
-        cli_debug_user_friendly_errors=bool(args.cli_debug_user_friendly_errors),
     )
 
 

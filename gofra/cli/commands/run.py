@@ -81,9 +81,7 @@ def _split_program_args(parser: ArgumentParser) -> None:
 
 
 def execute(args: RunArguments) -> NoReturn:  # noqa: RET503
-    wrapper = cli_gofra_error_handler(
-        debug_user_friendly_errors=args.parent.cli_debug_user_friendly_errors,
-    )
+    wrapper = cli_gofra_error_handler()
 
     with wrapper:
         # Wrap goal into error handler as in unwraps errors into user-friendly ones (except internal ones as bugs)
@@ -148,8 +146,6 @@ def _execute_after_compilation(args: RunArguments) -> NoReturn:
             d_diag.command(process.args)
             exit_code = process.returncode
         except KeyboardInterrupt:
-            if not args.parent.cli_debug_user_friendly_errors:
-                raise
             cli_message("WARNING", "Execution was interrupted by user!")
             sys.exit(0)
         _log_child_exit_code(args.parent, exit_code)

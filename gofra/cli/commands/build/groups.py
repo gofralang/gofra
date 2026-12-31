@@ -175,17 +175,6 @@ def add_additional_group(parser: ArgumentParser) -> None:
     )
 
 
-def add_toolchain_debug_group(parser: ArgumentParser) -> None:
-    """Construct and inject argument group with internal toolchain debug options into given parser."""
-    parser.add_argument(
-        "--debug-unwrap-errors",
-        dest="cli_debug_user_friendly_errors",
-        action="store_false",
-        default=True,
-        help=argparse.SUPPRESS,
-    )
-
-
 def add_codegen_group(parser: ArgumentParser) -> None:
     """Construct and inject argument group with internal toolchain debug options into given parser."""
     group = parser.add_argument_group("Codegen")

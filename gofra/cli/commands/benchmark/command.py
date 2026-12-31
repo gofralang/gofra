@@ -140,7 +140,7 @@ def build_parser(subparsers: _SubParsersAction[ArgumentParser]) -> ArgumentParse
 
 def execute(args: BenchmarkArguments) -> NoReturn:
     """Run the benchmark command."""
-    wrapper = cli_gofra_error_handler(debug_user_friendly_errors=True)
+    wrapper = cli_gofra_error_handler()
     with wrapper:
         sys.exit(_run_benchmarks(args))
 

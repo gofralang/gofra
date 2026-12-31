@@ -49,9 +49,7 @@ def build_parser(subparsers: _SubParsersAction[ArgumentParser]) -> ArgumentParse
 
 
 def execute(args: BuildArguments) -> NoReturn:
-    wrapper = cli_gofra_error_handler(
-        debug_user_friendly_errors=args.cli_debug_user_friendly_errors,
-    )
+    wrapper = cli_gofra_error_handler()
 
     with wrapper:
         # Wrap goal into error handler as in unwraps errors into user-friendly ones (except internal ones as bugs)

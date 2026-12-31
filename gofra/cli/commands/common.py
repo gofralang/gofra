@@ -16,7 +16,6 @@ from gofra.cli.commands.build.groups import (
     add_preprocessor_group,
     add_profile_group,
     add_target_group,
-    add_toolchain_debug_group,
 )
 
 
@@ -100,7 +99,6 @@ def add_common_compiler_groups(
     add_linker_group(parser)
     add_profile_group(parser)
     add_optimizer_group(parser)
-    add_toolchain_debug_group(parser)
     add_codegen_group(parser)
     add_additional_group(parser)
 
