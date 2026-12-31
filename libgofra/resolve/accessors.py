@@ -449,6 +449,8 @@ def _try_unwind_constant(
     )
 
     if isinstance(spec.base.initial_value, IntegerLiteral):
+        if spec.base.size_in_bytes != 8:
+            return False
         push_operator(
             operators,
             OperatorType.PUSH_INTEGER,
@@ -456,7 +458,6 @@ def _try_unwind_constant(
             operand=spec.base.initial_value.value,
         )
 
-        assert spec.base.size_in_bytes == 8
         return True
 
     return False
