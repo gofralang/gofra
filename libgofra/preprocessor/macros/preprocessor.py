@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from libgofra.diagnostics import FatalError
+from libgofra.diagnostics import Diagnostic, FatalError, Label, Severity
 from libgofra.lexer import Token
 from libgofra.lexer.keywords import PreprocessorKeyword
 from libgofra.lexer.tokens import TokenLocation, TokenType
@@ -52,8 +52,14 @@ def consume_macro_undefine_from_token(token: Token, state: PreprocessorState) ->
 
     name = name_token.text
     if name not in state.macros:
-        msg = "cannot undefine non-existing macros"
-        raise ValueError(msg)
+        raise FatalError(
+            Diagnostic(
+                code="non-existing-macro",
+                severity=Severity.ERROR,
+                message=f"Macro {name} does not exists therefore cannot be undefined",
+                labels=(Label(span=name_token.location, message="here"),),
+            ),
+        )
 
     state.macros.pop(name)
 

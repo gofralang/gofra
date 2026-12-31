@@ -1,3 +1,5 @@
+from libgofra.diagnostics import Diagnostic, FatalError, Severity
+from libgofra.diagnostics.model import Label
 from libgofra.hir.literals import (
     ArrayLiteral,
     BooleanLiteral,
@@ -23,7 +25,7 @@ def validate_literal_initializer_against_type(
     module: Module,
 ) -> None:
     match (literal, type):
-        case (IntegerLiteral(), IntegerType() | CharType() | BoolType()):
+        case (IntegerLiteral(), IntegerType() | CharType()):
             validate_numeric_literal_fits_type(type, literal)
         case (FloatLiteral(), F64Type()):
             pass
@@ -33,19 +35,73 @@ def validate_literal_initializer_against_type(
             validate_numeric_literal_fits_type(type, literal)
         case (BooleanLiteral(), BoolType()):
             pass
+        case (IntegerLiteral(value=value, token=token), BoolType()):
+            if value not in (0, 1):
+                raise FatalError(
+                    Diagnostic(
+                        code="bool-type-initializer-invariant",
+                        severity=Severity.ERROR,
+                        message="Invariant boolean integer initializer value",
+                        notes=(
+                            f"Expected value for boolean type but got invariant integer value {value}",
+                            "Expected value is 0 and 1",
+                        ),
+                        help="Change type to proper integer or value to 0/1",
+                        labels=(
+                            Label(
+                                span=token.location,
+                                message="value here",
+                                primary=True,
+                            ),
+                        ),
+                    ),
+                )
         case (StructureLiteral(token=token, fields=fields, name=name), StructureType()):
             abnormals_fields = set(fields.keys()).difference(type.natural_fields)
             if abnormals_fields:
-                msg = f"Abnormal field(s) for structure initializer: {abnormals_fields} at {token.location}"
-                raise ValueError(msg)
-
+                raise FatalError(
+                    Diagnostic(
+                        code="struct-initializer-abnormal-fields",
+                        severity=Severity.ERROR,
+                        message=f"Abnormal field(s) for structure initializer: {', '.join(abnormals_fields)}",
+                        labels=(
+                            Label(
+                                span=token.location,
+                                message="initializer starts here",
+                                primary=True,
+                            ),
+                        ),
+                        help="Remove abnormal field(s) or add them to structure",
+                    ),
+                )
             if name is not None and name != type.name:
-                msg = f"{token.location}: expected matching structure name, either drop name or suply correct one"
-                raise ValueError(msg)
+                raise FatalError(
+                    Diagnostic(
+                        code="struct-initializer-mismatched-typename",
+                        message="Mismatched structure typename",
+                        severity=Severity.ERROR,
+                        help="Drop initializer typename or use same one as holder type",
+                        notes=(f"Initializer type belongs to '{type}'",),
+                        labels=(Label(span=token.location, message="Typename here"),),
+                    ),
+                )
             missing_fields = set(type.natural_fields).difference(fields.keys())
             if missing_fields:
-                msg = f"Missing field(s) for structure initializer: {missing_fields} at {token.location}"
-                raise ValueError(msg)
+                raise FatalError(
+                    Diagnostic(
+                        code="struct-initializer-missing-fields",
+                        severity=Severity.ERROR,
+                        message=f"Missing field(s) for structure initializer: {', '.join(missing_fields)}",
+                        labels=(
+                            Label(
+                                span=token.location,
+                                message="initializer starts here",
+                                primary=True,
+                            ),
+                        ),
+                        help="Add missing field(s)",
+                    ),
+                )
 
             for field_name, field_literal in fields.items():
                 field_type = type.get_field_type(field_name)
@@ -61,8 +117,18 @@ def validate_literal_initializer_against_type(
             flat = type.flatten()
 
             if len(elements) > flat.elements_count:
-                msg = f"Array initializer got {len(elements)} elements at {token.location}, but array size is {flat} (flattened from {type}) which overflows array!"
-                raise ValueError(msg)
+                raise FatalError(
+                    Diagnostic(
+                        code="array-initializer-overflow",
+                        message=f"Array initializer got {len(elements)} elements, while expected up to {type.elements_count}!",
+                        severity=Severity.ERROR,
+                        notes=(f"Array type size is {flat} (flattened from {type})",),
+                        help="Specify proper array type size",
+                        labels=(
+                            Label(span=token.location, message="initializer here"),
+                        ),
+                    ),
+                )
 
             for element in elements:
                 validate_literal_initializer_against_type(
@@ -81,8 +147,16 @@ def validate_literal_initializer_against_type(
         case (StringLiteral(), PointerType(points_to=StringType())):
             pass
         case _:
-            msg = f"Initializer type mismatch: expected {type} but got literal {literal} {literal.token.location}"
-            raise NotImplementedError(msg)
+            raise FatalError(
+                Diagnostic(
+                    code="initiializer-type-mismatch",
+                    severity=Severity.ERROR,
+                    message=f"Expected literal matching type {type} but got literal {literal}",
+                    labels=(
+                        Label(span=literal.token.location, message="Initializer here"),
+                    ),
+                ),
+            )
 
 
 def validate_variable_initializer(variable: Variable[Type], module: Module) -> None:
@@ -105,5 +179,13 @@ def validate_numeric_literal_fits_type(
     if lo <= literal.value <= hi:
         return
 
-    msg = f"Value {literal.value} does not fits type {t} ({lo}..{hi}) at {literal.token.location}"
-    raise ValueError(msg)
+    raise FatalError(
+        Diagnostic(
+            code="initializer-value-does-not-fit-type",
+            severity=Severity.ERROR,
+            message="Value does not fit type",
+            notes=(f"Type {t} range is {lo}..{hi}", f"Value is {literal.value}"),
+            help="Change type to one that can hold that value or clamp value to current type",
+            labels=(Label(span=literal.token.location),),
+        ),
+    )

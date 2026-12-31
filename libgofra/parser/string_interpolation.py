@@ -48,7 +48,6 @@ from typing import TYPE_CHECKING
 from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
 from libgofra.features.feature import Feature
 from libgofra.frontend.modules.request import ImportRequest
-from libgofra.hir.literals import IntegerLiteral
 from libgofra.hir.operator import FunctionCallOperand, OperatorType
 from libgofra.hir.variable import Variable
 from libgofra.lexer.helpers import (

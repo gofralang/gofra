@@ -1,5 +1,8 @@
 from typing import TYPE_CHECKING
 
+from libgofra.diagnostics import Label, Severity
+from libgofra.diagnostics.fatal import FatalError
+from libgofra.diagnostics.model import Diagnostic
 from libgofra.hir.literals import (
     ArrayLiteral,
     BooleanLiteral,
@@ -138,6 +141,7 @@ def parse_string_literal(context: ParserContext) -> StringLiteral:
 
 
 def parse_any_literal(context: ParserContext) -> Literal_T:
+
     token = context.peek_token()
     if token.type == TokenType.INTEGER:
         return parse_integer_literal(context)
@@ -157,5 +161,11 @@ def parse_any_literal(context: ParserContext) -> Literal_T:
     if token.type == TokenType.STRING:
         return parse_string_literal(context)
 
-    msg = f"Expected literal but got {token.type.name} at {token.location}"
-    raise ValueError(msg)
+    raise FatalError(
+        Diagnostic(
+            code="expected-literal",
+            severity=Severity.ERROR,
+            message=f"Expected literal but got {token.type.name}",
+            labels=(Label(span=token.location, message="here", primary=True),),
+        ),
+    )

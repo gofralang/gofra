@@ -3,7 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, assert_never
 
-from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
+from libgofra.diagnostics import (
+    DiagnosticSpec,
+    FatalError,
+    InternalCompilerError,
+    Label,
+)
 from libgofra.hir.operator import (
     FunctionCallOperand,
     OperatorType,
@@ -1039,22 +1044,19 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
                 )
 
             field_type = struct_type.get_field_type(struct_field)
+
+            new_type = PointerType
             if isinstance(struct_pointer_type, AggregateRefType):
                 # Invisible reference: accessor chain keeps standing in for
                 # the (new) aggregate value on the operand stack — preserve the class
-                scope.push_types(
-                    AggregateRefType(
-                        points_to=field_type,
-                        memory_location=struct_pointer_type.memory_location,
-                    ),
-                )
-            else:
-                scope.push_types(
-                    PointerType(
-                        points_to=field_type,
-                        memory_location=struct_pointer_type.memory_location,
-                    ),
-                )
+                new_type = AggregateRefType
+
+            scope.push_types(
+                new_type(
+                    points_to=field_type,
+                    memory_location=struct_pointer_type.memory_location,
+                ),
+            )
 
         case OperatorType.FUNCTION_CALL_FROM_STACK_POINTER:
             scope.raise_for_enough_arguments(operator, required_args=1)
