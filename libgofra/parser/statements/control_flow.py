@@ -2,7 +2,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from libgofra.diagnostics import DiagnosticSpec, FatalError, Label
+from libgofra.diagnostics import (
+    DiagnosticSpec,
+    FatalError,
+    InternalCompilerError,
+    Label,
+)
 from libgofra.hir.operator import OperatorType
 from libgofra.hir.variable import Variable, VariableScopeClass, VariableStorageClass
 from libgofra.lexer.keywords import Keyword
@@ -297,11 +302,11 @@ def consume_conditional_block_keyword_from_token(
 
                     else_op.jumps_to_operator_idx = context.current_operator - 1
                 case _:
-                    raise AssertionError(context_operator.type)
+                    raise InternalCompilerError(context_operator.type)
 
             return None
         case _:
-            raise AssertionError
+            raise InternalCompilerError
     return None
 
 

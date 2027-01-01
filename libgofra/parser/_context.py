@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from libgofra.diagnostics import Diagnostic, Diagnostics, DiagnosticSpec, FatalError
+from libgofra.diagnostics.fatal import InternalCompilerError
 from libgofra.hir.operator import (
     AccessorExprSpec,
     FunctionCallOperand,
@@ -132,7 +133,7 @@ class ParserContext:
     def expand_from_inline_block(self, inline_block: Function) -> None:
         if inline_block.attrs.external:
             msg = "Cannot expand extern function."
-            raise ValueError(msg)
+            raise InternalCompilerError(msg)
         if any(op.type == OperatorType.FUNCTION_CALL for op in inline_block.operators):
             self.is_leaf_context = False
 

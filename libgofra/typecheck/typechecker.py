@@ -592,7 +592,8 @@ def _emulate_scope_unconditional_hir_operator(  # noqa: PLR0913, PLR0917
         case OperatorType.DEBUGGER_BREAKPOINT:
             ...
         case OperatorType.CONDITIONAL_DO | OperatorType.CONDITIONAL_IF:
-            raise AssertionError
+            msg = "Must handled before!"
+            raise InternalCompilerError(msg)
         case OperatorType.PUSH_STRING:
             assert isinstance(operator.operand, str)
             scope.push_types(

@@ -333,6 +333,7 @@ def parse_function_definition(
         f_header_def.parameters,
         is_naked=f_header_def.attrs.naked,
     )
+    context.diagnostics.extend(new_context.diagnostics)  # Propagation
 
     function = Function.create_internal(
         name=f_header_def.name,
@@ -399,6 +400,7 @@ def parse_lambda_function_definition(
         )
 
     new_context = _new_function_scope(context, token, f_header_def.parameters)
+    context.diagnostics.extend(new_context.diagnostics)  # Propagation
 
     function = Function.create_internal(
         name=f_header_def.name,

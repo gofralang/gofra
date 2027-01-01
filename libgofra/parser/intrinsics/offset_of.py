@@ -1,3 +1,7 @@
+from gofra.lsp.analysis import Severity
+from libgofra.diagnostics import Label
+from libgofra.diagnostics.fatal import FatalError
+from libgofra.diagnostics.model import Diagnostic
 from libgofra.hir.operator import OperatorType
 from libgofra.lexer import Token, TokenType
 from libgofra.parser._context import ParserContext
@@ -11,22 +15,54 @@ def parse_offset_of_intrinsic(context: ParserContext, token: Token) -> None:
         allow_inferring_variable_types=True,
     )
     if not isinstance(struct_type, StructureType):
-        msg = f"Expected structure type at {token.location} but got {struct_type}"
-        raise TypeError(msg)
+        raise FatalError(
+            Diagnostic(
+                code="offset-of-expected-structure-type",
+                severity=Severity.ERROR,
+                message="Expected structure type for offset of",
+                notes=(
+                    f"Got {struct_type}, which is not a structure type",
+                    "'offset of' expects structure type",
+                ),
+                labels=(
+                    Label(
+                        span=token.location,
+                        message="offset-of here",
+                        primary=True,
+                    ),
+                ),
+            ),
+        )
 
+    context.expect_token(TokenType.IDENTIFIER)
     field_token = context.next_token()
-    if field_token.type != TokenType.IDENTIFIER:
-        msg = f"Expected identifier as field selector for offset-of at {token.location} but got {field_token.type}"
-        raise ValueError(msg)
 
     field_name = field_token.text
     if not struct_type.has_field(field_name):
-        msg = (
-            f"Field {field_name} does not belongs to {struct_type} at {token.location}"
+        context.report(
+            Diagnostic(
+                code="unknown-struct-field",
+                severity=Severity.ERROR,
+                message=f"Field {field_name} does not belongs to {struct_type}",
+                notes=(
+                    f"Known fields: {', '.join(struct_type.natural_fields.keys())}",
+                ),
+                labels=(
+                    Label(
+                        span=field_token.location,
+                        message="field name here",
+                        primary=True,
+                    ),
+                ),
+            ),
         )
-        # TODO: in this place, and other like this, for generic structures it is possible to pinpoint at original generic type (non concrete one)
-        raise ValueError(msg)
-    context.push_new_operator(
+        return context.push_new_operator(
+            OperatorType.PUSH_INTEGER,
+            token=token,
+            operand=0,
+        )
+
+    return context.push_new_operator(
         OperatorType.PUSH_INTEGER,
         token=token,
         operand=struct_type.get_field_offset(field_name),

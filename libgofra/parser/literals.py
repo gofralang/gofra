@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from libgofra.diagnostics import Label, Severity
+from libgofra.diagnostics import InternalCompilerError, Label, Severity
 from libgofra.diagnostics.fatal import FatalError
 from libgofra.diagnostics.model import Diagnostic
 from libgofra.hir.literals import (
@@ -79,18 +79,12 @@ def parse_character_literal(context: ParserContext) -> CharacterLiteral:
 
 def parse_boolean_literal(context: ParserContext) -> BooleanLiteral:
     token = context.next_token()
-    if token.type == TokenType.INTEGER:
-        assert isinstance(token.value, int)
-        if token.value not in (0, 1):
-            msg = f"Value for boolean must be in two states: 0 or 1, but got {token.value} at {token.location}"
-            raise ValueError(msg)
-        return BooleanLiteral(token, bool(token.value))
-
     if token.type == TokenType.KEYWORD and token.value in (Keyword.TRUE, Keyword.FALSE):
         return BooleanLiteral(token, token.value == Keyword.TRUE)
 
+    # internal errors as supposed to be handled above
     msg = f"Expected BOOLEAN literal but got {token.type.name} at {token.location}"
-    raise ValueError(msg)
+    raise InternalCompilerError(msg)
 
 
 def parse_structure_literal(context: ParserContext) -> StructureLiteral:
@@ -129,8 +123,9 @@ def parse_structure_literal(context: ParserContext) -> StructureLiteral:
 def parse_string_literal(context: ParserContext) -> StringLiteral:
     token = context.next_token()
     if token.type != TokenType.STRING:
+        # internal errors as supposed to be handled above
         msg = f"Expected STRING literal, but got {token.type.name} at {token.location}"
-        raise ValueError(msg)
+        raise InternalCompilerError(msg)
 
     # Literal positions cannot carry interpolation sequences; reject early so
     # placeholder-shaped content never passes through silently

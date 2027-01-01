@@ -5,6 +5,7 @@ from libgofra.parser._context import ParserContext
 
 
 def parse_pointer_of_proc_intrinsic(context: ParserContext, token: Token) -> None:
+    # TODO(@kirillzhosul): rework into & on function
     function_name_token = context.next_token()
     if function_name_token.type != TokenType.IDENTIFIER:
         msg = f"Expected identifier as function name for pointer-of-proc at {token.location} but got {function_name_token.type}"

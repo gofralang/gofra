@@ -79,6 +79,7 @@ def resolve_accessor_expr(
             )
         return operators
 
+
     if bound_type.size_in_bytes > 8:
         raise FatalError(
             ExpressionResultExceedsStackCellError(

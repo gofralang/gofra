@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 
+from libgofra.diagnostics.fatal import InternalCompilerError
 from libgofra.types import Type
 
 
@@ -21,7 +22,7 @@ def reorder_type_fields(
 
     if set(fields.keys()) != set(order):
         msg = f"Missing fields! Tried to reorder fields: {fields}, while order is: {order}, but they're different!"
-        raise ValueError(msg)
+        raise InternalCompilerError(msg)
 
     reordered = sorted(order, key=order_aligned_key, reverse=True)
     was_reordered = reordered != order
