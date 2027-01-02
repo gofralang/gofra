@@ -6,7 +6,8 @@
 // ==============================================
 
 #include "std/io"
-#include "std/os/general.gof"
+#include "std/print"
+#include "std/process"
 
 // Check for equality at runtime with additional message
 // (assert two values are same)

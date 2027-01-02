@@ -21,13 +21,15 @@ func void main[]
     &sv.data &buf !<
     &sv.len sizeof buf !<
 
-    &fd PATH 0 0 call open_fd !<
+    &fd PATH 0 0 call io_open_fd typecast int !<
     fd 0 < if
-        "Unable to open given file\n" eprint_fatal
+        "Unable to open given file\n" eprint
+        call abort
     end
 
-    fd &sv call read_fd 0 < if
-        "Unable to read given file\n" eprint_fatal
+    fd typecast i32 &sv call io_read_fd 0 < if
+        "Unable to read given file\n" eprint
+        call abort
     end
 
     &sv call print

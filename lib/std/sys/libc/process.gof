@@ -1,0 +1,1 @@
+pub extern ["abort"] no_return func void libc_abort[]

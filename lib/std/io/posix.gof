@@ -1,0 +1,87 @@
+
+#include "std/sys/posix/libc/io.gof"
+#include "std/sys/constants.gof"
+
+#ifdef OS_DARWIN
+    #include "std/sys/darwin"
+#elifdef OS_LINUX
+    #include "std/sys/linux"
+#endif
+
+pub func i32 io_open_fd[*string path, int flags, int mode]
+    // Open file as file descriptor from path as string
+    path.data flags mode call io_open_fd_cstr 
+end
+
+pub func i32 io_open_fd_cstr[CStr path, int flags, int mode]
+    // Open file as file descriptor from path as c-string
+    path flags mode call sc_open
+end
+
+pub func i32 io_dup2[i32 old_fd, i32 new_fd]
+    // Duplicate a file descriptor, makes `new_fd` refer to the same object as `old_fd`.
+    // POSIX only
+    old_fd new_fd call libc_dup2
+end
+
+pub func i32 io_close_fd[i32 fd]
+    // Close a file descriptor
+    fd call libc_close
+end
+
+pub func i32 io_pipe_create[*i32[] fds]
+    // Create a pipe (a unidirectional data channel).
+    fds call libc_pipe
+end
+
+pub func int io_read_bytes[i32 fd, CStr ptr, int len]
+    // Read a c-string from given file descriptor and returns number of bytes read
+    fd; ptr; len call libc_read
+end
+
+pub func int io_read_fd[i32 fd, *string str]
+    // Read a string from given file descriptor and returns number of bytes read
+    fd; str.data; str.len
+    call io_read_bytes
+end
+
+pub func int write_fd[i32 fd, *string str]
+    // Write a string into given file descriptor
+    fd; str.data; str.len
+    call write_fd_cstr
+end
+
+pub func int write_fd_cstr[i32 fd, CStr ptr, int len]
+    // Write a c-string into given file descriptor
+    fd; ptr; len
+    call libc_write
+end
+
+// Input a text from standard console input stream
+// Safe to buffer overflows, as exhaust all remaining IO buffer
+// TODO: Unsafe to big buffers, requires introducing testkit test cases for that
+pub func void input_cstr[CStr ptr, int len]
+    STD_IN ptr len
+    call io_read_bytes drop
+
+    // Safety mechanism:
+    // exhaust leftover buffer after system IO read
+    call input_exhaust_buffer
+end
+
+// Consume all character bytes from input buffer (e.g `input_fd`)
+// Use as safety method as reading and letting some character leak through
+func void input_exhaust_buffer[]
+    var buffer char = '\0';
+
+    // TODO: Probably we may break from this loop if read zero bytes, but there is no break construction rn
+    while
+        buffer typecast int
+        '\n' !=
+    do
+        STD_IN &buffer 1
+        call io_read_bytes 0 == if
+            return
+        end
+    end
+end

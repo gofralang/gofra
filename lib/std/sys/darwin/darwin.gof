@@ -1,0 +1,7 @@
+#include "./constants.gof"
+#include "./types.gof"
+
+#include "std/sys/syscall.gof" // TODO: remove once we fix variadics
+pub func i32 sc_open[CStr path, int flags, int mode]
+    path typecast int flags mode 5 call __syscall3 typecast i32
+end

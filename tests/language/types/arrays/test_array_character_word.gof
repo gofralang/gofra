@@ -47,6 +47,4 @@ no_return func void main[]
     // TODO: Allow testkit to specify these cases as separate tests
     call test_array_global_character_word
     call test_array_local_character_word
-
-    0 exit // TODO: This must be resolved as this raises an segmentation fault if not within exit
 end

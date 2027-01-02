@@ -1,0 +1,19 @@
+#include "std/sys/posix/constants.gof"
+
+// Memory mapping flags (mmap)
+pub const MAP_ANONYMOUS = 0x1000
+
+// File access mode flags
+pub const O_NONBLOCK = 0x0004
+pub const O_APPEND   = 0x0008 // Append writes at the end of the file
+pub const O_CREAT    = 0x0200 // Create the file if it does not exist
+pub const O_TRUNC    = 0x0400 // Truncate the file to zero length
+pub const O_EXCL     = 0x0800 // Fail if the file already exists
+
+// Socket options
+pub const SOL_SOCKET    = 0xFFFF
+pub const SO_DEBUG      = 0x0001
+pub const SO_ACCEPTCONN = 0x0002
+pub const SO_REUSEADDR  = 0x0004
+pub const SO_KEEPALIVE  = 0x0008
+pub const SO_REUSEPORT  = 0x0200

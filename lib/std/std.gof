@@ -1,11 +1,12 @@
 // ==============================================
 // Standard library
 // ==============================================
-#include "./os"
 
 #include "./assert.gof"
+
 #include "./char.gof"
 #include "./math.gof"
-#include "./io.gof"
+#include "./io"
+#include "./print.gof"
 #include "./types.gof"
 #include "./string.gof"

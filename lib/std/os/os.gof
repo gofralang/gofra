@@ -1,9 +1,0 @@
-// ==============================================
-// Operating system interactions wrapper
-// ==============================================
-
-#include "./general.gof"
-#include "./errno.gof"
-#include "./io.gof"
-#include "./network.gof"
-#include "./process.gof"

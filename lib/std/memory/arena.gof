@@ -3,6 +3,7 @@
 // ==============================================
 
 #include "./base.gof"
+#include "std/math"
 
 #define ARENA_ALIGNMENT sizeof *void
 

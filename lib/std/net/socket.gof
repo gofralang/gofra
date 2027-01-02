@@ -1,8 +1,8 @@
 /// Public API layer for system network sockets
 #include "std/memory/static_heap.gof"
-#include "std/os/network.gof"
 #include "std/net/address.gof"
-#include "std/os/io.gof"
+#include "std/io"
+#include "./posix.gof"
 
 // Network socket
 // wrapper around OS socket system
@@ -38,8 +38,8 @@ pub func *NetSocket net_ipv4_tcp_socket[]
     var os_sock int;
 
     &os_sock
-    AF_INET
-    SOCK_STREAM
+    AddressFamily.IPV4
+    SocketType.TCP
     0
     call os_socket typecast int
     !<
@@ -231,7 +231,7 @@ pub func int net_read_socket[*NetSocket socket, CStr buffer, int buffer_len]
     socket.fd typecast i32
     buffer
     buffer_len
-    call read_fd_cstr !<
+    call io_read_bytes !<
 
     bytes_read return
 end
@@ -248,7 +248,7 @@ end
 // which the peer reports as a dropped connection.
 pub func i32 net_close_socket[*NetSocket socket]
     socket call net_shutdown_socket drop
-    socket.fd typecast i32 call close_fd
+    socket.fd typecast i32 call io_close_fd
     socket sizeof NetSocket STD_NET_SOCKET_DEALLOCATOR
     socket.addr typecast int 0 != if
         socket.addr sizeof NetSocket STD_NET_SOCKET_DEALLOCATOR

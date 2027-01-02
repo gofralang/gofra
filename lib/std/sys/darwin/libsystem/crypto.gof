@@ -1,0 +1,1 @@
+pub extern ["CC_MD5"] func *void libsystem_CC_MD5[*void data, i32 len, *void md]

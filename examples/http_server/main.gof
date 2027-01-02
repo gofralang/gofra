@@ -5,11 +5,11 @@
 // ==============================================
 
 #include "std"
-#include "std/os/network"
+#include "std/net"
 #include "http"
 
 const PORT = 8080;
-const HOST = "127.0.0.2";
+const HOST = "127.0.0.1";
 
 var server *HTTPServer;
 

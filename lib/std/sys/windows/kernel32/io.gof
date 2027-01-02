@@ -1,0 +1,8 @@
+#include "std/sys/windows/types.gof"
+
+pub extern ["GetStdHandle"] func HANDLE kernel32_GetStdHandle[DWORD std_handle]
+pub extern ["ReadFile"] func BOOL kernel32_ReadFile[HANDLE file, LPVOID buf, DWORD len, LPDWORD read, *OVERLAPPED overlapped]
+pub extern ["WriteFile"] func BOOL kernel32_WriteFile[HANDLE file, LPVOID buf, DWORD len, LPDWORD written, *OVERLAPPED overlapped]
+pub extern ["WriteConsoleA"] func BOOL kernel32_WriteConsoleA[HANDLE console, LPVOID buf, DWORD len, LPDWORD written, LPVOID reserved]
+pub extern ["CreatePipe"] func BOOL kernel32_CreatePipe[*HANDLE read_pipe, *HANDLE write_pipe, *SECURITY_ATTRIBUTES attrs, DWORD size]
+pub extern ["CloseHandle"] func BOOL kernel32_CloseHandle[HANDLE handle]

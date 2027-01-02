@@ -1,6 +1,8 @@
-#include "std/os/general"
+#ifdef IS_POSIX
 
-#ifdef OS_DARWIN
+#include "std/sys/posix/libc/memory.gof"
+#include "std/sys/constants.gof"
+
 pub func *void memory_allocate[int size]
     0 typecast *void
     size
@@ -16,8 +18,4 @@ pub func void memory_free[*void ptr, int size]
     size
     call libc_munmap drop
 end
-#endif
-
-#ifndef OS_DARWIN
-compile_error "Expected to be ran on Darwin!"
 #endif

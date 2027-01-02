@@ -1,0 +1,13 @@
+// Standard handles (GetStdHandle)
+pub const STD_INPUT_HANDLE     = -10
+pub const STD_OUTPUT_HANDLE    = -11
+pub const STD_ERROR_HANDLE     = -12
+pub const INVALID_HANDLE_VALUE = -1
+
+// File types (GetFileType)
+pub const FILE_TYPE_UNKNOWN = 0x0000
+pub const FILE_TYPE_DISK    = 0x0001
+pub const FILE_TYPE_CHAR    = 0x0002 // Console, printer, NUL
+pub const FILE_TYPE_PIPE    = 0x0003
+
+pub const WIN_NULL = 0 // lpReserved

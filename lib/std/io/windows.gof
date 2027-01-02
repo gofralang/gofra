@@ -1,0 +1,3 @@
+#include "std/sys/windows/kernel32/io.gof"
+
+compile_error "windows_stub"

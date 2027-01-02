@@ -1,0 +1,26 @@
+#include "std/sys/types.gof"
+
+pub extern ["strerror"] func CStr libc_strerror[c_int errnum]
+
+#ifdef OS_LINUX
+pub extern ["__errno_location"] func *c_int libc_errno_location[]
+#elifdef OS_DARWIN
+pub extern ["__error"] func *c_int libc_errno_location[]
+#endif
+
+pub func c_int libc_get_errno[]
+    call libc_errno_location ?> return
+end
+
+pub func c_int libc_get_neg_errno[]
+    0 call libc_get_errno - typecast i32 return
+end
+
+enum ERRNO
+    EPERM  = 1
+    ENOENT = 2
+    EINTR  = 4
+    EBADF  = 9
+    EEXIST = 17
+    EPIPE  = 32
+end

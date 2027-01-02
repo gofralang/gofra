@@ -1,0 +1,16 @@
+#ifdef OS_DARWIN   #include "./darwin/constants.gof"  #endif
+#ifdef OS_LINUX    #include "./linux/constants.gof"   #endif
+
+#ifdef OS_WINDOWS
+    #define STD_IN  STD_INPUT_HANDLE
+    #define STD_OUT STD_OUTPUT_HANDLE
+    #define STD_ERR STD_ERROR_HANDLE
+#elifdef OS_DARWIN
+pub const STD_IN i32  = STD_IN_FD
+pub const STD_OUT i32 = STD_OUT_FD
+pub const STD_ERR i32 = STD_ERR_FD
+#elifdef OS_LINUX
+pub const STD_IN i32  = STD_IN_FD
+pub const STD_OUT i32 = STD_OUT_FD
+pub const STD_ERR i32 = STD_ERR_FD
+#endif

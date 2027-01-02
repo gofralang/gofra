@@ -3,9 +3,8 @@
 // ==============================================
 
 #include "std/types.gof"
-#include "std/os/errno.gof"
 #include "std/net/socket.gof"
-#include "std/io.gof"
+#include "std/io"
 #include "std/string.gof"
 #include "std/string_builder.gof"
 #include "std/memory/static_heap.gof"
@@ -159,21 +158,14 @@ pub func int http_client_request[
     var socket *NetSocket;
     &socket call net_ipv4_tcp_socket !<
 
-    var rc int;
-    &rc socket ipv4 port call net_ipv4_connect_socket !<
-
-    rc 0 != if
-        "Failed to connect to server: " eprint
-        rc os_strerror eprintln
+    socket ipv4 port call net_ipv4_connect_socket 0 != if
+        "Failed to connect to server " eprint
+        // TODO: errors via errno (were removed cuz stdlib changes
         -1 return
     end
 
-    var send_rc int
-    &send_rc socket method path host body call http_client_send_request !<
-    send_rc 0 < if
-        "Failed to send request: " eprint
-        send_rc os_strerror eprintln
-
+    socket method path host body call http_client_send_request 0 != if
+        "Failed to send request " eprint
         socket call net_close_socket drop
         -1 return
     end
@@ -183,8 +175,7 @@ pub func int http_client_request[
     socket call net_close_socket drop
 
     read_rc 0 <= if
-        "Failed to read response: " eprint
-        read_rc os_strerror eprintln
+        "Failed to read response" eprint
         -1 return
     end
 

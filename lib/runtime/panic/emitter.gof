@@ -1,7 +1,7 @@
 // Emitter for runtime panic
 
 #ifdef OS_DARWIN
-  #include "std/os/native/syscalls.gof"
+  #include "std/sys/syscall.gof"
 #endif
 
 // Program exit code for panic case

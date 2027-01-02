@@ -2,17 +2,16 @@
 // File system helpers
 // ==============================================
 
-#include "std/os/io.gof"
+#include "std/io"
 #include "std/types.gof"
+#include "std/sys/posix/libc"
 
 #ifndef FILE_MODE_DEFAULT
     #define FILE_MODE_DEFAULT 420
 #endif
 
 // Default mode for directory creation: 0755 (rwxr-xr-x) = 493 dec
-#ifndef DIR_MODE_DEFAULT
-    #define DIR_MODE_DEFAULT 493
-#endif
+const DIR_MODE_DEFAULT = 0o755
 
 // Get the size of an open file, keeping the current offset.
 pub func int file_size[i32 fd]
@@ -24,11 +23,41 @@ pub func int file_size[i32 fd]
     size return
 end
 
+pub func i64 seek_fd[i32 fd, int offset, int whence]
+    // Move the file offset
+    fd offset whence typecast i32 call libc_lseek
+end
+
+pub func int mkdir_cstr[CStr path, int mode]
+    path; mode typecast i16 call libc_mkdir typecast i64
+end
+
+pub func int mkdir[*string path, int mode]
+    // Create a directory named by the given c-string path.
+    // Returns 0 on succes
+    path.data; mode; call mkdir_cstr
+end
+
+pub func bool mkdir_if_needed[CStr path, int mode]
+    // TODO(@kirillzhosul): refactor within IO + FS high level
+    var rc int;
+    &rc path mode call mkdir_cstr !<
+
+    rc 0 == if
+        true return
+    end
+
+    call libc_get_errno ERRNO.EEXIST == if
+        true return
+    end
+
+    false return
+end
+
 // Read a whole file into a caller-provided buffer.
-// Returns the number of bytes read, or a negative errno.
 pub func int read_file_into[*string path, CStr buf, int max]
     var fd int;
-    &fd path O_RDONLY 0 call open_fd typecast int!<
+    &fd path O_RDONLY 0 call io_open_fd typecast int !<
 
     var result int;
     &result fd !<
@@ -37,14 +66,14 @@ pub func int read_file_into[*string path, CStr buf, int max]
         var reading bool = true;
         while reading do
             var chunk int;
-            &chunk fd typecast i32 buf total + max total - call read_fd_cstr !<
+            &chunk fd typecast i32 buf total + max total - call io_read_bytes !<
             chunk 0 <= if
                 &reading false !<
             else
                 &total total chunk + !<
             end
         end
-        fd typecast i32 call close_fd drop
+        fd typecast i32 call io_close_fd drop
         &result total !<
     end
     result return
@@ -52,50 +81,47 @@ end
 
 func int write_file_with_flags[*string path, *string data, int flags]
     var fd int;
-    &fd path flags FILE_MODE_DEFAULT call open_fd typecast int !<
+    &fd path flags FILE_MODE_DEFAULT call io_open_fd typecast int !<
 
     var result int;
     &result fd !<
     fd 0 >= if
         &result fd typecast i32 data call write_fd !<
-        fd typecast i32 call close_fd drop
+        fd typecast i32 call io_close_fd drop
     end
     result return
 end
 
 // Create or truncate a file and write data into it.
-// Returns bytes written, or a negative errno.
 pub func int write_file[*string path, *string data]
     path data O_WRONLY O_CREAT + O_TRUNC + call write_file_with_flags
 end
 
 // Append data to a file, creating it when it is missing.
-// Returns bytes written, or a negative errno.
 pub func int append_file[*string path, *string data]
     path data O_WRONLY O_CREAT + O_APPEND + call write_file_with_flags
 end
 
 // Create a directory with the default mode (DIR_MODE_DEFAULT).
-// Returns 0 on success, or a negative errno (e.g. -17 for EEXIST).
 pub func int make_dir[*string path]
     // TODO(@kirillzhosul): review naming for mkdir/make_dir
     path.data DIR_MODE_DEFAULT call mkdir_cstr
 end
 
-// Delete a file. Returns 0 on success, or a negative errno.
+// Delete a file.
 pub func i32 remove_file[*string path]
-    path.data call unlink_cstr
+    path.data call libc_unlink
 end
 
 pub func int file_size_for_path[*string path]
     var fd int;
     var sz int;
 
-    &fd path.data O_RDONLY 0 call open_fd_cstr typecast int !<
+    &fd path O_RDONLY 0 call io_open_fd typecast int !<
     fd 0 < if -1 return end
 
     &sz fd typecast i32 call file_size !<
-    fd typecast i32 call close_fd drop
+    fd typecast i32 call io_close_fd drop
 
     sz return
 end
@@ -104,10 +130,10 @@ end
 // for directories; open an fd and use file_size to inspect content.
 pub func bool file_exists[*string path]
     var fd int;
-    &fd path O_RDONLY 0 call open_fd typecast int !<
+    &fd path O_RDONLY 0 call io_open_fd typecast int !<
     fd 0 < if
         false return
     end
-    fd typecast i32 call close_fd drop
+    fd typecast i32 call io_close_fd drop
     true return
 end

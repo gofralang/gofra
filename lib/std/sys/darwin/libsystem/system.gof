@@ -1,0 +1,3 @@
+#include "std/types.gof"
+
+pub extern ["_NSGetExecutablePath"] func c_int libsystem_NSGetExecutablePath[CStr buf, *i32 bufsize]

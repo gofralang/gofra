@@ -1,0 +1,10 @@
+// ==============================================
+// Process control primitives
+// ==============================================
+#include "./types.gof"
+
+#ifdef IS_POSIX
+    #include "./posix.gof"
+#elifdef OS_WINDOWS
+    #include "./windows.gof"
+#endif

@@ -1,0 +1,10 @@
+#include "std/sys/types.gof"
+
+pub extern ["bind"] func c_int libc_bind[c_int socket, *sockaddr address, socklen_t address_len]
+pub extern ["getsockopt"] func c_int libc_getsockopt[c_int socket, c_int level, c_int option_name, *void option_value, *socklen_t option_len]
+pub extern ["setsockopt"] func c_int libc_setsockopt[c_int socket, c_int level, c_int option_name, *void option_value, socklen_t option_len]
+pub extern ["shutdown"] func c_int libc_shutdown[c_int socket, c_int how]
+pub extern ["connect"] func c_int libc_connect[c_int socket, *sockaddr address, socklen_t address_len]
+pub extern ["listen"] func c_int libc_listen[c_int socket, c_int backlog]
+pub extern ["socket"] func c_int libc_socket[c_int domain, c_int _type, c_int protocol]
+pub extern ["accept"] func c_int libc_accept[c_int socket, *sockaddr address, *socklen_t address_len]

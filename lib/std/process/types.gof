@@ -1,0 +1,13 @@
+enum ExitKind
+    EXITED   = 0 // `code` is an exit code
+    SIGNALED = 1 // `code` is a signal number
+end
+
+struct ExitStatus
+    kind ExitKind
+    code int
+end
+
+// A function that may be executed inside a forked child process.
+// Result is used as an exit code.
+type ProcessFunc func int _[*void args]

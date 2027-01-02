@@ -1,0 +1,17 @@
+#include "std/sys/types.gof"
+
+pub extern ["read"] func ssize_t libc_read[c_int fd, *void buf, size_t nbyte]
+pub extern ["pread"] func ssize_t libc_pread[c_int fd, *void buf, size_t nbyte, off_t offset]
+pub extern ["readv"] func ssize_t libc_readv[c_int fd, *iovec iov, c_int iovcnt]
+pub extern ["preadv"] func ssize_t libc_preadv[c_int fd, *iovec iov, c_int iovcnt, off_t offset]
+pub extern ["write"] func ssize_t libc_write[c_int fd, *void buf, size_t nbyte]
+pub extern ["pwrite"] func ssize_t libc_pwrite[c_int fd, *void buf, size_t nbyte, off_t offset]
+pub extern ["writev"] func ssize_t libc_writev[c_int fd, *iovec iov, c_int iovcnt]
+pub extern ["pwritev"] func ssize_t libc_pwritev[c_int fd, *iovec iov, c_int iovcnt, off_t offset]
+pub extern ["pipe"] func c_int libc_pipe[*c_int[2] fds]
+pub extern ["pipe2"] func c_int libc_pipe2[*c_int[2] fds, c_int flags]
+pub extern ["dup"] func c_int libc_dup[c_int fd]
+pub extern ["dup2"] func c_int libc_dup2[c_int fd, c_int fd2]
+pub extern ["dup3"] func c_int libc_dup3[c_int fd, c_int fd2, c_int flags]
+pub extern ["select"] func c_int libc_select[c_int nfds, *fd_set readfds, *fd_set writefds, *fd_set errorfds, *timeval timeout]
+pub extern ["close"] func c_int libc_close[c_int fd]

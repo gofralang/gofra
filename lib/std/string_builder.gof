@@ -32,6 +32,16 @@ pub func void sb_append[*StringBuilder sb, *string sv]
     &sb.len sb.len sv.len + !<
 end
 
+
+pub func void sb_append_cstr[*StringBuilder sb, CStr string, int len]
+    sb.data sb.len +
+    string
+    len
+    call memcpy drop
+
+    &sb.len sb.len len + !<
+end
+
 pub func void sb_free[*StringBuilder sb]
     // Freeing inside bump allocator (pool / arena) is redundant
     sb drop

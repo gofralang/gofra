@@ -3,7 +3,7 @@
 // ==============================================
 
 #include "std/types.gof"
-#include "std/io.gof"
+#include "std/io"
 #include "std/string.gof"
 #include "std/string_builder.gof"
 #include "std/net/socket.gof"

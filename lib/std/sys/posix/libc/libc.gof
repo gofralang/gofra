@@ -1,0 +1,20 @@
+/// C standard library (libc) symbol bindings.
+//
+// Used on POSIX systems as an alternative to raw system calls.
+//
+// macOS:
+// - libc is part of `libSystem`, which every program links against.
+// - Apple does not guarantee a stable syscall ABI, so `libSystem` is the
+//   supported way to reach the kernel.
+//
+// Linux:
+// - The kernel syscall ABI is stable, so these bindings are optional there
+//   (glibc or musl).
+
+#include "./fs.gof"
+#include "./io.gof"
+#include "./memory.gof"
+#include "./network.gof"
+#include "./process.gof"
+#include "./time.gof"
+#include "./errno.gof"

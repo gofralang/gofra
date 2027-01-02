@@ -1,0 +1,43 @@
+// ==============================================
+// Network (TCP/UDP) helpers and wrappers
+// TODO: Add Windows support
+// ==============================================
+
+#ifdef IS_POSIX
+    #include "std/sys/posix/libc/network.gof"
+    #include "std/sys/constants.gof"
+
+#elifdef OS_WINDOWS
+    #include "std/sys/windows/kernel32.gof"
+#endif
+
+#ifdef OS_DARWIN
+pub func i32 os_socket[int domain, int type_, int protocol]
+    domain typecast i32 type_ typecast i32 protocol typecast i32 call libc_socket
+end
+
+pub func i32 os_bind[i32 socket, *sockaddr_in address, int address_len]
+    socket address typecast *sockaddr address_len typecast i32 call libc_bind
+end
+
+pub func i32 os_listen[i32 socket, int backlog]
+    socket backlog typecast i32 call libc_listen
+end
+
+pub func i32 os_accept[i32 socket, *sockaddr_in address, *int address_len]
+    socket address typecast *sockaddr address_len typecast *i32 call libc_accept
+end
+
+pub func i32 os_setsockopt[i32 fd, int level, int optname, *void optval, int optlen]
+    fd level typecast i32 optname typecast i32 optval optlen typecast i32 call libc_setsockopt
+end
+
+pub func i32 os_connect[i32 fd, *sockaddr_in addr, int addr_len]
+    // Connect a socket to the given address
+    fd addr typecast *sockaddr addr_len typecast i32 call libc_connect
+end
+
+pub func i32 os_shutdown[i32 fd, int how]
+    fd how typecast i32 call libc_shutdown
+end
+#endif

@@ -1,0 +1,22 @@
+#include "std/sys/types.gof"
+
+pub extern ["open"] func c_int libc_open[CStr path, c_int oflag] // TODO(@kirillzhosul): variadics, unable to pass mode
+pub extern ["openat"] func c_int libc_openat[c_int fd, CStr path, c_int oflag] // TODO(@kirillzhosul): variadics, unable to pass mode
+pub extern ["link"] func c_int libc_link[CStr path1, CStr path2]
+pub extern ["linkat"] func c_int libc_linkat[c_int fd1, CStr name1, c_int fd2, CStr name2, c_int flag]
+pub extern ["unlink"] func c_int libc_unlink[CStr path]
+pub extern ["unlinkat"] func c_int libc_unlinkat[c_int fd, CStr path, c_int flag]
+pub extern ["chdir"] func c_int libc_chdir[CStr path]
+pub extern ["fchdir"] func c_int libc_fchdir[c_int fd]
+pub extern ["mknod"] func c_int libc_mknod[CStr path, mode_t mode, dev_t dev]
+pub extern ["mknodat"] func c_int libc_mknodat[c_int fd, CStr path, mode_t mode, dev_t dev]
+pub extern ["chmod"] func c_int libc_chmod[CStr path, mode_t mode]
+pub extern ["fchmod"] func c_int libc_fchmod[c_int fd, mode_t mode]
+pub extern ["fchmodat"] func c_int libc_fchmodat[c_int fd, CStr path, mode_t mode, c_int flag]
+pub extern ["chown"] func c_int libc_chown[CStr path, uid_t owner, gid_t group]
+pub extern ["fchown"] func c_int libc_fchown[c_int fd, uid_t owner, gid_t group]
+pub extern ["lchown"] func c_int libc_lchown[CStr path, uid_t owner, gid_t group]
+pub extern ["fchownat"] func c_int libc_fchownat[c_int fd, CStr path, uid_t owner, gid_t group, c_int flag]
+pub extern ["lseek"] func off_t libc_lseek[c_int fd, off_t offset, c_int whence]
+pub extern ["mkdir"] func c_int libc_mkdir[CStr path, mode_t mode]
+pub extern ["mkdirat"] func c_int libc_mkdirat[c_int fd, CStr path, mode_t mode]

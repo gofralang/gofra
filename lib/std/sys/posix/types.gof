@@ -1,0 +1,49 @@
+#include "std/types.gof"
+
+#ifdef OS_LINUX
+type suseconds_t i64
+#elifdef OS_DARWIN
+type suseconds_t i32
+#else
+compile_error "Cannot define `suseconds_t` for current operating system"
+#endif
+
+type pid_t i32
+type uid_t i32 // TODO: u32
+type gid_t i32 // TODO: u32
+type socklen_t i32 // TODO: u32
+type ssize_t i64
+type off_t i64
+
+struct iovec
+    iov_base *void
+    iov_len size_t
+end
+
+struct fd_set
+    bits i64[16]
+end
+
+struct timeval
+    tv_sec i64
+    tv_usec suseconds_t
+end
+
+struct rusage
+    ru_utime timeval
+    ru_stime timeval
+    ru_maxrss i64 // Linux: KiB, Darwin: bytes
+    ru_ixrss i64
+    ru_idrss i64
+    ru_isrss i64
+    ru_minflt i64
+    ru_majflt i64
+    ru_nswap i64
+    ru_inblock i64
+    ru_oublock i64
+    ru_msgsnd i64
+    ru_msgrcv i64
+    ru_nsignals i64
+    ru_nvcsw i64
+    ru_nivcsw i64
+end

@@ -1,0 +1,18 @@
+#include "std/sys/posix/types.gof"
+
+type mode_t i16 // TODO: u16
+type dev_t i32
+
+struct sockaddr // 16 bytes
+    sa_len i8
+    sa_family i8
+    sa_data i8[14]
+end
+
+struct sockaddr_in // 16 bytes
+    sin_len i8
+    sin_family i8
+    sin_port char[2] // network byte order
+    sin_addr char[4] // network byte order
+    sin_zero i64
+end

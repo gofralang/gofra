@@ -1,0 +1,4 @@
+#include "std/sys/types.gof"
+
+pub extern ["gettimeofday"] func c_int libc_gettimeofday[*timeval tp, *void tzp]
+pub extern ["settimeofday"] func c_int libc_settimeofday[*timeval tp, *void tzp]

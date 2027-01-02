@@ -1,0 +1,9 @@
+#include "std/sys/windows/types.gof"
+
+pub extern ["CreateFileA"] func HANDLE kernel32_CreateFileA[LPCSTR path, DWORD access, DWORD share, *SECURITY_ATTRIBUTES attrs, DWORD disposition, DWORD flags, HANDLE template_file]
+pub extern ["GetFileType"] func DWORD kernel32_GetFileType[HANDLE file]
+pub extern ["SetFilePointerEx"] func BOOL kernel32_SetFilePointerEx[HANDLE file, i64 distance, *i64 new_position, DWORD method]
+pub extern ["DeleteFileA"] func BOOL kernel32_DeleteFileA[LPCSTR path]
+pub extern ["CreateDirectoryA"] func BOOL kernel32_CreateDirectoryA[LPCSTR path, *SECURITY_ATTRIBUTES attrs]
+pub extern ["RemoveDirectoryA"] func BOOL kernel32_RemoveDirectoryA[LPCSTR path]
+pub extern ["SetCurrentDirectoryA"] func BOOL kernel32_SetCurrentDirectoryA[LPCSTR path]

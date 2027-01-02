@@ -1,0 +1,82 @@
+// Constants with identical values on Linux and Darwin
+
+// Standard file descriptors
+#define STD_IN_FD  0
+#define STD_OUT_FD 1
+#define STD_ERR_FD 2
+
+// Wait status layout
+pub const PROC_STATUS_SIGNAL_MASK    = 0x7F
+pub const PROC_STATUS_EXITCODE_MASK  = 0xFF
+pub const PROC_STATUS_EXITCODE_SHIFT = 8
+pub const PROC_STATUS_STOPPED        = 0x7F
+pub const PROC_STATUS_COREDUMP_FLAG  = 0x80
+
+// Memory mapping flags (mmap)
+pub const MAP_SHARED  = 0x01
+pub const MAP_PRIVATE = 0x02
+pub const MAP_FIXED   = 0x10
+
+// File access mode flags
+pub const O_RDONLY = 0x0000
+pub const O_WRONLY = 0x0001
+pub const O_RDWR   = 0x0002
+
+// Seek whence
+pub const SEEK_SET = 0
+pub const SEEK_CUR = 1
+pub const SEEK_END = 2
+
+// Memory protection flags (mmap)
+pub const PROT_NONE  = 0x0
+pub const PROT_READ  = 0x1
+pub const PROT_WRITE = 0x2
+pub const PROT_EXEC  = 0x4
+
+// waitpid options
+pub const WNOHANG   = 1
+pub const WUNTRACED = 2
+
+// Shutdown modes
+pub const SHUT_RD   = 0 // No more reads are allowed
+pub const SHUT_WR   = 1 // No more writes are allowed
+pub const SHUT_RDWR = 2 // Both read and write are disallowed
+
+enum SocketType
+    STREAM    = 1
+    TCP       = 1 // alias
+    DGRAM     = 2
+    UDP       = 2 // alias
+    RAW       = 3
+    RDM       = 4
+    SEQPACKET = 5
+end
+
+// SIG_*
+enum Signal
+    HUP  = 1
+    INT  = 2
+    QUIT = 3
+    ILL  = 4
+    ABRT = 6
+    FPE  = 8
+    KILL = 9
+    SEGV = 11
+    PIPE = 13
+    TERM = 15
+end
+
+enum AddressFamily
+    UNSPEC = 0
+    UNIX   = 1
+    INET   = 2
+    IPV4   = 2
+    // Weird that we use that in POSIX layer, but we can't backpatch an enum
+    #ifdef OS_LINUX
+    INET6 = 10
+    IPV6  = 10
+    #elifdef OS_DARWIN
+    INET6 = 30
+    IPV6  = 30
+    #endif
+end

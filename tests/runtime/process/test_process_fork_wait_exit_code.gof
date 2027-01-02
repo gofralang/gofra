@@ -1,16 +1,20 @@
 /// Test that an exit code of a forked child process is observable by the parent
 #include "std"
-#include "std/os/process"
+#include "std/process"
 
 #define TESTKIT_EXPECTED_EXIT_CODE 42
 
-func int child_returns_code_42[]
+func int child_returns_code_42[*void _]
     42 return
 end
 
 func int main[]
     var fn ProcessFunc;
+    var es ExitStatus;
+
     &fn pointer_of_proc child_returns_code_42 !<
 
-    fn call proc_run_isolated return
+    fn 0 typecast *void &es call proc_run_isolated drop
+
+    es.code return
 end

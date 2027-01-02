@@ -1,0 +1,4 @@
+#include "std/sys/types.gof"
+
+pub extern ["mmap"] func *void libc_mmap[*void addr, size_t len, c_int prot, c_int flag, c_int fd, off_t offset]
+pub extern ["munmap"] func c_int libc_munmap[*void addr, size_t len]

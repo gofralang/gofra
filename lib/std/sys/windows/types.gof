@@ -1,0 +1,31 @@
+#include "std/types.gof"
+
+type HANDLE i64 // pointer sized
+type BOOL i32 // not bool: 4 bytes, any non-zero value is true
+type WORD i16 // todo: u16
+type DWORD i32 // todo: u32
+type UINT i32 // todo: u32
+type SIZE_T i64 // todo: u64
+
+type LPVOID *void
+type LPCSTR CStr
+type LPDWORD *DWORD
+
+struct OVERLAPPED // 32 bytes
+    Internal i64
+    InternalHigh i64
+    Offset DWORD
+    OffsetHigh DWORD
+    hEvent HANDLE
+end
+
+struct SECURITY_ATTRIBUTES // 24 bytes
+    nLength DWORD
+    lpSecurityDescriptor LPVOID
+    bInheritHandle BOOL
+end
+
+struct FILETIME // 8 bytes
+    dwLowDateTime DWORD
+    dwHighDateTime DWORD
+end

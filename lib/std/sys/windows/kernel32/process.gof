@@ -1,0 +1,8 @@
+#include "std/sys/windows/types.gof"
+
+pub extern ["ExitProcess"] no_return func void kernel32_ExitProcess[UINT code]
+pub extern ["GetLastError"] func DWORD kernel32_GetLastError[]
+pub extern ["GetCurrentProcessId"] func DWORD kernel32_GetCurrentProcessId[]
+pub extern ["WaitForSingleObject"] func DWORD kernel32_WaitForSingleObject[HANDLE handle, DWORD timeout_ms]
+pub extern ["GetExitCodeProcess"] func BOOL kernel32_GetExitCodeProcess[HANDLE process, LPDWORD code]
+pub extern ["TerminateProcess"] func BOOL kernel32_TerminateProcess[HANDLE process, UINT code]

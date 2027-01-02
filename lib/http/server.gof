@@ -4,10 +4,9 @@
 // ==============================================
 
 #include "std/types.gof"
-#include "std/os/errno.gof"
 #include "std/net/socket.gof"
 #include "std/memory/static_heap.gof"
-#include "std/io.gof"
+#include "std/io"
 
 #include "http/common.gof"
 #include "http/request.gof"
@@ -58,7 +57,8 @@ pub func void http_server_start[
     !<
 
     server.socket typecast int 0 == if
-        "TCP listener failed!" eprint_fatal
+        "TCP listener failed!" eprint
+        call abort
     end
 
     "[http_server] Listening on " print ipv4 print ":" print port print_int "...\n" print
@@ -68,7 +68,8 @@ pub func void http_server_start[
         &request.socket server.socket call net_accept_socket !<
 
         request.socket.fd 0 < if
-            "Failed to accept client socket!" eprint_fatal
+            "Failed to accept client socket!" eprint
+            call abort
         end
 
         "[http_server][request] " print

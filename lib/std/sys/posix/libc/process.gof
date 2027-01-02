@@ -1,0 +1,13 @@
+#include "std/sys/types.gof"
+
+pub extern ["exit"] no_return func void libc_exit[c_int status]
+pub extern ["_exit"] no_return func void libc__exit[c_int status]
+pub extern ["fork"] func pid_t libc_fork[]
+pub extern ["wait"] func pid_t libc_wait[*c_int stat_loc]
+pub extern ["wait3"] func pid_t libc_wait3[*c_int stat_loc, c_int options, *rusage rusage]
+pub extern ["wait4"] func pid_t libc_wait4[pid_t pid, *c_int stat_loc, c_int options, *rusage rusage]
+pub extern ["waitpid"] func pid_t libc_waitpid[pid_t pid, *c_int stat_loc, c_int options]
+pub extern ["getpid"] func pid_t libc_getpid[]
+pub extern ["getppid"] func pid_t libc_getppid[]
+pub extern ["kill"] func c_int libc_kill[pid_t pid, c_int sig]
+pub extern ["execve"] func c_int libc_execve[CStr path, *CStr argv, *CStr envp]

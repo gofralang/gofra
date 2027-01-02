@@ -1,0 +1,2 @@
+#ifdef OS_DARWIN   #include "./darwin/types"      #endif
+#ifdef OS_LINUX    #include "./linux/types.gof"   #endif

@@ -1,0 +1,30 @@
+#include "std/sys/windows/kernel32/process.gof"
+#include "./types.gof"
+
+type process_t HANDLE
+
+no_return pub func void exit[int code]
+    // Exit a program with given exit code
+    code typecast i32 call kernel32_ExitProcess
+end
+
+no_return pub func void abort[]
+    // Exit a program with abnomarl exit code
+    3 typecast i32 call kernel32_ExitProcess
+end
+
+pub func HANDLE process_id[]
+    compile_error "windows_stub"
+end
+
+pub func process_t process_kill[process_t _]
+    compile_error "windows_stub"
+end
+
+pub func int process_wait[process_t _, *ExitStatus _]
+    compile_error "windows_stub"
+end
+
+pub func int proc_run_isolated[ProcessFunc _, *void _, *ExitStatus _]
+    compile_error "windows_stub"
+end

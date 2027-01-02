@@ -1,0 +1,93 @@
+#include "std/sys/posix/libc/process.gof"
+#include "std/sys/posix/libc/errno.gof"
+#include "std/sys/posix/constants.gof"
+#include "std/sys/libc/process.gof"
+
+#include "./types.gof"
+
+type process_t pid_t
+
+no_return pub func void exit[int code]
+    // Exit a program with given exit code
+    code typecast i32 call libc_exit
+end
+
+no_return pub func void abort[]
+    // Exit a program with abnormal abort signal
+    call libc_abort
+end
+
+pub func process_t process_id[]
+    // Get PID of the current process.
+    call libc_getpid
+end
+
+pub func process_t process_kill[process_t pid]
+    // Kill specified process
+    pid Signal.KILL typecast i32 call libc_kill
+end
+
+pub func int process_wait[process_t p, *ExitStatus out]
+    // Wait for the given process to finish and store result into *ExitStatus
+    // -errno on error
+    var status i32;
+    var signal int;
+
+    while true do
+        p &status 0 typecast i32 call libc_waitpid 0 < if
+            call libc_get_errno ERRNO.EINTR != if
+                call libc_get_errno typecast int return
+            end
+        else
+            &signal status PROC_STATUS_SIGNAL_MASK & !<
+
+            signal 0 == if
+                &out.kind ExitKind.EXITED !<
+                &out.code status PROC_STATUS_EXITCODE_SHIFT >> PROC_STATUS_EXITCODE_MASK & !<
+            else
+                &out.kind ExitKind.SIGNALED !<
+                &out.code signal !<
+            end
+            0 return
+        end
+    end
+    0 return
+end
+
+pub func int proc_run_isolated[ProcessFunc fn, *void args, *ExitStatus out]
+    // Execute given function inside forked child process and wait for it.
+    // The child process exits with a code returned by the given function,
+    var pid int;
+    &pid call process_fork typecast int !<
+
+    pid 0 == if
+        // Child process - run the given function and exit with its result
+        args call fn typecast i32 call libc__exit
+    end
+
+    pid typecast pid_t out call process_wait
+end
+
+///
+// POSIX only:
+///
+
+pub func process_t process_fork[]
+    // Create a child process (fork).
+    // Returns the PID of the child process in the parent process, or -1 on error.
+    // POSIX only
+    var pid int;
+    &pid call libc_fork typecast int !<
+
+    pid 0 < if
+        call libc_get_neg_errno return
+    end
+
+    pid typecast i32 return
+end
+
+pub func int process_signal[process_t pid, int signal]
+    // Send a signal to a process.
+    // POSIX only
+    pid signal typecast i32 call libc_kill typecast i64
+end
