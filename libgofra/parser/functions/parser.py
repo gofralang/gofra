@@ -121,6 +121,17 @@ def consume_function_attributes(
                         ),
                     )
                 attrs.external = True
+
+                # Peek of external name symbol
+
+                if context.peek_token().type == TokenType.LBRACKET:
+                    context.advance_token()
+                    context.expect_token(TokenType.STRING)
+                    name = context.next_token()
+                    assert isinstance(name.value, str)
+                    attrs.external_name = name.value
+                    context.expect_token(TokenType.RBRACKET)
+                    context.advance_token()
             case Keyword.FUNCTION:
                 break
             case Keyword.ATTR_PUBLIC:

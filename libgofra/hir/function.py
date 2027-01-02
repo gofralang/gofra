@@ -66,6 +66,8 @@ class FunctionAttributes:
     # Code generator takes care of that calls and specifies extern function requests if needed (aggregates them for that)
     external: bool = field(repr=True, default=False)
 
+    external_name: str | None = field(repr=False, default=None)
+
     # If true, functions does not generate appropriate prolog and epilogue in codegen
     # and must consist only from inline assembly instructions
     naked: bool = field(repr=False, default=False)

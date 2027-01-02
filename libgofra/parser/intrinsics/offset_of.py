@@ -1,5 +1,4 @@
-from gofra.lsp.analysis import Severity
-from libgofra.diagnostics import Label
+from libgofra.diagnostics import Label, Severity
 from libgofra.diagnostics.fatal import FatalError
 from libgofra.diagnostics.model import Diagnostic
 from libgofra.hir.operator import OperatorType

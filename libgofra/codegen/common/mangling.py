@@ -15,8 +15,14 @@ def _sanitize_symbol_name(name: str) -> str:
     return sanitized
 
 
-def mangle_hir_symbol_name(symbol: Function | Variable[Type]) -> str:
+def mangle_hir_symbol_name(
+    symbol: Function | Variable[Type],
+) -> str:
     if isinstance(symbol, Function) and not symbol.attrs.mangle:
+        if symbol.attrs.external_name is not None:
+            prefix = "_"  # TODO(@kirillzhosul): CRITICAL - DARWIN ONLY
+            return f"{prefix}{symbol.attrs.external_name}"
+
         return f"_{_sanitize_symbol_name(symbol.name)}"
 
     kind = "f" if isinstance(symbol, Function) else "g"

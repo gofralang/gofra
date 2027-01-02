@@ -90,6 +90,7 @@ class AARCH64CodegenBackend(CodeGeneratorBackend[AARCH64ABI]):
                 function,
                 dwarf=self.dwarf,
                 config=self.config,
+                target=self.target,
             )
 
         aarch64_data_section(self.writer, self.string_pool, self.module.variables)
@@ -137,6 +138,7 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
     function: Function,
     dwarf: DWARF | None,
     config: CodegenConfig,
+    target: Target,
 ) -> None:
     """Define all executable functions inside final executable with their executable body respectfully.
 
@@ -167,9 +169,7 @@ def function_define_with_instruction_set(  # noqa: PLR0913, PLR0917
         is_naked=function.attrs.naked,
         parameters=function.parameter_types if has_frame else [],
         parameter_names=(
-            [parameter.name for parameter in function.parameters]
-            if has_frame
-            else []
+            [parameter.name for parameter in function.parameters] if has_frame else []
         ),
         promoted_parameters=planned.promoted_parameters,
         saved_callee_registers=tuple(planned.callee_saved),
