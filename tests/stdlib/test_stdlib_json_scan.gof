@@ -31,7 +31,7 @@ func int main[]
 
     // Load main document into the local buffer.
     var n int;
-    &n &tb[0] 0 TEST_JSON.data 65 call copy_bytes !<
+    &n &tb[0] 0 TEST_JSON.data 65 call cstr_copy_bytes !<
     &ln 65 !<
 
     tb[0] typecast int 123 != if 1 return end
@@ -86,7 +86,7 @@ func int main[]
 
     // Unterminated string -> json_string_end reports failure.
     var m int;
-    &m &tb[0] 0 UNTERMINATED.data 12 call copy_bytes !<
+    &m &tb[0] 0 UNTERMINATED.data 12 call cstr_copy_bytes !<
     &e &tb[0] m 0 call json_string_end !<
     e 0 < lnot if 21 return end
 

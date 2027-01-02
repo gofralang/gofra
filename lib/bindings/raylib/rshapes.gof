@@ -5,3 +5,4 @@ extern pub func void DrawLine[int startPosX, int startPosY, int endPosX, int end
 extern pub func void DrawRectangle[int posX, int posY, int width, int height, Color color]
 extern pub func void DrawCircle[f32 centerX, f32 centerY, f32 radius, Color color]
 extern pub func void DrawCircleLines[f32 centerX, f32 centerY, f32 radius, Color color]
+// extern pub func bool CheckCollisionPointRec[Vector2 point, Rectangle rec]

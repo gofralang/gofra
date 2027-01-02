@@ -1,1 +1,4 @@
-pub extern ["CC_MD5"] func *void libsystem_CC_MD5[*void data, i32 len, *void md]
+pub extern ["CC_MD5"] func *void libsystem_CC_MD5[*void data, i32 len, *void md] // TODO: u32
+pub extern ["CC_MD5_Init"] func i32 libsystem_CC_MD5_Init[*void ctx]
+pub extern ["CC_MD5_Update"] func i32 libsystem_CC_MD5_Update[*void ctx, *void data, i32 len] // TODO: u32
+pub extern ["CC_MD5_Final"] func i32 libsystem_CC_MD5_Final[*void md, *void ctx]

@@ -1,0 +1,45 @@
+#include "std/types.gof"
+
+pub func int cstr_len[CStr text]
+    var length int    = 0;
+    var scanning bool = true;
+    while scanning do
+        text[length] typecast int 0 == if
+            &scanning false !<
+        else
+            &length length 1 + !<
+        end
+    end
+    length return
+end
+// Copy n bytes from src into dst starting at offset di; returns the new
+// offset (di + n). Raw byte-level workhorse behind the cursor-style helpers
+// (std/json.gof, std/xml.gof); every buffer stays caller-owned.
+pub func int cstr_copy_bytes[CStr dst, int di, CStr src, int n]
+    var j int = 0;
+    var ch char;
+
+    while j n < do
+        &ch src[j] !<
+        &dst[di] ch !<
+        &di di 1 + !<
+        &j j 1 + !<
+    end
+
+    di return
+end
+
+// Copy NUL-terminated string `src` into `dst` at `offset`.
+// Returns new offset (after the copied string and its NUL), or -1 if it doesn't fit.
+pub func int cstr_copy_into_at[CStr src, CStr dst, int offset, int cap]
+    var ln int;
+    var res int = -1
+    &ln src call cstr_len !<
+    offset ln 2 + + cap < if
+        var nd int;
+        &nd dst offset src ln call cstr_copy_bytes !<
+        &dst[nd] '\0' !<
+        &res nd 1 + !<
+    end
+    res return
+end

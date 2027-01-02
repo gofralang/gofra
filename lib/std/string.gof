@@ -2,7 +2,6 @@
 // String helpers
 // ==============================================
 
-// TODO: Move back string length helpers, as they currently broken due to probably memory reading pollution (e.g read only single char byte instead of CPU WORD
 // TODO: idk how to express that but we possibly may introduce swapping variable address with an other address, or this may be fixed with named arguments
 
 #include "types.gof"
@@ -89,19 +88,6 @@ pub func CStr int_to_cstr[int num]
     &int64_to_cstr_buf return
 end
 
-pub func int cstr_len[CStr text]
-    var length int    = 0;
-    var scanning bool = true;
-    while scanning do
-        text[length] typecast int 0 == if
-            &scanning false !<
-        else
-            &length length 1 + !<
-        end
-    end
-    length return
-end
-
 // Compare two string views by content (lengths and bytes).
 pub func bool string_eq[*string a, *string b]
     a.len b.len != if
@@ -161,21 +147,4 @@ pub func bool string_starts_with[*string s, *string prefix]
         end
     end
     true return
-end
-
-// Copy n bytes from src into dst starting at offset di; returns the new
-// offset (di + n). Raw byte-level workhorse behind the cursor-style helpers
-// (std/json.gof, std/xml.gof); every buffer stays caller-owned.
-pub func int copy_bytes[CStr dst, int di, CStr src, int n]
-    var j int = 0;
-    var ch char;
-
-    while j n < do
-        &ch src[j] !<
-        &dst[di] ch !<
-        &di di 1 + !<
-        &j j 1 + !<
-    end
-
-    di return
 end

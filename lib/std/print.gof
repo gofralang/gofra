@@ -1,5 +1,6 @@
 #include "./io"
 #include "./string.gof"
+#include "./char.gof"
 
 // Print given number into given file descriptor / handle
 // does not emit '\n' at the end
@@ -13,7 +14,7 @@ pub func void print_int64_fd[i32 fd, int num]
     &out
     call int_to_string drop
 
-    fd &out write_fd drop
+    fd &out call write_fd drop
 end
 
 // Print given number into standard console output
@@ -62,16 +63,7 @@ pub func void print_int64_hex_fd[
         var digit int;
         &digit num 16 % !<
 
-        digit 10 < if
-            &print_int64_hex_buf[idx] digit '0' + !<
-        end
-        digit 10 >= if
-            as_uppercase if
-                &print_int64_hex_buf[idx] digit 10 - 'A' + !<
-            else
-                &print_int64_hex_buf[idx] digit 10 - 'a' + !<
-            end
-        end
+        &print_int64_hex_buf[idx] digit as_uppercase call hex_char !<
 
         // Shift number from right to left (drop last digit)
         &num num 16 / !<

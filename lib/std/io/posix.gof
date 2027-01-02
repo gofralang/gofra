@@ -10,7 +10,7 @@
 
 pub func i32 io_open_fd[*string path, int flags, int mode]
     // Open file as file descriptor from path as string
-    path.data flags mode call io_open_fd_cstr 
+    path.data flags mode call io_open_fd_cstr
 end
 
 pub func i32 io_open_fd_cstr[CStr path, int flags, int mode]

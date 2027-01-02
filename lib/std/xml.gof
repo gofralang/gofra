@@ -6,6 +6,7 @@
 /// destination buffer and its capacity.
 
 #include "string.gof"
+#include "cstr.gof"
 
 #define XML_TAG_MAX 24
 
@@ -79,7 +80,7 @@ pub func int xml_field[CStr buf, int len, CStr tag, CStr out, int cap]
     end
 
     &opat[0] '<' !<
-    &nd &opat[1] 0 tag tl call copy_bytes !<
+    &nd &opat[1] 0 tag tl call cstr_copy_bytes !<
     &t1 tl 1 + !<
     &opat[t1] '>' !<
     &t2 t1 1 + !<
@@ -87,7 +88,7 @@ pub func int xml_field[CStr buf, int len, CStr tag, CStr out, int cap]
 
     &cpat[0] '<' !<
     &cpat[1] '/' !<
-    &nd &cpat[2] 0 tag tl call copy_bytes !<
+    &nd &cpat[2] 0 tag tl call cstr_copy_bytes !<
     &t1 tl 2 + !<
     &cpat[t1] '>' !<
     &t2 t1 1 + !<
@@ -110,7 +111,7 @@ pub func int xml_field[CStr buf, int len, CStr tag, CStr out, int cap]
         -2 return
     end
 
-    &nn &out[0] 0 &buf[vs] vl call copy_bytes !<
+    &nn &out[0] 0 &buf[vs] vl call cstr_copy_bytes !<
     &out[vl] '\0' !<
 
     vl return

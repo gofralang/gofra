@@ -86,3 +86,13 @@ pub func bool is_ident_part[char c]
     end
     false return
 end
+
+pub func char hex_char[int nib, bool as_uppercase]
+    nib 10 < if
+        '0' nib + typecast char return
+    end
+    as_uppercase if
+        'A' nib 10 - + typecast char return
+    end
+    'a' nib 10 - + typecast char return
+end

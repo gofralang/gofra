@@ -3,23 +3,22 @@
 
 #include "std/types.gof"
 #include "std/sys/darwin/libsystem/crypto.gof"
+#include "std/char.gof"
 
 #define MD5_RAW_LEN 16
-#define MD5_HEX_LEN 32
+const MD5_HEX_LEN = 32
 
 // Compute the MD5 digest of data[0..len); out receives MD5_HEX_LEN lowercase
 // hex characters plus a NUL terminator (needs MD5_HEX_LEN + 1 bytes).
 pub func void md5_hex[CStr data, i32 len, CStr out]
     var dg char[MD5_RAW_LEN];
-    var ign *void;
     var i int = 0;
     var b char;
     var bv int;
     var nib int;
     var bi int;
-    var t int;
 
-    &ign data len &dg[0] call libsystem_CC_MD5 !<
+    data len &dg[0] call libsystem_CC_MD5 drop
 
     while i MD5_HEX_LEN < do
         &bi i 2 / !<
@@ -30,12 +29,8 @@ pub func void md5_hex[CStr data, i32 len, CStr out]
         else
             &nib bv 16 % !<
         end
-        nib 10 < if
-            &out[i] '0' nib + !<
-        else
-            &t nib 10 - !<
-            &out[i] 'a' t + !<
-        end
+
+        &out[i] nib false call hex_char !<
         &i i 1 + !<
     end
 

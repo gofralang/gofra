@@ -10,3 +10,4 @@
 #include "./print.gof"
 #include "./types.gof"
 #include "./string.gof"
+#include "./cstr.gof"

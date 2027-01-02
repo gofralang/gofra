@@ -1,0 +1,5 @@
+extern ["sinf"] pub func f32 libc_sinf[f32 x]
+extern ["cosf"] pub func f32 libc_cosf[f32 x]
+
+extern ["sin"] pub func float libc_sin[float x]
+extern ["cos"] pub func float libc_cos[float x]
