@@ -17,19 +17,19 @@ func int main[]
 
     pid call proc_is_child if
         // Child process - redirect its output into the pipe and write there
-        fds[1] typecast int 1 call proc_dup2 drop
+        fds[1] 1 typecast i32 call proc_dup2 drop
         88 call write_byte
         0 call exit
     end
 
     // Parent process - read the output of the child
-    fds[1] typecast int call sc_close drop
+    fds[1] call close_fd drop
 
     var buffer char[16];
     var read_bytes int;
-    &read_bytes fds[0] typecast int &buffer[0] 16 call sc_read !<
+    &read_bytes fds[0] &buffer[0] 16 call read_fd_cstr !<
 
-    fds[0] typecast int call sc_close drop
+    fds[0] call close_fd drop
 
     // Exactly one byte must be read
     read_bytes 1 != if
@@ -50,5 +50,5 @@ end
 func void write_byte[int value]
     var byte char;
     &byte value typecast char !<
-    1 &byte 1 call sc_write drop
+    1 typecast i32 &byte 1 call write_fd_cstr drop
 end

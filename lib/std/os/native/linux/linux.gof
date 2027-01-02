@@ -5,12 +5,13 @@
 
 #include "std/types.gof"
 #include "std/os/native/_posix/types.gof"
+#include "std/os/libc/symbols.gof"
+#include "std/os/native/syscalls.gof"
 
 #include "./constants.gof"
-#include "./sc_io.gof"
-#include "./sc_net.gof"
-#include "./sc_process.gof"
 
-pub func void sc_gettimeofday[*sc_timeval_t tv, *sc_timezone_t tz]
-    tv typecast int tz typecast int LINUX_SYSCALL_CODE.GETTIMEOFDAY call __syscall2 drop
+pub func i32 sc_open[CStr path, int flags, int mode]
+    // Open a file.
+    // Returns file descriptor, or -1 on error.
+    path typecast int flags mode 2 call __syscall3 typecast i32
 end

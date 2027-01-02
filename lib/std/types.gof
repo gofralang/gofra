@@ -6,5 +6,7 @@
 type Array{T, N} T[N]
 type Pointer{T} *T
 
-// C-style string
+// C-style string / int
 type CStr *char[]
+type c_int i32
+type size_t i64 // No u64

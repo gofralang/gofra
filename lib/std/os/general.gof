@@ -7,8 +7,8 @@
 no_return pub func void exit[int code]
     // Exit a program with given exit code
     code
-  #ifdef   OS_LINUX   call sc_exit
-  #elifdef OS_DARWIN  call sc_exit
+  #ifdef   OS_LINUX   call libc_exit
+  #elifdef OS_DARWIN  typecast i32 call libc_exit
   #elifdef OS_WINDOWS call win_exit
   #else               compile_error "No target implementation for exit"
   #endif

@@ -70,7 +70,7 @@ end
 
 // Print given number into given file descriptor / handle
 // does not emit '\n' at the end
-pub func void print_int64_fd[fd_t fd, int num]
+pub func void print_int64_fd[i32 fd, int num]
     var buffer char[20] // Max 64 bit cap
     var out string;
 
@@ -92,7 +92,7 @@ end
 // does not emit '\n' at the end
 var print_int64_hex_buf char[16] // Max 64 bit cap
 pub func void print_int64_hex_fd[
-    int fd,
+    i32 fd,
     int num,
     bool show_hex_prefix,
     bool as_uppercase

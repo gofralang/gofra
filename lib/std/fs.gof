@@ -15,7 +15,7 @@
 #endif
 
 // Get the size of an open file, keeping the current offset.
-pub func int file_size[int fd]
+pub func int file_size[i32 fd]
     var current int;
     &current fd 0 SEEK_CUR call seek_fd !<
     var size int;
@@ -28,7 +28,7 @@ end
 // Returns the number of bytes read, or a negative errno.
 pub func int read_file_into[*string path, CStr buf, int max]
     var fd int;
-    &fd path O_RDONLY 0 call open_fd !<
+    &fd path O_RDONLY 0 call open_fd typecast int!<
 
     var result int;
     &result fd !<
@@ -37,14 +37,14 @@ pub func int read_file_into[*string path, CStr buf, int max]
         var reading bool = true;
         while reading do
             var chunk int;
-            &chunk fd buf total + max total - call read_fd_cstr !<
+            &chunk fd typecast i32 buf total + max total - call read_fd_cstr !<
             chunk 0 <= if
                 &reading false !<
             else
                 &total total chunk + !<
             end
         end
-        fd call close_fd drop
+        fd typecast i32 call close_fd drop
         &result total !<
     end
     result return
@@ -52,13 +52,13 @@ end
 
 func int write_file_with_flags[*string path, *string data, int flags]
     var fd int;
-    &fd path flags FILE_MODE_DEFAULT call open_fd !<
+    &fd path flags FILE_MODE_DEFAULT call open_fd typecast int !<
 
     var result int;
     &result fd !<
     fd 0 >= if
-        &result fd data call write_fd !<
-        fd call close_fd drop
+        &result fd typecast i32 data call write_fd !<
+        fd typecast i32 call close_fd drop
     end
     result return
 end
@@ -83,7 +83,7 @@ pub func int make_dir[*string path]
 end
 
 // Delete a file. Returns 0 on success, or a negative errno.
-pub func int remove_file[*string path]
+pub func i32 remove_file[*string path]
     path.data call unlink_cstr
 end
 
@@ -91,11 +91,11 @@ pub func int file_size_for_path[*string path]
     var fd int;
     var sz int;
 
-    &fd path.data O_RDONLY 0 call open_fd_cstr !<
+    &fd path.data O_RDONLY 0 call open_fd_cstr typecast int !<
     fd 0 < if -1 return end
 
-    &sz fd call file_size !<
-    fd call close_fd drop
+    &sz fd typecast i32 call file_size !<
+    fd typecast i32 call close_fd drop
 
     sz return
 end
@@ -104,10 +104,10 @@ end
 // for directories; open an fd and use file_size to inspect content.
 pub func bool file_exists[*string path]
     var fd int;
-    &fd path O_RDONLY 0 call open_fd !<
+    &fd path O_RDONLY 0 call open_fd typecast int !<
     fd 0 < if
         false return
     end
-    fd call close_fd drop
+    fd typecast i32 call close_fd drop
     true return
 end

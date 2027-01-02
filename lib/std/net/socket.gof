@@ -17,7 +17,7 @@ end
     #define STD_NET_SOCKET_DEALLOCATOR drop drop
 #endif
 
-pub func int net_ipv4_connect_socket[*NetSocket socket, *string ipv4, int port]
+pub func i32 net_ipv4_connect_socket[*NetSocket socket, *string ipv4, int port]
     // Connect socket to given address and port
     var sock_addr sockaddr_in;
 
@@ -26,7 +26,7 @@ pub func int net_ipv4_connect_socket[*NetSocket socket, *string ipv4, int port]
     port
     call ipv4_to_sockaddr
 
-    socket.fd
+    socket.fd typecast i32
     &sock_addr
     sizeof sockaddr_in
     call os_connect return
@@ -41,7 +41,7 @@ pub func *NetSocket net_ipv4_tcp_socket[]
     AF_INET
     SOCK_STREAM
     0
-    call os_socket
+    call os_socket typecast int
     !<
 
     // Allocate socket
@@ -90,10 +90,10 @@ pub func *NetSocket net_accept_socket[*NetSocket socket]
     !<
 
     &os_sock
-    socket.fd
+    socket.fd typecast i32
     sock_addr
     &sock_addr_len
-    call os_accept
+    call os_accept typecast int
     !<
 
     &net_sock
@@ -200,22 +200,22 @@ pub func int net_bind_socket[*NetSocket socket, *string ipv4, int port]
     port
     call ipv4_to_sockaddr
 
-    socket.fd
+    socket.fd typecast i32
     &sock_addr
     sizeof sockaddr_in
-    call os_bind return
+    call os_bind typecast int return
 end
 
 // Start listening on given socket
 pub func int net_listen_socket[*NetSocket socket, int backlog]
-    socket.fd
+    socket.fd typecast i32
     backlog
-    call os_listen
+    call os_listen typecast int
 end
 
 // Write to desired socket
 pub func int net_write_socket[*NetSocket socket, CStr buffer, int buffer_len]
-    socket.fd buffer buffer_len call sc_write
+    socket.fd typecast i32 buffer buffer_len call write_fd_cstr
 end
 
 // Write string to desired socket
@@ -228,7 +228,7 @@ pub func int net_read_socket[*NetSocket socket, CStr buffer, int buffer_len]
     var bytes_read int = 0
 
     &bytes_read
-    socket.fd
+    socket.fd typecast i32
     buffer
     buffer_len
     call read_fd_cstr !<
@@ -238,17 +238,17 @@ end
 
 // Gracefully shutdown the socket connection.
 // Discards the not-yet-read data and sends a FIN to the peer.
-pub func int net_shutdown_socket[*NetSocket socket]
-    socket.fd SHUT_RDWR call os_shutdown
+pub func i32 net_shutdown_socket[*NetSocket socket]
+    socket.fd typecast i32 SHUT_RDWR call os_shutdown
 end
 
 // Close and deallocate socket
 // The connection is shut down gracefully first: a plain close of a socket which still
 // holds not-yet-read data makes the kernel send a RST to the peer instead of a FIN,
 // which the peer reports as a dropped connection.
-pub func int net_close_socket[*NetSocket socket]
+pub func i32 net_close_socket[*NetSocket socket]
     socket call net_shutdown_socket drop
-    socket.fd call close_fd
+    socket.fd typecast i32 call close_fd
     socket sizeof NetSocket STD_NET_SOCKET_DEALLOCATOR
     socket.addr typecast int 0 != if
         socket.addr sizeof NetSocket STD_NET_SOCKET_DEALLOCATOR
@@ -258,10 +258,10 @@ end
 // Say socket to reuse addr
 pub func int net_socket_set_reuseaddr[*NetSocket socket]
     var one int = 1
-    socket.fd SOL_SOCKET SO_REUSEADDR &one typecast *void sizeof int call os_setsockopt
+    socket.fd typecast i32 SOL_SOCKET SO_REUSEADDR &one typecast *void sizeof int call os_setsockopt typecast int
 end
 // Say socket to reuse port
 pub func int net_socket_set_reuseport[*NetSocket socket]
     var one int = 1
-    socket.fd SOL_SOCKET SO_REUSEPORT &one typecast *void sizeof int call os_setsockopt
+    socket.fd typecast i32 SOL_SOCKET SO_REUSEPORT &one typecast *void sizeof int call os_setsockopt typecast int
 end

@@ -2,19 +2,19 @@
 
 #ifdef OS_DARWIN
 pub func *void memory_allocate[int size]
-    0
+    0 typecast *void
     size
-    PROT_READ PROT_WRITE +
-    MAP_PRIVATE MAP_ANONYMOUS +
-    -1
+    PROT_READ PROT_WRITE + typecast i32
+    MAP_PRIVATE MAP_ANONYMOUS + typecast i32
+    -1 typecast i32
     0
-    call sc_mmap
+    call libc_mmap
 end
 
 pub func void memory_free[*void ptr, int size]
     ptr
     size
-    call sc_munmap drop
+    call libc_munmap drop
 end
 #endif
 
